@@ -1,5 +1,7 @@
 #![allow(non_snake_case)]
 
+mod campus;
+
 use dioxus::prelude::*;
 use sastrakit::{
     BannerItem, CalendarEntry, CaptchaChallenge, Credentials, CurriculumProgram, FacultyMember,
@@ -38,6 +40,7 @@ enum Tab {
     Curriculum,
     Faculty,
     Calendar,
+    Map,
 }
 
 #[component]
@@ -562,6 +565,14 @@ fn App() -> Element {
                             active_tab.set(Tab::Calendar);
                         }
                     }
+
+                    TabButton {
+                        title: "🗺️ Map",
+                        active: active_tab() == Tab::Map,
+                        onclick: move |_| {
+                            active_tab.set(Tab::Map);
+                        }
+                    }
                 }
             }
 
@@ -965,6 +976,8 @@ fn App() -> Element {
                                 }
                             },
 
+                            Tab::Map => rsx! { campus::CampusMap {} },
+
                             _ => rsx! {
                                 div {
                                     p {
@@ -1102,6 +1115,8 @@ fn App() -> Element {
                                 loading: public_loading(),
                             }
                         },
+
+                        Tab::Map => rsx! { campus::CampusMap {} },
                     }
                 }
             }

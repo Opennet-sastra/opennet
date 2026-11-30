@@ -3317,6 +3317,8 @@ dependencies = [
  "env_logger",
  "log",
  "sastrakit",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

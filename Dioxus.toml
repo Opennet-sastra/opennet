@@ -1,3 +1,7 @@
 [application]
 name = "opennet"
 default_platform = "android"
+
+# Campus map: the WebView asks for location through navigator.geolocation.
+[permissions]
+location = { precision = "fine", description = "Show which campus building you are in" }

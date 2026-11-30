@@ -13,6 +13,8 @@ build = "build.rs"
 sastrakit = { git = "https://github.com/Opennet-sastra/sastrakit", rev = "28f3083d75422e084dcd0ccbd3742f614e78d946" }
 dioxus = { version = "=0.7.10", features = ["mobile"] }
 log = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 
 [target.'cfg(target_os = "android")'.dependencies]
 android_logger = "0.14"
