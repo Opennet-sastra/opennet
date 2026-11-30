@@ -7,7 +7,7 @@ pub struct GradeThreshold {
     pub min_total: f32,      // out of 100
 }
 
-/// Per user spec / portal grading: S>=91, A+>=86, A>=75, B>=66, C>=55, D>=50.
+/// Official grading: S>=91, A+>=86, A>=75, B>=66, C>=55, D>=50, else F.
 pub const THRESHOLDS: [GradeThreshold; 6] = [
     GradeThreshold { grade: "S", min_total: 91.0 },
     GradeThreshold { grade: "A+", min_total: 86.0 },
@@ -23,7 +23,7 @@ pub struct EndSemTarget {
     pub grade: &'static str,
     pub required: u8,      // clamped to 0..=100
     pub attainable: bool,  // raw requirement <= 100
-    pub secured: bool,     // raw requirement <= 0 (still subject to any end-sem minimum)
+    pub secured: bool,     // raw requirement <= 0 (no separate end-sem minimum)
 }
 
 /// Answer of the next-CIA planner.

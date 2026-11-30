@@ -69,10 +69,16 @@ Notation: `m` = recorded mid-term mark, `M` = recorded max of one mid-term
 6. **Overall %** (`end_sem::overall`): `T = I + E/2`. That is internal out of 50
    plus end-sem out of 100 halved.
 7. **End-sem needed for a grade** (`end_sem::target`):
-   `E_req = ⌈2·(T_min − I)⌉`.
+   `E_req = 2·(T_min − I_r)` where `I_r` is the internal rounded half up
+   (formula 5). This matches the official internal → end-sem lookup table exactly.
    - `attainable = E_req ≤ 100` and `secured = E_req ≤ 0`.
    - Display value is clamped to 0..=100.
-   - Thresholds (per user spec / portal grading): S 91, A+ 86, A 75, B 66, C 55, D 50.
+   - Thresholds (official): S 91, A+ 86, A 75, B 66, C 55, D 50; below 50 is F.
+   - Shown only for grades with `E_req ≤ 100` ("—" otherwise), as in the official table.
+   - Test cases from the official table (internal → S, A+, A, B, C, D):
+     0 → –,–,–,–,–,100 · 5 → –,–,–,–,100,90 · 16 → –,–,–,100,78,68 ·
+     25 → –,–,100,82,60,50 · 36 → –,100,78,60,38,28 · 41 → 100,90,68,50,28,18 ·
+     47 → 88,78,56,38,16,6.
 8. **Next CIA needed** (`cia_plan::next_cia`): the target is an integer internal
    `T_I`. Because of formula 5, the unrounded need is `I ≥ T_I − 0.5`.
    - **0 mids written**: assume the next two papers are equal:
@@ -153,14 +159,11 @@ The shell file is not changed by this skeleton. Wiring
 4. Per-source status (fresh / stale / failed, requirement #8) for the empty-state copy.
 5. A "sync marks now" call for pull-to-refresh that respects sastrakit's priority queue.
 
-## Open questions
+## Decisions (per user spec)
 
-- Is there an end-sem minimum (for example ≥ 40/100) needed to pass regardless
-  of total? If there is, `EndSemTarget` must take `max(E_req, minimum)` and
-  `secured` must not claim a pass on internals alone.
-- Is grade E (4 points) reachable from a defined total band below 50?
-- Is the best-two rule ranked by raw mark when every mid has the same max? Ranking
-  by fraction is equivalent then and safe when maxima differ.
+- No separate end-sem minimum: pass = aggregate ≥ 50 (internal 47 needs only 6/100 for D).
+- No E grade; below 50 is F (0 points).
+- Best-two mid-terms are ranked by fraction of max (equivalent to raw when maxima match).
 
 ## Pitfalls — do not replicate
 

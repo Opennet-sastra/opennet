@@ -8,10 +8,10 @@ pub fn parse_grade(_raw: &str) -> Grade { todo!() }
 /// Portal spelling of a grade ("A+", "Ab").
 pub fn label(_grade: &Grade) -> &str { todo!() }
 
-/// Grade points: S10 A+9 A8 B7 C6 D5 E4 F0 Ab0; `None` for `Other` (not GPA-bearing).
+/// Grade points: S10 A+9 A8 B7 C6 D5 F0 Ab0; `None` for `Other` (not GPA-bearing).
 pub fn points(_grade: &Grade) -> Option<u8> { todo!() }
 
-/// True for S..=E.
+/// True for S..=D (aggregate >= 50%).
 pub fn is_pass(_grade: &Grade) -> bool { todo!() }
 
 /// True for F and Absent (course must be re-attempted).

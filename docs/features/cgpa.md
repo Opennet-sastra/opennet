@@ -37,10 +37,17 @@ inputs. That is a local user edit (`service::{load_draft, save_draft}`).
 
 ## Grade scale
 
-| Grade | S | A+ | A | B | C | D | E | F | Ab (absent) | other |
-|---|---|---|---|---|---|---|---|---|---|---|
-| Points | 10 | 9 | 8 | 7 | 6 | 5 | 4 | 0 | 0 | not GPA-bearing |
-| Pass | yes | yes | yes | yes | yes | yes | yes | arrear | arrear | n/a |
+Official scale (aggregate = internal /50 + end-sem /100 halved):
+
+| Aggregate | ≥ 91 | 86–90 | 75–85 | 66–74 | 55–65 | 50–54 | < 50 | absent | other |
+|---|---|---|---|---|---|---|---|---|---|
+| Grade | S | A+ | A | B | C | D | F | Ab | — |
+| Points | 10 | 9 | 8 | 7 | 6 | 5 | **0** | **0** | not GPA-bearing |
+| Result | Outstanding | Excellent | Very good | Good | Satisfactory | Pass | Fail (arrear) | arrear | n/a |
+
+- Per user spec: **F = 0 and Ab = 0 points** (the printed regulation lists F as 2;
+  the app follows the user's ruling). There is **no E grade**.
+- Pass = aggregate ≥ 50. No separate end-sem minimum.
 
 - Parse case-insensitively and trim (`logic::grade::parse_grade`). "Ab"/"AB" is `Absent`.
 - Unrecognised text ("W", "RA", blank) becomes `Grade::Other(text)`. It is left out
@@ -90,7 +97,7 @@ Notation: `c` = course credits, `gp` = grade points, `C` = credit total, `G` = G
     (credits, grade). If all-S misses the target, return nothing; the UI shows
     "Unreachable".
 12. **Grade distribution** (`logic::distribution`): count the counted attempts per
-    grade in `GRADE_ORDER` (S, A+, A, B, C, D, E, F, Ab), overall and per semester.
+    grade in `GRADE_ORDER` (S, A+, A, B, C, D, F, Ab), overall and per semester.
     `max_count ≥ 1` for bar scaling.
 
 Rounding: compute in `f32` and round only for display. The hero shows 4 dp
@@ -146,7 +153,7 @@ Tabs (`Tabs`, Pill): **Overview** | **Calculator**.
 - Pull-to-refresh: `Screen { on_refresh }` calls `state::refresh()`, which asks
   sastrakit to sync grades now.
 - Use only `crate::ui` primitives and theme tokens. Grade colours come from
-  `Tone` (S/A+ Success, A/B Primary, C/D/E Warning, F/Ab Danger), not hex values.
+  `Tone` (S/A+ Success, A/B Primary, C/D Warning, F/Ab Danger), not hex values.
 
 ## Needs from sastrakit
 
@@ -159,17 +166,14 @@ Tabs (`Tabs`, Pill): **Overview** | **Calculator**.
    requirement #8) so the empty state can say which it is.
 4. Document the `month_year` format and whether `semester` on a re-attempt row
    is the original semester. The attempt resolution depends on both.
-5. Confirm the official CGPA rule for F/Ab and cleared arrears (see open
-   questions) so the computed fallback can be checked against the portal value.
+5. Per user spec F/Ab count as 0 points until cleared; add a test checking the
+   computed fallback against real portal CGPA values.
 
-## Open questions
+## Decisions (per user spec)
 
-- Does the institution's CGPA include the credits of a failed attempt until it is
-  cleared, or only cleared courses? Formula 2 assumes F/Ab count with 0 points in
-  SGPA and CGPA until cleared. Add a test that checks the fallback against
-  real portal values and adjust if they differ.
-- Is "E" a pass grade with a defined minimum percentage? The internal-marks
-  thresholds stop at D (50).
+- F and Ab count with 0 points (and their credits) in SGPA/CGPA until the course
+  is cleared; a cleared attempt replaces them (formula 1).
+- No E grade exists. Pass needs aggregate ≥ 50; there is no separate end-sem minimum.
 
 ## Pitfalls — do not replicate
 

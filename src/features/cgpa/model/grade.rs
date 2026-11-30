@@ -9,8 +9,7 @@ pub enum Grade {
     B,     // 7 points
     C,     // 6 points
     D,     // 5 points
-    E,     // 4 points
-    F,     // 0 points, arrear
+    F,     // 0 points (per user spec), arrear: aggregate < 50%
     /// "Ab" / "AB": absent for the end-semester exam; an arrear, 0 points.
     Absent,
     /// Anything else the portal prints (withheld, pass/fail-only, blank).
@@ -19,12 +18,12 @@ pub enum Grade {
 }
 
 /// Display order, best first (also the order of the distribution chart and pickers).
-pub const GRADE_ORDER: [Grade; 9] = [
+pub const GRADE_ORDER: [Grade; 8] = [
     Grade::S, Grade::APlus, Grade::A, Grade::B, Grade::C,
-    Grade::D, Grade::E, Grade::F, Grade::Absent,
+    Grade::D, Grade::F, Grade::Absent,
 ];
 
 /// Grades a user may pick in the calculator / planner (no Absent, no Other).
-pub const PICKABLE: [Grade; 8] = [
-    Grade::S, Grade::APlus, Grade::A, Grade::B, Grade::C, Grade::D, Grade::E, Grade::F,
+pub const PICKABLE: [Grade; 7] = [
+    Grade::S, Grade::APlus, Grade::A, Grade::B, Grade::C, Grade::D, Grade::F,
 ];
