@@ -5,6 +5,7 @@
 | [../FEATURES.md](../FEATURES.md) | Every feature, done and planned, with status. **Start here.** |
 | [campus-map.md](campus-map.md) | Offline campus map and on-device zone detection: architecture, data, testing. |
 | [friends-timetable.md](friends-timetable.md) | Friends' timetables via the parent portal: design and build plan. |
+| [materialhub.md](materialhub.md) | MaterialHub as an in-app tab with an on-device cache: plan only. |
 | [captcha-onnx-android.md](captcha-onnx-android.md) | How ONNX Runtime is bundled into the APK so captcha auto-solve works on phones. |
 
 **Conventions**
