@@ -63,7 +63,9 @@ desktop, or read them with `adb logcat` on Android.
 
 **Captcha auto-solve** needs the ONNX Runtime shared library on the device
 (see [sastrakit task 03](https://github.com/Opennet-sastra/sastrakit/blob/main/docs/tasks/03-onnx-runtime.md)).
-Without it, the app falls back to manual captcha entry.
+Without it, the app falls back to manual captcha entry. On Linux, `just ort`
+downloads it into `.ort/lib`, and `just run` picks it up automatically
+(or point `ORT_DYLIB_PATH` at your own `libonnxruntime.so`).
 
 ### Working on the library at the same time
 

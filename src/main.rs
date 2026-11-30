@@ -13,6 +13,26 @@ fn main() {
     dioxus::launch(App);
 }
 
+/// Run on-device captcha OCR, falling back to manual entry if it fails.
+///
+/// `ort` panics (rather than returning an error) when the ONNX Runtime shared
+/// library cannot be loaded, so contain that here instead of taking the whole
+/// app down. Returns the recognised text (if any) and debug info for the UI.
+fn solve_captcha(svc: &SyncService, data_uri: &str) -> (Option<String>, String) {
+    let solved = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        svc.try_solve_captcha_debug(data_uri)
+    }));
+    if let Ok(ocr) = solved {
+        (ocr.text, ocr.debug_info)
+    } else {
+        log::warn!(
+            "captcha OCR unavailable: ONNX Runtime could not be loaded \
+             (set ORT_DYLIB_PATH or run `just ort`)"
+        );
+        (None, "OCR unavailable: ONNX Runtime not found".to_string())
+    }
+}
+
 /// sastrakit logs through the `log` facade; install a platform logger so its
 /// output shows up (`RUST_LOG=debug` on desktop, logcat on Android).
 fn init_logging() {
@@ -113,9 +133,9 @@ fn App() -> Element {
 
             match svc.fetch_captcha().await {
                 Ok(ch) => {
-                    let ocr = svc.try_solve_captcha_debug(&ch.data_uri);
-                    ocr_debug.set(ocr.debug_info);
-                    if let Some(ocr_text) = ocr.text {
+                    let (ocr_text, ocr_info) = solve_captcha(&svc, &ch.data_uri);
+                    ocr_debug.set(ocr_info);
+                    if let Some(ocr_text) = ocr_text {
                         captcha_input.set(ocr_text);
                         status_msg.set(
                             "Captcha automatically recognized. Verify before signing in."
@@ -160,9 +180,9 @@ fn App() -> Element {
 
                 match svc.fetch_captcha().await {
                     Ok(ch) => {
-                        let ocr = svc.try_solve_captcha_debug(&ch.data_uri);
-                        ocr_debug.set(ocr.debug_info);
-                        if let Some(ocr_text) = ocr.text {
+                        let (ocr_text, ocr_info) = solve_captcha(&svc, &ch.data_uri);
+                        ocr_debug.set(ocr_info);
+                        if let Some(ocr_text) = ocr_text {
                             captcha_input.set(ocr_text);
                             status_msg.set("Captcha automatically recognized.".to_string());
                         } else {
