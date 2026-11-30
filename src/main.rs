@@ -996,7 +996,7 @@ fn App() -> Element {
                                 }
                             },
 
-                            Tab::Map => rsx! { campus::CampusMap {} },
+                            Tab::Map => rsx! { campus::CampusMap { on_close: move |()| active_tab.set(Tab::Updates) } },
 
                             _ => rsx! {
                                 div {
@@ -1136,7 +1136,7 @@ fn App() -> Element {
                             }
                         },
 
-                        Tab::Map => rsx! { campus::CampusMap {} },
+                        Tab::Map => rsx! { campus::CampusMap { on_close: move |()| active_tab.set(Tab::Updates) } },
                     }
                 }
             }

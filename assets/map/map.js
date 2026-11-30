@@ -2,17 +2,19 @@
 // eval channel. MapLibre is loaded beforehand from the bundled UMD build.
 //
 // JS -> Rust:  {kind: "ready"} | {kind: "fix", lat, lon, accuracy, simulated} | {kind: "error", message}
-// Rust -> JS:  window.opennetMap.highlight(zoneId) / .setFriends([...]) / .stop()
+// Rust -> JS:  window.opennetMap.highlight(zoneId) / .setFriends([...]) / .recenter() / .resetView() / .stop()
 window.opennetMap = (() => {
   const EMPTY = { type: "FeatureCollection", features: [] };
+  const FONT = "Noto Sans Medium";
   let map = null;
   let watchId = null;
   let send = () => {};
-  let labels = [];
   let friendMarkers = [];
   let centroids = {};
+  let campusBounds = null;
+  let me = null;
 
-  // Average of the outer ring's vertices; good enough to place a label.
+  // Average of the outer ring's vertices; good enough to anchor a friend marker.
   function centroid(geom) {
     const ring = geom.type === "Polygon" ? geom.coordinates[0] : geom.coordinates[0][0];
     const pts = ring.slice(0, -1);
@@ -32,24 +34,18 @@ window.opennetMap = (() => {
     return [[b[0], b[1]], [b[2], b[3]]];
   }
 
-  // No glyph server offline, so labels are plain DOM markers instead of symbol layers.
-  function addLabels(geo) {
-    for (const f of geo.features) {
-      const p = f.properties;
-      if (!p.zone || p.kind === "campus" || !p.name) continue;
-      const c = centroid(f.geometry);
-      centroids[p.id] = c;
-      const el = document.createElement("div");
-      el.className = "onm-label";
-      el.textContent = p.name;
-      labels.push(new maplibregl.Marker({ element: el }).setLngLat(c).addTo(map));
-    }
-    const sync = () => {
-      const show = map.getZoom() >= 16.6;
-      for (const m of labels) m.getElement().style.display = show ? "" : "none";
-    };
-    map.on("zoom", sync);
-    sync();
+  // Glyphs are embedded (no font server offline). Only the Latin range 0-255 is
+  // bundled; any other range gets an empty, valid PBF.
+  function registerGlyphs(glyphsB64) {
+    if (window.__onmGlyphs) return;
+    const bin = atob(glyphsB64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    maplibregl.addProtocol("onm", async (params) => {
+      const latin = params.url.endsWith("/0-255.pbf");
+      return { data: latin ? bytes.buffer.slice(0) : new ArrayBuffer(0) };
+    });
+    window.__onmGlyphs = true;
   }
 
   // Pixel radius at zoom 22 for a circle of `metres`, so it scales with the map.
@@ -59,6 +55,7 @@ window.opennetMap = (() => {
   }
 
   function setMe(lat, lon, acc) {
+    me = [lon, lat];
     const src = map && map.getSource("me");
     if (!src) return;
     src.setData({
@@ -69,8 +66,10 @@ window.opennetMap = (() => {
   }
 
   function style(geo) {
+    const isZoneLabel = ["all", ["get", "zone"], ["!=", ["get", "kind"], "campus"], ["!=", ["get", "name"], ""]];
     return {
       version: 8,
+      glyphs: "onm://fonts/{fontstack}/{range}.pbf",
       sources: {
         campus: { type: "geojson", data: geo, attribution: geo.attribution },
         me: { type: "geojson", data: EMPTY },
@@ -82,6 +81,7 @@ window.opennetMap = (() => {
         { id: "areas", type: "fill", source: "campus", filter: ["==", ["get", "kind"], "area"],
           paint: { "fill-color": "#b9d89a", "fill-opacity": 0.8 } },
         { id: "roads", type: "line", source: "campus", filter: ["==", ["get", "kind"], "road"],
+          layout: { "line-cap": "round", "line-join": "round" },
           paint: { "line-color": "#ffffff", "line-width": ["interpolate", ["linear"], ["zoom"], 15, 1, 19, 8] } },
         { id: "buildings", type: "fill-extrusion", source: "campus",
           filter: ["==", ["get", "kind"], "building"],
@@ -106,13 +106,25 @@ window.opennetMap = (() => {
         { id: "me", type: "circle", source: "me",
           paint: { "circle-color": "#2563eb", "circle-radius": 7,
                    "circle-stroke-color": "#fff", "circle-stroke-width": 2 } },
+        // GPU-rendered labels with collision detection: overlapping names are
+        // dropped instead of piling up.
+        { id: "labels", type: "symbol", source: "campus", minzoom: 15.5, filter: isZoneLabel,
+          layout: {
+            "text-field": ["get", "name"],
+            "text-font": [FONT],
+            "text-size": ["interpolate", ["linear"], ["zoom"], 15.5, 10, 18, 13, 20, 15],
+            "text-max-width": 8,
+            "text-padding": 4,
+            "symbol-sort-key": ["case", ["==", ["get", "kind"], "building"], 0, 1],
+          },
+          paint: { "text-color": "#1e293b", "text-halo-color": "rgba(255,255,255,0.9)", "text-halo-width": 1.5 } },
       ],
     };
   }
 
   function startGps() {
     if (!navigator.geolocation) {
-      send({ kind: "error", message: "navigator.geolocation is not available in this WebView" });
+      send({ kind: "error", message: "Location is not available in this WebView" });
       return;
     }
     watchId = navigator.geolocation.watchPosition(
@@ -126,42 +138,67 @@ window.opennetMap = (() => {
     );
   }
 
-  async function start(dioxus, geo) {
+  // opts: {glyphs: base64 PBF, simulateTaps: bool}
+  async function start(dioxus, geo, opts) {
     send = (m) => dioxus.send(m);
-    while (!document.getElementById("campus-map")) await new Promise((r) => setTimeout(r, 30));
-    if (!window.maplibregl) {
-      send({ kind: "error", message: "MapLibre failed to load" });
-      return;
+    // Wait for our container and for the separately-evaluated MapLibre bundle.
+    const deadline = Date.now() + 15000;
+    while (!(document.getElementById("campus-map") && window.maplibregl)) {
+      if (Date.now() > deadline) {
+        send({ kind: "error", message: "MapLibre failed to load" });
+        return;
+      }
+      await new Promise((r) => setTimeout(r, 30));
     }
-    const b = bounds(geo);
+    registerGlyphs(opts.glyphs);
+    centroids = {};
+    for (const f of geo.features) {
+      if (f.properties.zone && f.properties.kind !== "campus") centroids[f.properties.id] = centroid(f.geometry);
+    }
+    campusBounds = bounds(geo);
+    const b = campusBounds;
+    const container = document.getElementById("campus-map");
     map = new maplibregl.Map({
-      container: "campus-map",
+      container,
       style: style(geo),
       bounds: b,
-      fitBoundsOptions: { padding: 10 },
+      fitBoundsOptions: { padding: 16 },
       maxBounds: [[b[0][0] - 0.01, b[0][1] - 0.01], [b[1][0] + 0.01, b[1][1] + 0.01]],
-      pitch: 45,
-      maxPitch: 70,
+      pitch: 40,
+      maxPitch: 65,
+      // Phones report DPR 3+; rendering at 2x looks the same and is far cheaper.
+      pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
       attributionControl: { compact: true },
     });
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "top-right");
     map.on("error", (e) => send({ kind: "error", message: String(e.error && e.error.message) }));
     map.on("load", () => {
-      addLabels(geo);
       send({ kind: "ready" });
       startGps();
     });
-    // Desktop / indoor testing: a tap acts as a precise GPS fix.
-    map.on("click", (e) => {
-      setMe(e.lngLat.lat, e.lngLat.lng, 8);
-      send({ kind: "fix", lat: e.lngLat.lat, lon: e.lngLat.lng, accuracy: 8, simulated: true });
-    });
+    // The container can be laid out after the map is created; keep the canvas in sync.
+    new ResizeObserver(() => map && map.resize()).observe(container);
+    if (opts.simulateTaps) {
+      // Desktop testing only: a click acts as a precise GPS fix. On phones a tap must just pan.
+      map.on("click", (e) => {
+        setMe(e.lngLat.lat, e.lngLat.lng, 8);
+        send({ kind: "fix", lat: e.lngLat.lat, lon: e.lngLat.lng, accuracy: 8, simulated: true });
+      });
+    }
     // Keep the eval channel open for as long as the map lives.
     await new Promise(() => {});
   }
 
   function highlight(id) {
     if (map && map.getLayer("highlight")) map.setFilter("highlight", ["==", ["get", "id"], id || ""]);
+  }
+
+  function recenter() {
+    if (map && me) map.easeTo({ center: me, zoom: Math.max(map.getZoom(), 17.5), duration: 600 });
+  }
+
+  function resetView() {
+    if (map && campusBounds) map.fitBounds(campusBounds, { padding: 16, pitch: 40, bearing: 0, duration: 600 });
   }
 
   // friends: [{name, zone}] where zone is a zone id from campus.geojson.
@@ -189,10 +226,9 @@ window.opennetMap = (() => {
     watchId = null;
     if (map) map.remove();
     map = null;
-    labels = [];
     friendMarkers = [];
     send = () => {};
   }
 
-  return { start, highlight, setFriends, stop };
+  return { start, highlight, setFriends, recenter, resetView, stop };
 })();

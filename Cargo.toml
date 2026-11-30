@@ -12,6 +12,7 @@ build = "build.rs"
 # Pinned to a commit until sastrakit tags v0.1.0; then switch to `tag = "v0.1.0"`.
 sastrakit = { git = "https://github.com/Opennet-sastra/sastrakit", rev = "28f3083d75422e084dcd0ccbd3742f614e78d946" }
 dioxus = { version = "=0.7.10", features = ["mobile"] }
+base64 = "0.22"
 log = "0.4"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
