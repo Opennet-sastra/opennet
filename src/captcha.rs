@@ -16,7 +16,8 @@ pub fn solve_captcha(svc: &SyncService, data_uri: &str) -> (Option<String>, Stri
     } else {
         log::warn!(
             "captcha OCR unavailable: ONNX Runtime could not be loaded \
-             (set ORT_DYLIB_PATH or run `just ort`)"
+             (desktop: set ORT_DYLIB_PATH or run `just ort`; \
+             Android: run `just ort-android` and rebuild the APK)"
         );
         (None, "OCR unavailable: ONNX Runtime not found".to_string())
     }

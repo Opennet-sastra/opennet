@@ -30,10 +30,31 @@ ort version="1.32.0":
     ln -sf "$(basename .ort/lib/libonnxruntime.so.*)" .ort/lib/libonnxruntime.so
     echo "ONNX Runtime {{version}} installed in .ort/lib"
 
+# Fetch ONNX Runtime for Android into .ort/android/<abi>; build.rs bundles it into the APK
+[unix]
+[script("bash")]
+ort-android version="1.32.0" sha256="8e8dbb412ed4939675a157702f0c1e3621b436a645af7f7244536ac20bfad628" abis="arm64-v8a":
+    # Keep version/sha256 in sync with tools/fetch-ort-android.ps1.
+    set -euo pipefail
+    tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+    curl -fsSL --retry 5 --retry-all-errors -o "$tmp/ort.aar" "https://repo1.maven.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/{{version}}/onnxruntime-android-{{version}}.aar"
+    echo "{{sha256}}  $tmp/ort.aar" | sha256sum -c --quiet
+    python3 -I -m zipfile -e "$tmp/ort.aar" "$tmp/x"
+    for abi in {{abis}}; do
+        mkdir -p ".ort/android/$abi"
+        cp "$tmp/x/jni/$abi/libonnxruntime.so" ".ort/android/$abi/"
+        echo "ONNX Runtime {{version}} ($abi) installed in .ort/android/$abi"
+    done
+
+[windows]
+ort-android:
+    powershell -NoLogo -ExecutionPolicy Bypass -File tools/fetch-ort-android.ps1
+
 # Build an optimised desktop binary
 desktop:
     cargo build --release
 
-# Build a debug Android APK for ARM64 phones (needs the Dioxus CLI and the NDK)
+# Build a debug Android APK for ARM64 phones (needs the Dioxus CLI and the NDK).
+# Run `just ort-android` once first so captcha auto-solve works on the phone.
 apk:
     dx build --android --target aarch64-linux-android
