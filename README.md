@@ -38,6 +38,27 @@ opennet (this repo, Dioxus UI)  ──depends on──▶  sastrakit (Rust libra
 - If the app needs data or behaviour the library doesn't have, open an issue
   or PR in **sastrakit**, not here.
 
+## Project layout
+
+```text
+src/
+├── main.rs            entry point: logging + launch
+├── app.rs             root component: login/captcha flow, tab bar, routing
+├── captcha.rs         on-device captcha OCR with manual fallback
+├── components.rs      shared UI pieces (tab button, info row, spinner, styles)
+├── views/
+│   ├── public.rs      no-login screens: updates, curriculum, faculty, calendar
+│   └── portal.rs      after-login screens: profile, attendance, marks, ...
+└── campus/            campus map: view (MapLibre), zones, GPS tracker
+assets/map/            map data (campus.geojson), map.js, vendored MapLibre + fonts
+tools/                 campus_geojson.py (map data), fetch-ort-android.ps1
+docs/                  one doc per feature, see docs/README.md
+FEATURES.md            feature list and status
+```
+
+New features get their own module (e.g. `src/friends/`) and their own doc in
+`docs/`.
+
 ## Building
 
 **Prerequisites**
@@ -63,9 +84,20 @@ desktop, or read them with `adb logcat` on Android.
 
 **Captcha auto-solve** needs the ONNX Runtime shared library on the device
 (see [sastrakit task 03](https://github.com/Opennet-sastra/sastrakit/blob/main/docs/tasks/03-onnx-runtime.md)).
-Without it, the app falls back to manual captcha entry. On Linux, `just ort`
-downloads it into `.ort/lib`, and `just run` picks it up automatically
-(or point `ORT_DYLIB_PATH` at your own `libonnxruntime.so`).
+Without it, the app falls back to manual captcha entry.
+
+- **Android:** run `just ort-android` (Windows without `just`:
+  `powershell -ExecutionPolicy Bypass -File tools\fetch-ort-android.ps1`) once
+  before `just apk`. `build.rs` then bundles the library into the APK. See
+  [docs/captcha-onnx-android.md](docs/captcha-onnx-android.md).
+- **Linux desktop:** `just ort` downloads it into `.ort/lib`, and `just run`
+  picks it up automatically (or point `ORT_DYLIB_PATH` at your own
+  `libonnxruntime.so`).
+
+### Campus map
+
+An offline campus map with on-device "which building am I in" detection. See
+[docs/campus-map.md](docs/campus-map.md).
 
 ### Working on the library at the same time
 
@@ -75,12 +107,7 @@ the bottom of `Cargo.toml`.
 
 ## Roadmap
 
-- [ ] Split `src/main.rs` (~78 KB) into components and views
-- [ ] Bring back the offline campus map
-- [ ] Persist data between launches (needs sastrakit persistent storage)
-- [ ] Bundle ONNX Runtime so captcha auto-solve works on phones
-- [ ] Android and desktop release builds
-- [ ] Pick the app's final name
+All features, done and planned, are tracked in **[FEATURES.md](FEATURES.md)**.
 
 ## Contributing
 
