@@ -1,15 +1,43 @@
 [package]
-name = "app"
-version.workspace = true
-edition.workspace = true
-license.workspace = true
+name = "opennet"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "Open-source SASTRA student app built on sastrakit."
+repository = "https://github.com/Opennet-sastra/opennet"
+publish = false
 build = "build.rs"
 
-[lints]
-workspace = true
-
 [dependencies]
-domain = { workspace = true }
-storage = { workspace = true }
-sync = { workspace = true }
-dioxus = { workspace = true }
+# Pinned to a commit until sastrakit tags v0.1.0; then switch to `tag = "v0.1.0"`.
+sastrakit = { git = "https://github.com/Opennet-sastra/sastrakit", rev = "28f3083d75422e084dcd0ccbd3742f614e78d946" }
+dioxus = { version = "=0.7.10", features = ["mobile"] }
+log = "0.4"
+
+[target.'cfg(target_os = "android")'.dependencies]
+android_logger = "0.14"
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+env_logger = "0.11"
+
+# To work on sastrakit and the app at the same time, uncomment this and point
+# it at your local checkout of the library:
+# [patch."https://github.com/Opennet-sastra/sastrakit"]
+# sastrakit = { path = "../sastrakit/crates/sync" }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+module_name_repetitions = "allow"
+must_use_candidate = "allow"
+
+[profile.release]
+opt-level = "z"
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+panic = "abort"

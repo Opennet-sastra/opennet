@@ -1,0 +1,33 @@
+# Rust
+target/
+**/*.rs.bk
+
+# Dioxus
+dist/
+public/build/
+
+# Android & Gradle
+.gradle/
+build/
+*.apk
+*.aab
+local.properties
+.externalNativeBuild/
+.cxx/
+
+# IDE & editor
+.idea/
+.vscode/
+.claude/
+.cursor/
+*.iml
+*.swp
+*~
+.DS_Store
+Thumbs.db
+CLAUDE.md
+AGENTS.md
+.gortex/
+
+# Local tool output
+*_output.txt

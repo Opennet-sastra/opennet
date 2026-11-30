@@ -1,14 +1,25 @@
 #![allow(non_snake_case)]
 
 use dioxus::prelude::*;
-use storage::Storage;
-use sync::{
+use sastrakit::{
     BannerItem, CalendarEntry, CaptchaChallenge, Credentials, CurriculumProgram, FacultyMember,
     PortalData, PublicData, SyncService,
 };
 
 fn main() {
+    init_logging();
     dioxus::launch(App);
+}
+
+/// sastrakit logs through the `log` facade; install a platform logger so its
+/// output shows up (`RUST_LOG=debug` on desktop, logcat on Android).
+fn init_logging() {
+    #[cfg(target_os = "android")]
+    android_logger::init_once(
+        android_logger::Config::default().with_max_level(log::LevelFilter::Info),
+    );
+    #[cfg(not(target_os = "android"))]
+    env_logger::init();
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -31,8 +42,7 @@ enum Tab {
 
 #[component]
 fn App() -> Element {
-    let storage = use_hook(Storage::new);
-    let sync_service = use_hook(|| SyncService::new(storage.clone()));
+    let sync_service = use_hook(SyncService::default);
 
     // Authentication state
     let mut reg_no = use_signal(String::new);
@@ -259,12 +269,11 @@ fn App() -> Element {
     // ---------------------------------------------------------
 
     let on_logout = {
-        let storage = storage.clone();
         let svc = sync_service.clone();
 
         move |_| {
             // Clear the stored authentication session.
-            storage.clear_session();
+            svc.storage().clear_session();
 
             // Clear private application state.
             is_logged_in.set(false);
@@ -1590,7 +1599,7 @@ fn CalendarView(list: Vec<CalendarEntry>, loading: bool) -> Element {
 // ─────────────────────────────────────────────────────────────────────────────
 
 #[component]
-fn ProfileView(profile: Option<sync::StudentProfile>) -> Element {
+fn ProfileView(profile: Option<sastrakit::StudentProfile>) -> Element {
     if let Some(p) = profile {
         rsx! {
             div {
@@ -1608,7 +1617,7 @@ fn ProfileView(profile: Option<sync::StudentProfile>) -> Element {
 }
 
 #[component]
-fn AttendanceView(list: Vec<sync::AttendanceRecord>) -> Element {
+fn AttendanceView(list: Vec<sastrakit::AttendanceRecord>) -> Element {
     rsx! {
         div {
             h2 { style: "font-size: 1.1rem; margin-top: 0;", "Attendance (Course-wise)" }
@@ -1652,7 +1661,7 @@ fn AttendanceView(list: Vec<sync::AttendanceRecord>) -> Element {
 }
 
 #[component]
-fn MarksView(list: Vec<sync::InternalMark>) -> Element {
+fn MarksView(list: Vec<sastrakit::InternalMark>) -> Element {
     rsx! {
         div {
             h2 { style: "font-size: 1.1rem; margin-top: 0;", "Internal Marks" }
@@ -1692,7 +1701,7 @@ fn MarksView(list: Vec<sync::InternalMark>) -> Element {
 }
 
 #[component]
-fn GradesView(gpa: Option<sync::GpaSummary>, list: Vec<sync::GradeRecord>) -> Element {
+fn GradesView(gpa: Option<sastrakit::GpaSummary>, list: Vec<sastrakit::GradeRecord>) -> Element {
     rsx! {
         div {
             h2 { style: "font-size: 1.1rem; margin-top: 0;", "Grades & GPA" }
@@ -1748,7 +1757,7 @@ fn GradesView(gpa: Option<sync::GpaSummary>, list: Vec<sync::GradeRecord>) -> El
 }
 
 #[component]
-fn ExamsView(list: Vec<sync::ExamScheduleItem>) -> Element {
+fn ExamsView(list: Vec<sastrakit::ExamScheduleItem>) -> Element {
     rsx! {
         div {
             h2 { style: "font-size: 1.1rem; margin-top: 0;", "Exam Schedule" }
@@ -1788,7 +1797,7 @@ fn ExamsView(list: Vec<sync::ExamScheduleItem>) -> Element {
 }
 
 #[component]
-fn HostelView(hostel: Option<sync::HostelDetails>) -> Element {
+fn HostelView(hostel: Option<sastrakit::HostelDetails>) -> Element {
     if let Some(h) = hostel {
         rsx! {
             div {
@@ -1805,7 +1814,7 @@ fn HostelView(hostel: Option<sync::HostelDetails>) -> Element {
 }
 
 #[component]
-fn AbsentHoursView(list: Vec<sync::AbsentHourRecord>) -> Element {
+fn AbsentHoursView(list: Vec<sastrakit::AbsentHourRecord>) -> Element {
     rsx! {
         div {
             h2 { style: "font-size: 1.1rem; margin-top: 0;", "Absent Hours" }
@@ -1845,7 +1854,7 @@ fn AbsentHoursView(list: Vec<sync::AbsentHourRecord>) -> Element {
 }
 
 #[component]
-fn CoursesView(list: Vec<sync::CourseHistoryItem>) -> Element {
+fn CoursesView(list: Vec<sastrakit::CourseHistoryItem>) -> Element {
     rsx! {
         div {
             h2 { style: "font-size: 1.1rem; margin-top: 0;", "Course History" }

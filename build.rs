@@ -1,7 +1,7 @@
 // build.rs — auto-copy WebView2Loader.dll next to the app binary on every build.
 //
 // Cargo sets OUT_DIR to something like:
-//   target/{profile}/build/app-<hash>/out
+//   target/{profile}/build/opennet-<hash>/out
 // The binary lands in target/{profile}/, so we walk up 3 levels from OUT_DIR.
 //
 // We look for the x64 DLL produced by the webview2-com-sys build script,
@@ -18,7 +18,7 @@ fn main() {
 
     let out_dir = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR not set"));
 
-    // out_dir = …/target/<profile>/build/app-<hash>/out
+    // out_dir = …/target/<profile>/build/opennet-<hash>/out
     // go up 3 → …/target/<profile>/build
     // go up 1 more → …/target/<profile>
     let build_dir = out_dir
