@@ -10,7 +10,9 @@ pub fn details_from_portal(data: &sastrakit::PortalData) -> Option<HostelDetails
 
 /// Fetches the hostel check-in log. MISSING FROM SASTRAKIT: needs a portal
 /// page + `scrape_hostel_attendance` in sastrakit.
-pub async fn fetch_log(session: &sastrakit::Session) -> Result<Vec<HostelLogEntry>, AttendanceError> {
+pub async fn fetch_log(
+    session: &sastrakit::Session,
+) -> Result<Vec<HostelLogEntry>, AttendanceError> {
     todo!()
 }
 

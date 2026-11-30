@@ -3,10 +3,12 @@
 //! preferences + slot overrides applied), and `today`. No IO, no clock.
 
 use super::model::{
-    CalendarDay, CourseBunkPlan, DailyHours, ExamKind, LabDayPreference, OverallBunkPlan,
-    RawEntry, RotationGroup, SemesterBounds, WeeklyPeriods, WorkingDayCorrection, WorkingDays,
+    CalendarDay, CourseBunkPlan, DailyHours, ExamKind, LabDayPreference, OverallBunkPlan, RawEntry,
+    RotationGroup, SemesterBounds, WeeklyPeriods, WorkingDayCorrection, WorkingDays,
 };
-use crate::features::attendance::model::{AttendanceRecord, LocalDate, PerWeekday, Target, Weekday};
+use crate::features::attendance::model::{
+    AttendanceRecord, LocalDate, PerWeekday, Target, Weekday,
+};
 
 /// Parses an exam label ("CIA I", "CIA - II", "Model Exam III", "End Semester") exactly,
 /// matching whole roman numerals (no substring tricks).
@@ -50,7 +52,13 @@ pub fn max_bunkable(total: u32, target: Target) -> u32 {
 /// Overall plan. `hours_left` = semester_hours(remaining days after today).
 /// projected_if_attend_all = (present + left) / (present + absent + left);
 /// projected_if_use_all    = (present + left - min(remaining, left)) / (present + absent + left).
-pub fn overall_plan(semester_hours: u32, present: u32, absent: u32, hours_left: u32, target: Target) -> OverallBunkPlan {
+pub fn overall_plan(
+    semester_hours: u32,
+    present: u32,
+    absent: u32,
+    hours_left: u32,
+    target: Target,
+) -> OverallBunkPlan {
     todo!()
 }
 
@@ -71,7 +79,11 @@ pub fn rotation_share(course: &str, rotation: &[RotationGroup], days: &PerWeekda
 }
 
 /// Σ_d weekly[d] * days[d] + rotation share (budget is applied to this total, not per part).
-pub fn course_semester_periods(weekly: &PerWeekday<u32>, rotation_share: u32, days: &PerWeekday<u32>) -> u32 {
+pub fn course_semester_periods(
+    weekly: &PerWeekday<u32>,
+    rotation_share: u32,
+    days: &PerWeekday<u32>,
+) -> u32 {
     todo!()
 }
 

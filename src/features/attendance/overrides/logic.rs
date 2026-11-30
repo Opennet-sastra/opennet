@@ -1,7 +1,7 @@
 //! Pure override rules.
 
 use super::model::{HourKey, OverrideStore, ToggleOutcome};
-use crate::features::attendance::model::{LocalDate, DayRecord, HourStatus};
+use crate::features::attendance::model::{DayRecord, HourStatus, LocalDate};
 
 /// OD may be placed on Absent or NotScheduled hours, not Present, not future.
 pub fn can_mark_od(raw: HourStatus, date: LocalDate, today: LocalDate) -> bool {
@@ -15,12 +15,24 @@ pub fn can_mark_manual_absent(raw: HourStatus, date: LocalDate, today: LocalDate
 
 /// Adds or removes an OD mark (records original status); OD and manual
 /// absent on the same hour are mutually exclusive.
-pub fn toggle_od(store: &mut OverrideStore, key: HourKey, raw: HourStatus, now_unix: i64, today: LocalDate) -> ToggleOutcome {
+pub fn toggle_od(
+    store: &mut OverrideStore,
+    key: HourKey,
+    raw: HourStatus,
+    now_unix: i64,
+    today: LocalDate,
+) -> ToggleOutcome {
     todo!()
 }
 
 /// Adds or removes a manual absent.
-pub fn toggle_manual_absent(store: &mut OverrideStore, key: HourKey, raw: HourStatus, now_unix: i64, today: LocalDate) -> ToggleOutcome {
+pub fn toggle_manual_absent(
+    store: &mut OverrideStore,
+    key: HourKey,
+    raw: HourStatus,
+    now_unix: i64,
+    today: LocalDate,
+) -> ToggleOutcome {
     todo!()
 }
 

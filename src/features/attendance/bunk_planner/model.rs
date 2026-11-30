@@ -68,9 +68,9 @@ pub struct OverallBunkPlan {
 /// Why a course has no plan.
 #[derive(Clone, Debug, PartialEq)]
 pub enum CoursePlanGap {
-    NoCalendar,                              // calendar source empty
-    NotInTimetable,                          // code absent from timetable
-    NeedsLabDay { options: Vec<Weekday> },   // multi-day lab without a preference
+    NoCalendar,                            // calendar source empty
+    NotInTimetable,                        // code absent from timetable
+    NeedsLabDay { options: Vec<Weekday> }, // multi-day lab without a preference
 }
 
 /// Per-course semester bunk plan.

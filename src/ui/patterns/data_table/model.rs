@@ -45,11 +45,20 @@ pub struct Column {
 pub enum Cell {
     Text(String),
     /// Two lines: primary + muted secondary (e.g. course code over name).
-    Stacked { primary: String, secondary: String },
+    Stacked {
+        primary: String,
+        secondary: String,
+    },
     /// Inline `Badge`.
-    Badge { label: String, tone: Tone },
+    Badge {
+        label: String,
+        tone: Tone,
+    },
     /// Toned text (e.g. low marks in Danger).
-    Toned { text: String, tone: Tone },
+    Toned {
+        text: String,
+        tone: Tone,
+    },
     Empty,
 }
 

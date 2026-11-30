@@ -11,6 +11,10 @@ use crate::features::timetable::model::{LabChoice, LabDayPreference};
 /// the menu, or offered once (dismissible card) when `labs_needing_choice`
 /// is non-empty. Save is enabled when every row has a day.
 #[component]
-pub fn LabDaysSheet(choices: Vec<LabChoice>, on_save: EventHandler<Vec<LabDayPreference>>, on_close: EventHandler<()>) -> Element {
+pub fn LabDaysSheet(
+    choices: Vec<LabChoice>,
+    on_save: EventHandler<Vec<LabDayPreference>>,
+    on_close: EventHandler<()>,
+) -> Element {
     todo!()
 }

@@ -1,61 +1,61 @@
-//! Route table for `dioxus-router` (requires enabling the `router` feature on
-//! the `dioxus` dependency when wiring). Each variant's component is the
-//! feature's `ui::screen` component, imported here at wiring time.
-
-use super::shell::AppShell;
-use dioxus::prelude::*;
-// Wiring: `use crate::features::<f>::ui::screen::<Screen> as <Variant>;` per variant.
+//! Every navigable screen and its URL path.
+//!
+//! Plain enum for now: the app still switches screens with `app::nav::Tab`.
+//! When the feature screens exist, enable the dioxus `router` feature, derive
+//! `Routable`, turn each `path:` doc line into `#[route(..)]`, wrap the tab
+//! roots in `#[layout(AppShell)]`, and import each feature's screen component
+//! under its variant name.
 
 /// Every navigable screen. Tab roots sit directly under the `AppShell` layout;
 /// detail screens are pushed on top (tab bar hidden, TopBar shows Back).
-#[derive(Clone, Debug, PartialEq, Routable)]
+#[derive(Clone, Debug, PartialEq)]
 #[rustfmt::skip]
 pub enum Route {
     /// Portal login + captcha. Outside the shell (no tab bar).
-    #[route("/login")]
+    /// path: `/login`
     Login {},
 
-    #[layout(AppShell)]
+    // layout: AppShell (tab roots and detail screens below)
         // ── Tab roots ──
-        #[route("/")]
+        /// path: `/`
         Home {},
-        #[route("/timetable")]
+        /// path: `/timetable`
         Timetable {},
-        #[route("/attendance")]
+        /// path: `/attendance`
         Attendance {},
-        #[route("/map")]
+        /// path: `/map`
         CampusMap {},
-        #[route("/more")]
+        /// path: `/more`
         More {},
         // ── Pushed detail screens ──
-        #[route("/marks")]
+        /// path: `/marks`
         Marks {},
-        #[route("/grades")]
+        /// path: `/grades`
         Grades {},
-        #[route("/exams")]
+        /// path: `/exams`
         Exams {},
-        #[route("/hostel")]
+        /// path: `/hostel`
         Hostel {},
-        #[route("/courses")]
+        /// path: `/courses`
         Courses {},
-        #[route("/profile")]
+        /// path: `/profile`
         Profile {},
-        #[route("/updates")]
+        /// path: `/updates`
         Updates {},
-        #[route("/curriculum")]
+        /// path: `/curriculum`
         Curriculum {},
-        #[route("/faculty")]
+        /// path: `/faculty`
         Faculty {},
-        #[route("/calendar")]
+        /// path: `/calendar`
         Calendar {},
-        #[route("/friends")]
+        /// path: `/friends`
         Friends {},
-        #[route("/settings")]
+        /// path: `/settings`
         Settings {},
-    #[end_layout]
+    // end layout
 
     /// Unknown path → EmptyState with a "Go home" action.
-    #[route("/:..segments")]
+    /// path: `/:..segments`
     NotFound { segments: Vec<String> },
 }
 

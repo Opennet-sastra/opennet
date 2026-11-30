@@ -13,6 +13,6 @@ pub struct MarksChange {
     pub component_id: String, // `Component::id`
     pub course_code: String,
     pub course_name: String,
-    pub label: String,        // normalised component label
+    pub label: String, // normalised component label
     pub kind: MarksChangeKind,
 }

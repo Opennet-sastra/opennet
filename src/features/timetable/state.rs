@@ -16,7 +16,11 @@ pub enum LoadState {
     /// First load, nothing cached yet.
     Loading,
     /// Data to show; `refreshing` = a background refresh is in flight.
-    Ready { data: Timetable, refreshing: bool, last_error: Option<TimetableError> },
+    Ready {
+        data: Timetable,
+        refreshing: bool,
+        last_error: Option<TimetableError>,
+    },
     /// Fetched successfully but the portal has no timetable.
     Empty,
     /// Failed with nothing cached to fall back on.
@@ -136,7 +140,12 @@ impl TimetableState {
     }
 
     /// Sets/clears the note for a course (sanitised in logic).
-    pub fn set_course_note(mut self, service: &TimetableService, course_code: String, note: String) {
+    pub fn set_course_note(
+        mut self,
+        service: &TimetableService,
+        course_code: String,
+        note: String,
+    ) {
         todo!()
     }
 

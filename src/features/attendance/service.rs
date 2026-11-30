@@ -6,26 +6,33 @@ use super::model::{AttendanceSnapshot, CumulativeMonth, DayRecord, Target, ViewM
 /// Error surfaced to the UI (maps to banner copy).
 #[derive(Clone, Debug, PartialEq)]
 pub enum AttendanceError {
-    NoSession,           // portal session missing/expired -> show captcha/login
-    Network(String),     // transport failure; keep showing cached snapshot
-    Parse(String),       // portal markup changed
-    NotAvailable,        // portal says "details not found" (start of semester)
+    NoSession,       // portal session missing/expired -> show captcha/login
+    Network(String), // transport failure; keep showing cached snapshot
+    Parse(String),   // portal markup changed
+    NotAvailable,    // portal says "details not found" (start of semester)
 }
 
 /// Builds a snapshot from an already-fetched `sastrakit::PortalData`
 /// (attendance + absent_hours); `days`/`cumulative` stay empty until sastrakit grows them.
-pub fn snapshot_from_portal(data: &sastrakit::PortalData, fetched_at_unix: i64) -> AttendanceSnapshot {
+pub fn snapshot_from_portal(
+    data: &sastrakit::PortalData,
+    fetched_at_unix: i64,
+) -> AttendanceSnapshot {
     todo!()
 }
 
 /// Fetches the hour-wise day grid. MISSING FROM SASTRAKIT: needs a
 /// `scrape_hourwise_attendance` in sastrakit; until then returns Ok(vec![]).
-pub async fn fetch_hourwise(session: &sastrakit::Session) -> Result<Vec<DayRecord>, AttendanceError> {
+pub async fn fetch_hourwise(
+    session: &sastrakit::Session,
+) -> Result<Vec<DayRecord>, AttendanceError> {
     todo!()
 }
 
 /// Fetches the monthly cumulative table. MISSING FROM SASTRAKIT.
-pub async fn fetch_cumulative(session: &sastrakit::Session) -> Result<Vec<CumulativeMonth>, AttendanceError> {
+pub async fn fetch_cumulative(
+    session: &sastrakit::Session,
+) -> Result<Vec<CumulativeMonth>, AttendanceError> {
     todo!()
 }
 

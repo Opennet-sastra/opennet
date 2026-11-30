@@ -2,7 +2,7 @@
 
 use dioxus::prelude::*;
 
-use crate::features::attendance::model::{LocalDate, HourCell};
+use crate::features::attendance::model::{HourCell, LocalDate};
 
 /// Colour by effective status; OD / manual-absent / superseded styles. In
 /// MarkOd / MarkAbsent mode a tap calls overrides::logic::toggle_* and shows a

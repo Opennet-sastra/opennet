@@ -19,7 +19,10 @@ pub struct HomeState {
 }
 
 /// Create home state from the app-wide data signals (cache-first, no blocking fetch).
-pub fn use_home_state(_portal: ReadSignal<PortalData>, _public: ReadSignal<PublicData>) -> HomeState {
+pub fn use_home_state(
+    _portal: ReadSignal<PortalData>,
+    _public: ReadSignal<PublicData>,
+) -> HomeState {
     todo!()
 }
 

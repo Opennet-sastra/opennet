@@ -19,11 +19,23 @@ pub enum Grade {
 
 /// Display order, best first (also the order of the distribution chart and pickers).
 pub const GRADE_ORDER: [Grade; 8] = [
-    Grade::S, Grade::APlus, Grade::A, Grade::B, Grade::C,
-    Grade::D, Grade::F, Grade::Absent,
+    Grade::S,
+    Grade::APlus,
+    Grade::A,
+    Grade::B,
+    Grade::C,
+    Grade::D,
+    Grade::F,
+    Grade::Absent,
 ];
 
 /// Grades a user may pick in the calculator / planner (no Absent, no Other).
 pub const PICKABLE: [Grade; 7] = [
-    Grade::S, Grade::APlus, Grade::A, Grade::B, Grade::C, Grade::D, Grade::F,
+    Grade::S,
+    Grade::APlus,
+    Grade::A,
+    Grade::B,
+    Grade::C,
+    Grade::D,
+    Grade::F,
 ];

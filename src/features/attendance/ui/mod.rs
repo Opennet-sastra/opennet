@@ -21,3 +21,9 @@ pub mod summary_card; // headline percentage card
 pub mod view_mode_toggle; // Course-wise | Hour-wise
 
 pub use screen::AttendanceScreen;
+
+// Current working views (raw portal data), used until `screen` is implemented.
+pub mod absent_hours_view;
+pub mod portal_view;
+pub use absent_hours_view::AbsentHoursView;
+pub use portal_view::AttendanceView;

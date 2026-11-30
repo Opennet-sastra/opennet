@@ -21,7 +21,10 @@ pub struct MessInfo {
 
 /// Which of the two rotating menus applies to a week.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum WeekParity { Odd, Even }
+pub enum WeekParity {
+    Odd,
+    Even,
+}
 
 /// "The Mon–Sun week starting `monday` is `parity`." All parity maths
 /// counts whole weeks from an anchor; nothing uses week-of-year numbers.
@@ -51,11 +54,20 @@ pub struct UserPin {
 
 /// Where the effective anchor came from (shown as a hint in the week sheet).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum AnchorSource { Remote, UserPin, BuiltIn }
+pub enum AnchorSource {
+    Remote,
+    UserPin,
+    BuiltIn,
+}
 
 /// The four daily meals, in serving order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub enum MealKind { Breakfast, Lunch, Snacks, Dinner }
+pub enum MealKind {
+    Breakfast,
+    Lunch,
+    Snacks,
+    Dinner,
+}
 
 /// Serving window `[start, end)` for one meal.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -75,7 +87,12 @@ pub struct MealTimings {
 
 /// Diet marker per item; `Unknown` until the data source provides it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Diet { Veg, Egg, NonVeg, Unknown }
+pub enum Diet {
+    Veg,
+    Egg,
+    NonVeg,
+    Unknown,
+}
 
 /// One dish, kept as a list entry (never a comma-joined string).
 #[derive(Clone, Debug, PartialEq, Eq)]

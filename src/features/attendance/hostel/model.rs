@@ -17,7 +17,7 @@ pub enum HostelStatus {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HostelLogEntry {
     pub date: LocalDate,
-    pub log_time: String,   // as shown by the portal, e.g. "21:42"
+    pub log_time: String, // as shown by the portal, e.g. "21:42"
     pub status: HostelStatus,
     pub raw_status: String, // portal label for display
 }

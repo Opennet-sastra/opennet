@@ -3,6 +3,6 @@
 //! unchanged together with `storage`.
 
 pub mod integrity; // PDF sniffing, hex names, orphan detection
-pub mod matching;  // index rows <-> my courses
-pub mod policy;    // what to auto-download, what to evict, retention changes
-pub mod status;    // OfflineStatus + usage for the UI
+pub mod matching; // index rows <-> my courses
+pub mod policy; // what to auto-download, what to evict, retention changes
+pub mod status; // OfflineStatus + usage for the UI

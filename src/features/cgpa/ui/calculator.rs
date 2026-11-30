@@ -6,4 +6,6 @@ use dioxus::prelude::*;
 use crate::features::cgpa::state::CgpaState;
 
 #[component]
-pub fn SgpaCalculator(state: CgpaState) -> Element { todo!() }
+pub fn SgpaCalculator(state: CgpaState) -> Element {
+    todo!()
+}

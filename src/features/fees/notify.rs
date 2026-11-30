@@ -37,7 +37,11 @@ pub fn pair_payments(changes: Vec<FeeChange>) -> Vec<FeeChange> {
 
 /// Build at most one toast for a batch. `None` when the ledger has no
 /// baseline yet (first-ever load) or nothing is left after filtering.
-pub fn plan_toast(changes: &[FeeChange], ledger: &NotifyLedger, today: FeeDate) -> Option<FeeToast> {
+pub fn plan_toast(
+    changes: &[FeeChange],
+    ledger: &NotifyLedger,
+    today: FeeDate,
+) -> Option<FeeToast> {
     todo!()
 }
 

@@ -10,7 +10,11 @@ use dioxus::prelude::*;
 /// - `onselect(tab)`: navigate to `tab.root()`; re-selecting the active tab
 ///   pops that tab back to its root (and scrolls to top).
 #[component]
-pub fn TabBar(tabs: Vec<AppTab>, active: Option<AppTab>, onselect: EventHandler<AppTab>) -> Element {
+pub fn TabBar(
+    tabs: Vec<AppTab>,
+    active: Option<AppTab>,
+    onselect: EventHandler<AppTab>,
+) -> Element {
     todo!()
 }
 

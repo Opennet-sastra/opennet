@@ -11,7 +11,10 @@ use crate::features::academic_calendar::service::dto::{BundleDto, TrackDto};
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ParseError {
     BadDate(String),
-    UnknownEnum { field: &'static str, value: String },
+    UnknownEnum {
+        field: &'static str,
+        value: String,
+    },
     /// Same date twice, ends_on < starts_on, overlapping semesters, etc.
     Inconsistent(String),
 }
@@ -37,7 +40,10 @@ pub fn day_kind(s: &str) -> Result<DayKind, ParseError> {
 }
 
 /// `category` + optional `exam_kind` columns -> `EventCategory`.
-pub fn event_category(category: &str, exam_kind: Option<&str>) -> Result<EventCategory, ParseError> {
+pub fn event_category(
+    category: &str,
+    exam_kind: Option<&str>,
+) -> Result<EventCategory, ParseError> {
     todo!()
 }
 
@@ -47,6 +53,10 @@ pub fn track(dto: &TrackDto) -> Result<CalendarTrack, ParseError> {
 }
 
 /// Whole RPC bundle -> `AcademicCalendar` (sorted, indexed, validated).
-pub fn bundle(track: CalendarTrack, dto: BundleDto, fetched_at: i64) -> Result<AcademicCalendar, ParseError> {
+pub fn bundle(
+    track: CalendarTrack,
+    dto: BundleDto,
+    fetched_at: i64,
+) -> Result<AcademicCalendar, ParseError> {
     todo!()
 }

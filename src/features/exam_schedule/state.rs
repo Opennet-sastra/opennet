@@ -10,9 +10,9 @@ use super::service::ExamScheduleError;
 #[derive(Clone, Debug, PartialEq, Default)]
 pub enum LoadState {
     #[default]
-    Loading,                    // nothing in sastrakit yet -> skeleton table
+    Loading, // nothing in sastrakit yet -> skeleton table
     Ready,
-    Failed(ExamScheduleError),  // nothing to show -> error empty state
+    Failed(ExamScheduleError), // nothing to show -> error empty state
 }
 
 /// Source signals.
@@ -24,7 +24,7 @@ pub struct ExamScheduleState {
     pub today: Signal<LocalDate>,                       // updated at local midnight
     pub group_by: Signal<GroupBy>,                      // remembered per device
     pub sort: Signal<(SortKey, SortDir)>,
-    pub show_past: Signal<bool>,                        // past rows collapsed by default
+    pub show_past: Signal<bool>, // past rows collapsed by default
 }
 
 /// Derived values.

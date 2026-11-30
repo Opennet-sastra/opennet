@@ -26,7 +26,7 @@ whenever a feature is added, planned, changed or dropped.
 | 7 | Data kept between launches | 📋 (needs sastrakit) | — |
 | 8 | Privacy controls (ghost mode, hide, requests) | 📋 later | — |
 | 9 | Release builds (Android + desktop) | 📋 | — |
-| 10 | Code cleanup: split `main.rs` | 🔨 | [README](README.md#project-layout) |
+| 10 | Code cleanup: feature-folder layout | ✅ | [README](README.md#project-layout) |
 | 11 | Final app name | 📋 | — |
 
 ---
@@ -101,12 +101,15 @@ requests, and how often location is polled or shared.
 Signed Android APK/AAB and a desktop release. A release build needs the ONNX
 Runtime bundled first: see the caveat in the captcha doc.
 
-## 10. Code cleanup 🔨
+## 10. Code cleanup ✅
 
-Done: `main.rs` is split into `app.rs`, `captcha.rs`, `components.rs` and
-`views/{public,portal}.rs`. See [Project layout](README.md#project-layout).
-Next: break the ~1,100-line `App` component (`src/app.rs`) into a login screen
-and per-tab state, and move inline styles into shared CSS.
+The code is organised as `app/` (root), `core/` (captcha, logging), `ui/`
+(design system) and `features/<name>/` (one folder per feature). The old
+1,100-line `App` component is split into app state, navigation, header and
+one content switch, with the login flow in `features/auth/`. See
+[Project layout](README.md#project-layout).
+Next: replace the inline styles in `ui/legacy.rs` with `ui` primitives as
+they get implemented.
 
 ## 11. Final app name 📋
 

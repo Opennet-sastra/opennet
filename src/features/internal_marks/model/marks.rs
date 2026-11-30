@@ -4,7 +4,9 @@
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ComponentKind {
     /// "1st Mid-term Test", "CIA 2", ...; `n` is 1-based when the label carries it.
-    MidTerm { n: Option<u8> },
+    MidTerm {
+        n: Option<u8>,
+    },
     Assignment, // assignment / seminar / quiz
     Practical,  // lab / practical course internal
     Other,      // shown, not counted in the total
@@ -21,11 +23,11 @@ pub enum MarkValue {
 /// One assessment component.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Component {
-    pub id: String,        // stable: "<CODE>::<raw label>", matches sastrakit change ids
-    pub label: String,     // display label (normalised, e.g. "Mid-term 2")
+    pub id: String,    // stable: "<CODE>::<raw label>", matches sastrakit change ids
+    pub label: String, // display label (normalised, e.g. "Mid-term 2")
     pub kind: ComponentKind,
     pub value: MarkValue,
-    pub max: f32,          // as recorded on the portal (mid-terms are already scaled)
+    pub max: f32, // as recorded on the portal (mid-terms are already scaled)
 }
 
 /// Theory courses use the mid-term formula; labs just sum their components.
@@ -38,8 +40,8 @@ pub enum CourseKind {
 /// Internal total for a course.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct InternalTotal {
-    pub scored: f32,  // unrounded
-    pub max: f32,     // <= 50
+    pub scored: f32,    // unrounded
+    pub max: f32,       // <= 50
     pub complete: bool, // all counted components entered
 }
 

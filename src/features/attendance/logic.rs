@@ -2,8 +2,8 @@
 //! so each function is unit-testable. Formulas are in the feature doc.
 
 use super::model::{
-    AbsentHourRecord, AttendanceRecord, LocalDate, CourseView, DayRecord, DayTotals, HourCell,
-    HourOverride, HourStatus, Standing, Summary, Target,
+    AbsentHourRecord, AttendanceRecord, CourseView, DayRecord, DayTotals, HourCell, HourOverride,
+    HourStatus, LocalDate, Standing, Summary, Target,
 };
 use crate::features::timetable::model::DaySchedule;
 
@@ -70,7 +70,12 @@ pub fn day_totals(day: &DayRecord) -> DayTotals {
 
 /// Effective status of one hour: OD -> Present (unless superseded), manual
 /// absent on a NotScheduled slot -> Absent, else raw.
-pub fn effective_status(raw: HourStatus, is_od: bool, od_superseded: bool, is_manual_absent: bool) -> (HourStatus, HourOverride) {
+pub fn effective_status(
+    raw: HourStatus,
+    is_od: bool,
+    od_superseded: bool,
+    is_manual_absent: bool,
+) -> (HourStatus, HourOverride) {
     todo!()
 }
 
@@ -99,7 +104,10 @@ pub fn absent_days(days: &[DayRecord]) -> Vec<&DayRecord> {
 
 /// Groups sastrakit absent-hour rows by date (newest first) for the absent-dates sheet;
 /// optionally restricted to one course code.
-pub fn group_absent_hours<'a>(rows: &'a [AbsentHourRecord], course: Option<&str>) -> Vec<(LocalDate, Vec<&'a AbsentHourRecord>)> {
+pub fn group_absent_hours<'a>(
+    rows: &'a [AbsentHourRecord],
+    course: Option<&str>,
+) -> Vec<(LocalDate, Vec<&'a AbsentHourRecord>)> {
     todo!()
 }
 
@@ -112,6 +120,10 @@ pub fn parse_portal_date(s: &str) -> Option<LocalDate> {
 /// Fills each hour's course code / name / start time from the resolved
 /// timetable day whose order matches `DayRecord::follows`. Portal hour N maps
 /// to timetable `PeriodNo(N)`; no lunch-shift heuristics (see doc pitfalls).
-pub fn attach_courses(days: &mut [DayRecord], schedule: &[DaySchedule], courses: &[AttendanceRecord]) {
+pub fn attach_courses(
+    days: &mut [DayRecord],
+    schedule: &[DaySchedule],
+    courses: &[AttendanceRecord],
+) {
     todo!()
 }

@@ -12,10 +12,20 @@ pub enum NowStatus {
     NoClassesToday(NoClassReason),
     /// Day order unknown (e.g. Saturday without calendar data).
     UnknownDay,
-    BeforeFirst { next: ResolvedSlot, starts_in_min: u16 },
-    InSlot { current: ResolvedSlot, ends_in_min: u16, next: Option<ResolvedSlot> },
+    BeforeFirst {
+        next: ResolvedSlot,
+        starts_in_min: u16,
+    },
+    InSlot {
+        current: ResolvedSlot,
+        ends_in_min: u16,
+        next: Option<ResolvedSlot>,
+    },
     /// Between periods (short break), before `next` starts.
-    Break { next: ResolvedSlot, starts_in_min: u16 },
+    Break {
+        next: ResolvedSlot,
+        starts_in_min: u16,
+    },
     DoneForDay,
 }
 

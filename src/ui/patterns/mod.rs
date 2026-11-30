@@ -28,7 +28,10 @@ pub mod theme_mode_picker;
 pub use action_menu::{ActionMenu, MenuItem};
 pub use async_view::{AsyncView, LoadPhase};
 pub use chip_row::{ChipOption, ChipRow};
-pub use data_table::{Cell, ColAlign, ColWidth, Column, CellCtx, DataTable, RowGroup, RowTone, SortDir, SortState, TableRow};
+pub use data_table::{
+    Cell, CellCtx, ColAlign, ColWidth, Column, DataTable, RowGroup, RowTone, SortDir, SortState,
+    TableRow,
+};
 pub use date_header::DateHeader;
 pub use expandable_card::ExpandableCard;
 pub use grouped_list::GroupedList;

@@ -6,4 +6,6 @@ use dioxus::prelude::*;
 use crate::features::cgpa::model::SemesterResult;
 
 #[component]
-pub fn SemesterSheet(semester: Option<SemesterResult>, on_close: EventHandler<()>) -> Element { todo!() }
+pub fn SemesterSheet(semester: Option<SemesterResult>, on_close: EventHandler<()>) -> Element {
+    todo!()
+}

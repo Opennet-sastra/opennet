@@ -15,7 +15,13 @@ pub enum AppTab {
 
 impl AppTab {
     /// Display order.
-    pub const ALL: [AppTab; 5] = [Self::Timetable, Self::Attendance, Self::Home, Self::Map, Self::More];
+    pub const ALL: [AppTab; 5] = [
+        Self::Timetable,
+        Self::Attendance,
+        Self::Home,
+        Self::Map,
+        Self::More,
+    ];
 
     /// Short caption under the icon.
     pub const fn label(self) -> &'static str {

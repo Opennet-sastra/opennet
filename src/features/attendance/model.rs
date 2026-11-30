@@ -34,22 +34,22 @@ pub enum HourStatus {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HourOverride {
     None,
-    Od,            // user claims On-Duty: counts as present
-    ManualAbsent,  // user expects an absent that the portal hasn't posted yet
-    OdSuperseded,  // OD was placed on an empty slot that the portal has since filled
+    Od,           // user claims On-Duty: counts as present
+    ManualAbsent, // user expects an absent that the portal hasn't posted yet
+    OdSuperseded, // OD was placed on an empty slot that the portal has since filled
 }
 
 /// One hour cell in the hour-wise grid after merging portal data, timetable
 /// and user overrides.
 #[derive(Clone, Debug, PartialEq)]
 pub struct HourCell {
-    pub period: PeriodNo,             // 1-based teaching period, same numbering as the timetable
-    pub raw: HourStatus,              // portal value
-    pub effective: HourStatus,        // after overrides
-    pub override_kind: HourOverride,  // which override (if any) applied
-    pub course_code: Option<String>,  // from timetable slot, normalised
-    pub course_name: Option<String>,  // description from AttendanceRecord
-    pub time_label: Option<String>,   // start time from timetable BellSchedule
+    pub period: PeriodNo, // 1-based teaching period, same numbering as the timetable
+    pub raw: HourStatus,  // portal value
+    pub effective: HourStatus, // after overrides
+    pub override_kind: HourOverride, // which override (if any) applied
+    pub course_code: Option<String>, // from timetable slot, normalised
+    pub course_name: Option<String>, // description from AttendanceRecord
+    pub time_label: Option<String>, // start time from timetable BellSchedule
 }
 
 /// One day of the hour-wise grid.
@@ -135,9 +135,9 @@ pub enum EditMode {
 /// Everything the attendance screen renders from.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct AttendanceSnapshot {
-    pub courses: Vec<AttendanceRecord>,      // sastrakit: PortalData.attendance
+    pub courses: Vec<AttendanceRecord>, // sastrakit: PortalData.attendance
     pub absent_hours: Vec<AbsentHourRecord>, // sastrakit: PortalData.absent_hours
-    pub days: Vec<DayRecord>,                // hour-wise grid (missing from sastrakit)
-    pub cumulative: Vec<CumulativeMonth>,    // monthly table (missing from sastrakit)
-    pub fetched_at_unix: Option<i64>,        // when the portal data was fetched
+    pub days: Vec<DayRecord>,           // hour-wise grid (missing from sastrakit)
+    pub cumulative: Vec<CumulativeMonth>, // monthly table (missing from sastrakit)
+    pub fetched_at_unix: Option<i64>,   // when the portal data was fetched
 }

@@ -6,4 +6,6 @@ use dioxus::prelude::*;
 use crate::features::internal_marks::model::CourseMarks;
 
 #[component]
-pub fn CiaPlanner(course: CourseMarks, target: u8, on_target: EventHandler<u8>) -> Element { todo!() }
+pub fn CiaPlanner(course: CourseMarks, target: u8, on_target: EventHandler<u8>) -> Element {
+    todo!()
+}

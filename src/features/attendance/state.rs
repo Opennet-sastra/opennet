@@ -4,7 +4,9 @@
 use dioxus::prelude::*;
 
 use super::bunk_planner::model::{CourseBunkPlan, OverallBunkPlan};
-use super::model::{AttendanceSnapshot, CourseView, DayFilter, EditMode, Summary, Target, ViewMode};
+use super::model::{
+    AttendanceSnapshot, CourseView, DayFilter, EditMode, Summary, Target, ViewMode,
+};
 use super::overrides::model::OverrideStore;
 use super::service::AttendanceError;
 
@@ -13,10 +15,10 @@ use super::service::AttendanceError;
 pub enum LoadState {
     #[default]
     Idle,
-    Loading,                       // first load, nothing cached -> skeletons
-    Refreshing,                    // cached data shown, refresh in flight
+    Loading,    // first load, nothing cached -> skeletons
+    Refreshing, // cached data shown, refresh in flight
     Ready,
-    Failed(AttendanceError),       // nothing to show -> empty/error state
+    Failed(AttendanceError), // nothing to show -> empty/error state
 }
 
 /// Source signals; one instance per app, created by `use_attendance_provider`.
@@ -36,8 +38,8 @@ pub struct AttendanceState {
 /// Derived, read-only values (memos).
 #[derive(Clone, Copy)]
 pub struct AttendanceDerived {
-    pub courses: Memo<Vec<CourseView>>,         // adjusted or raw depending on show_overrides
-    pub summary: Memo<Summary>,                 // logic::summarize_courses
+    pub courses: Memo<Vec<CourseView>>, // adjusted or raw depending on show_overrides
+    pub summary: Memo<Summary>,         // logic::summarize_courses
     pub overall_plan: Memo<Option<OverallBunkPlan>>, // None until calendar + timetable exist
     pub course_plans: Memo<Vec<CourseBunkPlan>>,
 }

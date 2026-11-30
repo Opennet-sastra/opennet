@@ -10,6 +10,10 @@ use crate::features::syllabus::model::SyllabusRow;
 /// `ProgressRing`; UpdateAvailable → "Update" (Info); Failed → Retry;
 /// Unavailable → disabled row "Not on portal".
 #[component]
-pub fn CourseRow(row: SyllabusRow, on_open: EventHandler<()>, on_download: EventHandler<()>) -> Element {
+pub fn CourseRow(
+    row: SyllabusRow,
+    on_open: EventHandler<()>,
+    on_download: EventHandler<()>,
+) -> Element {
     todo!()
 }

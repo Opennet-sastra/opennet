@@ -41,5 +41,5 @@ pub struct CombinationRow {
 pub struct GradeCombination {
     pub rows: Vec<CombinationRow>, // credits desc, then grade best-first
     pub total_credits: u32,
-    pub achieved_sgpa: f32,        // >= target, as close as the search got
+    pub achieved_sgpa: f32, // >= target, as close as the search got
 }

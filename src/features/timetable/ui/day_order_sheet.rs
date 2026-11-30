@@ -9,6 +9,11 @@ use crate::features::timetable::model::{DayOrder, LocalDate};
 
 /// Options: Mon..Fri order, "No classes", "Reset" (use calendar).
 #[component]
-pub fn DayOrderSheet(date: LocalDate, current: DayOrder, on_save: EventHandler<Option<DayOrder>>, on_close: EventHandler<()>) -> Element {
+pub fn DayOrderSheet(
+    date: LocalDate,
+    current: DayOrder,
+    on_save: EventHandler<Option<DayOrder>>,
+    on_close: EventHandler<()>,
+) -> Element {
     todo!()
 }

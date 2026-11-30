@@ -56,7 +56,7 @@ test zone detection without walking around. On **phones**, a tap only pans.
 
 ```text
 ┌──────────────────────── Rust (Dioxus) ────────────────────────┐
-│  CampusMap component (src/campus/view.rs)                     │
+│  CampusMap component (src/features/campus_map/ui/map_view.rs)                     │
 │    • evals MapLibre + map.js into the WebView                 │
 │    • receives {ready | fix | error} messages                  │
 │    • ZoneIndex::locate()  ── point-in-polygon + snap          │
@@ -89,17 +89,17 @@ All assets are compiled into the binary with `include_str!` /
 
 | Path | Purpose |
 |---|---|
-| `src/campus/mod.rs` | Module root. Exports `CampusMap`, `tracker`, `zones`. |
-| `src/campus/view.rs` | The Dioxus component: UI, CSS, eval channel, demo friends. |
-| `src/campus/zones.rs` | `ZoneIndex`: parses the GeoJSON and maps a lat/lon to a zone. Has tests. |
-| `src/campus/tracker.rs` | `ZoneTracker`: turns noisy fixes into a stable current zone. Has tests. |
+| `src/features/campus_map/mod.rs` | Module root. Exports `CampusMap`, `tracker`, `zones`. |
+| `src/features/campus_map/ui/map_view.rs` | The Dioxus component: UI, CSS, eval channel, demo friends. |
+| `src/features/campus_map/zones.rs` | `ZoneIndex`: parses the GeoJSON and maps a lat/lon to a zone. Has tests. |
+| `src/features/campus_map/tracker.rs` | `ZoneTracker`: turns noisy fixes into a stable current zone. Has tests. |
 | `assets/map/map.js` | WebView side: map style, GPS, highlight, friends, glyph protocol. |
 | `assets/map/campus.geojson` | Campus data from OpenStreetMap (~63 KB). |
 | `assets/map/vendor/maplibre-gl.{js,css}` | MapLibre GL JS **5.24.1** (UMD build, ~1 MB). Version in `vendor/VERSION`. |
 | `assets/map/vendor/fonts/Noto-Sans-Medium-0-255.pbf` | SDF glyphs for labels (Latin range only). |
 | `tools/campus_geojson.py` | Regenerates `campus.geojson` from the OSM API. |
 | `Dioxus.toml` → `[permissions] location` | Android fine-location permission for the WebView. |
-| `src/main.rs` | `Tab::Map` in the tab bar renders `campus::CampusMap { on_close }`. |
+| `src/app/content.rs` | `Tab::Map` renders `CampusMap { on_close }`. |
 
 ---
 

@@ -1,7 +1,10 @@
 //! Schedule pipeline: infer lab pairs -> lab prefs -> overrides ->
 //! resolve each day -> week. Plus lab setup detection.
 
-use crate::features::timetable::model::{BellSchedule, CalendarDay, Course, LabChoice, LabDayPreference, LocalDate, PeriodNo, RawEntry, ResolvedSlot, SlotOverride, Timetable, UserEdits, WeekSchedule, Weekday};
+use crate::features::timetable::model::{
+    BellSchedule, CalendarDay, Course, LabChoice, LabDayPreference, LocalDate, PeriodNo, RawEntry,
+    ResolvedSlot, SlotOverride, Timetable, UserEdits, WeekSchedule, Weekday,
+};
 
 /// Adds the missing partner hour for labs listed in only one period of
 /// their block, unless the partner holds a non-lab class or a user override.

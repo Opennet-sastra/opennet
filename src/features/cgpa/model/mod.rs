@@ -7,7 +7,9 @@ pub mod record; // course attempts, semester results, snapshot, distribution
 
 pub use calculator::{CalcOutcome, CalcRow, RowSource};
 pub use grade::Grade;
-pub use planner::{CombinationRow, CombinationStrategy, GradeCombination, Projection, RequiredSgpa};
+pub use planner::{
+    CombinationRow, CombinationStrategy, GradeCombination, Projection, RequiredSgpa,
+};
 pub use record::{
     CgpaSnapshot, CgpaSource, CourseAttempt, ExamMonth, GradeBucket, GradeDistribution,
     SemesterResult,

@@ -19,6 +19,12 @@ pub fn WeekView(
 
 /// One grid cell (class, free, lunch or blank padding).
 #[component]
-fn WeekCell(label: String, sublabel: Option<String>, is_now: bool, span: u8, onclick: EventHandler<()>) -> Element {
+fn WeekCell(
+    label: String,
+    sublabel: Option<String>,
+    is_now: bool,
+    span: u8,
+    onclick: EventHandler<()>,
+) -> Element {
     todo!()
 }

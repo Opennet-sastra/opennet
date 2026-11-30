@@ -30,6 +30,11 @@ pub fn ChipRow(
 }
 
 /// Next selection after tapping `key` (pure).
-pub fn toggle_selection(selected: &[String], key: &str, multi: bool, allow_none: bool) -> Vec<String> {
+pub fn toggle_selection(
+    selected: &[String],
+    key: &str,
+    multi: bool,
+    allow_none: bool,
+) -> Vec<String> {
     todo!()
 }

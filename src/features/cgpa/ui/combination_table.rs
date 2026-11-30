@@ -5,4 +5,6 @@ use dioxus::prelude::*;
 use crate::features::cgpa::model::GradeCombination;
 
 #[component]
-pub fn CombinationTable(combinations: Vec<GradeCombination>) -> Element { todo!() }
+pub fn CombinationTable(combinations: Vec<GradeCombination>) -> Element {
+    todo!()
+}

@@ -7,16 +7,16 @@ use super::model::{Exam, ExamChange};
 /// Error surfaced to the UI (maps to banner / empty-state copy).
 #[derive(Clone, Debug, PartialEq)]
 pub enum ExamScheduleError {
-    NoSession,         // sastrakit has no session -> "Log in" banner
-    Network(String),   // last sastrakit refresh failed; cached rows still shown
-    Parse(String),     // portal markup changed
+    NoSession,       // sastrakit has no session -> "Log in" banner
+    Network(String), // last sastrakit refresh failed; cached rows still shown
+    Parse(String),   // portal markup changed
 }
 
 /// One update pushed by sastrakit for the exams slice.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ExamUpdate {
     pub exams: Vec<Exam>,
-    pub changes: Vec<ExamChange>,   // empty on first load
+    pub changes: Vec<ExamChange>, // empty on first load
     pub fetched_at_unix: Option<i64>,
 }
 

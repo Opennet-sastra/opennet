@@ -48,7 +48,10 @@ pub struct ReminderSettings {
 
 impl Default for ReminderSettings {
     fn default() -> Self {
-        Self { enabled: false, lead_minutes: 10 }
+        Self {
+            enabled: false,
+            lead_minutes: 10,
+        }
     }
 }
 

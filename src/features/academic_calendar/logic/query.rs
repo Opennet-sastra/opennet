@@ -58,6 +58,10 @@ pub fn events_on(cal: &AcademicCalendar, date: LocalDate) -> Vec<&CalendarEvent>
 }
 
 /// Events overlapping [from, to], sorted by start date.
-pub fn events_between(cal: &AcademicCalendar, from: LocalDate, to: LocalDate) -> Vec<&CalendarEvent> {
+pub fn events_between(
+    cal: &AcademicCalendar,
+    from: LocalDate,
+    to: LocalDate,
+) -> Vec<&CalendarEvent> {
     todo!()
 }

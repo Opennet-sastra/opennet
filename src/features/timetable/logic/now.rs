@@ -1,6 +1,9 @@
 //! Current / next class relative to a given `now`.
 
-use crate::features::timetable::model::{DaySchedule, LocalDate, LocalDateTime, NowStatus, ResolvedSlot, UpcomingClass, WeekSchedule, Weekday};
+use crate::features::timetable::model::{
+    DaySchedule, LocalDate, LocalDateTime, NowStatus, ResolvedSlot, UpcomingClass, WeekSchedule,
+    Weekday,
+};
 
 /// Status of "now" against today's schedule (the tab whose date == today).
 pub fn now_status(today: &DaySchedule, now: LocalDateTime) -> NowStatus {

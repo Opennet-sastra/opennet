@@ -33,6 +33,10 @@ pub fn reclassify(manifest: &Manifest, current: &[SyllabusKey]) -> Vec<(Syllabus
 /// Keys to delete so `Cached` bytes fit the budget, least recently opened
 /// (falling back to `downloaded_at`) first. Never returns `Current`/`Pinned`
 /// or anything in `protect` (e.g. the file being viewed).
-pub fn plan_eviction(manifest: &Manifest, budget_bytes: u64, protect: &[SyllabusKey]) -> Vec<SyllabusKey> {
+pub fn plan_eviction(
+    manifest: &Manifest,
+    budget_bytes: u64,
+    protect: &[SyllabusKey],
+) -> Vec<SyllabusKey> {
     todo!()
 }

@@ -1,23 +1,19 @@
+//! opennet: the open-source SASTRA student app.
+//!
+//! Layout (see docs/features/README.md):
+//! - `app`: root component, app-wide state, navigation.
+//! - `features`: one folder per feature (model / logic / service / state / ui).
+//! - `ui`: design system shared by every feature (theme, primitives, layout).
+//! - `core`: platform services that are not a feature (captcha OCR, logging).
+
 #![allow(non_snake_case)]
 
 mod app;
-mod campus;
-mod captcha;
-mod components;
-mod views;
+mod core;
+mod features;
+mod ui;
 
 fn main() {
-    init_logging();
+    core::init_logging();
     dioxus::launch(app::App);
-}
-
-/// sastrakit logs through the `log` facade; install a platform logger so its
-/// output shows up (`RUST_LOG=debug` on desktop, logcat on Android).
-fn init_logging() {
-    #[cfg(target_os = "android")]
-    android_logger::init_once(
-        android_logger::Config::default().with_max_level(log::LevelFilter::Info),
-    );
-    #[cfg(not(target_os = "android"))]
-    env_logger::init();
 }

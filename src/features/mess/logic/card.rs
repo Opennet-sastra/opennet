@@ -1,9 +1,7 @@
 //! Home card derivation and its re-render schedule.
 
 use crate::features::academic_calendar::model::AcademicCalendar;
-use crate::features::mess::model::{
-    LocalDateTime, MessCardState, MessMenu, MessPrefs,
-};
+use crate::features::mess::model::{LocalDateTime, MessCardState, MessMenu, MessPrefs};
 
 /// Card state from cached data. `menu = None` + `loading` -> `Loading`;
 /// `menu = None` + `error` -> `Error`; `mess_name = None` -> `NoMessChosen`.
@@ -25,6 +23,10 @@ pub fn card_state(
 /// (serving, or <= 60 min before a start) -> the next whole minute;
 /// otherwise the next zone entry, start, end or midnight, whichever is
 /// first. Drives one re-armed timer, never a fixed polling interval.
-pub fn next_refresh_at(now: LocalDateTime, menu: Option<&MessMenu>, cal: Option<&AcademicCalendar>) -> LocalDateTime {
+pub fn next_refresh_at(
+    now: LocalDateTime,
+    menu: Option<&MessMenu>,
+    cal: Option<&AcademicCalendar>,
+) -> LocalDateTime {
     todo!()
 }

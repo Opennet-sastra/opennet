@@ -6,4 +6,6 @@ use dioxus::prelude::*;
 use crate::features::cgpa::model::CgpaSnapshot;
 
 #[component]
-pub fn CgpaHero(snapshot: CgpaSnapshot, hidden: bool) -> Element { todo!() }
+pub fn CgpaHero(snapshot: CgpaSnapshot, hidden: bool) -> Element {
+    todo!()
+}

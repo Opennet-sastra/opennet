@@ -5,10 +5,10 @@ pub use crate::features::timetable::model::{ClockTime, LocalDate, Weekday};
 /// Which kind of exam a row is (drives grouping and a small badge).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ExamKind {
-    Cia,     // continuous internal assessment (CIA I/II/III)
-    EndSem,  // end-semester theory exam
-    Lab,     // end-semester practical / lab exam
-    Other,   // could not be classified; shown, never dropped
+    Cia,    // continuous internal assessment (CIA I/II/III)
+    EndSem, // end-semester theory exam
+    Lab,    // end-semester practical / lab exam
+    Other,  // could not be classified; shown, never dropped
 }
 
 /// Half-day session; derived from the start time when the portal has no label.
@@ -52,11 +52,11 @@ pub struct Exam {
 /// Where an exam sits relative to today (drives row styling).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ExamStatus {
-    Past,     // dimmed
-    Today,    // strong highlight + "Today" badge
-    Next,     // the first upcoming date (all exams on that date)
+    Past,  // dimmed
+    Today, // strong highlight + "Today" badge
+    Next,  // the first upcoming date (all exams on that date)
     Upcoming,
-    Undated,  // date TBA
+    Undated, // date TBA
 }
 
 /// One rendered table row: exam + everything derived for "today".
@@ -96,9 +96,9 @@ pub enum SortDir {
 /// One sticky-header group of rows.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ExamGroup {
-    pub title: String,          // "Mon, 08 Dec" / "End-sem"
+    pub title: String,            // "Mon, 08 Dec" / "End-sem"
     pub subtitle: Option<String>, // countdown ("in 8 days") or count ("6 exams")
-    pub status: ExamStatus,     // header inherits Past dimming / Today highlight
+    pub status: ExamStatus,       // header inherits Past dimming / Today highlight
     pub rows: Vec<ExamRow>,
 }
 
@@ -106,7 +106,11 @@ pub struct ExamGroup {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ExamChange {
     Added(ExamKey),
-    Rescheduled { key: ExamKey, from: Option<LocalDate>, to: Option<LocalDate> },
+    Rescheduled {
+        key: ExamKey,
+        from: Option<LocalDate>,
+        to: Option<LocalDate>,
+    },
     TimeChanged(ExamKey),
     Removed(ExamKey),
 }
@@ -114,7 +118,7 @@ pub enum ExamChange {
 /// Home "Today" tile hint.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ExamHint {
-    None,                                 // no upcoming exams
-    Today(Vec<Exam>),                     // one or more exams today
-    Next { exam: Exam, days_left: i32 },  // earliest upcoming exam
+    None,                                // no upcoming exams
+    Today(Vec<Exam>),                    // one or more exams today
+    Next { exam: Exam, days_left: i32 }, // earliest upcoming exam
 }

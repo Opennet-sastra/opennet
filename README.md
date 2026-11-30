@@ -43,21 +43,35 @@ opennet (this repo, Dioxus UI)  ──depends on──▶  sastrakit (Rust libra
 ```text
 src/
 ├── main.rs            entry point: logging + launch
-├── app.rs             root component: login/captcha flow, tab bar, routing
-├── captcha.rs         on-device captcha OCR with manual fallback
-├── components.rs      shared UI pieces (tab button, info row, spinner, styles)
-├── views/
-│   ├── public.rs      no-login screens: updates, curriculum, faculty, calendar
-│   └── portal.rs      after-login screens: profile, attendance, marks, ...
-└── campus/            campus map: view (MapLibre), zones, GPS tracker
+├── app/               root: AppState, navigation (Tab), header, current screen
+├── core/              platform services: captcha OCR, logging
+├── ui/                design system: theme, primitives, patterns, layout
+│   └── legacy.rs      inline-styled helpers used by today's views (to be replaced)
+└── features/          one folder per feature
+    ├── auth/          login: state, actions (captcha, login, logout), login panel
+    ├── campus_map/    offline map: zones, GPS tracker, map screen
+    ├── news/ curriculum/ faculty/ profile/      public-website and profile screens
+    └── attendance/ timetable/ cgpa/ ...         designed features (skeletons + current views)
 assets/map/            map data (campus.geojson), map.js, vendored MapLibre + fonts
 tools/                 campus_geojson.py (map data), fetch-ort-android.ps1
-docs/                  one doc per feature, see docs/README.md
+docs/                  one doc per topic, see docs/README.md
+docs/features/         one design doc per feature, see docs/features/README.md
 FEATURES.md            feature list and status
 ```
 
-New features get their own module (e.g. `src/friends/`) and their own doc in
-`docs/`.
+Each feature folder is split by concern, so a bug has one obvious home:
+
+| File | Holds | Never contains |
+|---|---|---|
+| `model.rs` | data types | logic, IO, UI |
+| `logic.rs` | pure functions (unit-tested) | IO, signals, UI |
+| `service.rs` | calls to sastrakit / Supabase / storage | UI |
+| `state.rs` | signals and hooks for the screens | rendering |
+| `ui/` | one component per file, built from `crate::ui` | business logic |
+
+To add a feature: create `src/features/<name>/`, add `pub mod <name>;` to
+`src/features/mod.rs`, write `docs/features/<name>.md`, and add a `Tab` (in
+`src/app/nav.rs`) plus a match arm in `src/app/content.rs` to show it.
 
 ## Building
 

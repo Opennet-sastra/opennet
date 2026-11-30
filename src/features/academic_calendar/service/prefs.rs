@@ -17,6 +17,10 @@ pub fn save_selected(track: &TrackId) -> Result<(), CalendarError> {
 /// Default when nothing is saved: the first-year track for freshers, else
 /// the first track of the student's campus; `None` -> ask the user.
 /// `campus_hint` / `is_fresher` come from the sastrakit profile.
-pub fn suggest(tracks: &[CalendarTrack], campus_hint: Option<&str>, is_fresher: bool) -> Option<TrackId> {
+pub fn suggest(
+    tracks: &[CalendarTrack],
+    campus_hint: Option<&str>,
+    is_fresher: bool,
+) -> Option<TrackId> {
     todo!()
 }

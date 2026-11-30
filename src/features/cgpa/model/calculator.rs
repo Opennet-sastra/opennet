@@ -15,10 +15,10 @@ pub struct CalcRow {
     pub id: u64,
     pub code: Option<String>,
     pub name: String,
-    pub credits: Option<u32>,        // None = unknown; user must enter it
-    pub credits_editable: bool,      // true when sastrakit gave no credits
-    pub grade: Option<Grade>,        // expected grade, None until picked
-    pub included: bool,              // user can exclude e.g. a minor / audit course
+    pub credits: Option<u32>,   // None = unknown; user must enter it
+    pub credits_editable: bool, // true when sastrakit gave no credits
+    pub grade: Option<Grade>,   // expected grade, None until picked
+    pub included: bool,         // user can exclude e.g. a minor / audit course
     pub source: RowSource,
     pub internal_out_of_50: Option<u8>, // hint from the internal-marks feature
 }

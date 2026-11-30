@@ -17,4 +17,6 @@ pub use snapshot::{AcademicCalendar, DateNotes, Revision};
 pub use track::{CalendarTrack, Campus, TrackId};
 pub use view::{AgendaItem, CalendarFilter, DayCell, MonthCursor, MonthGrid, UpcomingSummary};
 
-pub use crate::features::timetable::model::{CalendarDay, DayOrder, LocalDate, NoClassReason, Weekday};
+pub use crate::features::timetable::model::{
+    CalendarDay, DayOrder, LocalDate, NoClassReason, Weekday,
+};

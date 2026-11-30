@@ -6,7 +6,7 @@ builds `ort` with **`load-dynamic`**. The model is compiled in, but the ONNX
 Runtime engine (`libonnxruntime.so` / `onnxruntime.dll`) is loaded **at run
 time** from the device.
 
-If the library can't be found, `ort` panics. `solve_captcha` in `src/main.rs`
+If the library can't be found, `ort` panics. `solve_captcha` in `src/core/captcha.rs`
 catches that panic, and the app falls back to manual entry. The status reads
 "Enter the captcha shown below." and logcat shows
 `captcha OCR unavailable: ONNX Runtime could not be loaded`.

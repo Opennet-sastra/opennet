@@ -6,4 +6,11 @@ use dioxus::prelude::*;
 use crate::features::internal_marks::model::CourseMarks;
 
 #[component]
-pub fn CourseCard(course: CourseMarks, is_new: bool, expanded: bool, on_toggle: EventHandler<String>) -> Element { todo!() }
+pub fn CourseCard(
+    course: CourseMarks,
+    is_new: bool,
+    expanded: bool,
+    on_toggle: EventHandler<String>,
+) -> Element {
+    todo!()
+}

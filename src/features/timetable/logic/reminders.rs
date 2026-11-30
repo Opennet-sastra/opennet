@@ -1,6 +1,8 @@
 //! Planning class reminders (platform scheduling is in `service`).
 
-use crate::features::timetable::model::{LocalDate, LocalDateTime, Reminder, ReminderSettings, WeekSchedule};
+use crate::features::timetable::model::{
+    LocalDate, LocalDateTime, Reminder, ReminderSettings, WeekSchedule,
+};
 
 /// Reminders to schedule from `now` for `horizon_days`: one per class
 /// start (consecutive periods of the same course count once), fired

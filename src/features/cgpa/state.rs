@@ -10,7 +10,7 @@ use super::model::{CalcRow, CgpaSnapshot, GradeCombination, RequiredSgpa};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum CgpaTab {
     #[default]
-    Overview,   // hero, SGPA trend, semester timeline, distribution
+    Overview, // hero, SGPA trend, semester timeline, distribution
     Calculator, // running-semester SGPA calculator + planner
 }
 
@@ -18,12 +18,12 @@ pub enum CgpaTab {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum PlannerMode {
     #[default]
-    Project,  // expected SGPA -> projected CGPA
+    Project, // expected SGPA -> projected CGPA
     Required, // target CGPA -> required SGPA (+ grade combinations)
 }
 
 /// Handles the CGPA UI reads; `Copy` so sections can take it by value.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub struct CgpaState {
     pub snapshot: Memo<CgpaSnapshot>,
     pub tab: Signal<CgpaTab>,
@@ -37,7 +37,11 @@ pub struct CgpaState {
 }
 
 /// Create state from the shared portal signal; loads the draft once, saves it on change.
-pub fn use_cgpa_state(_portal: ReadSignal<PortalData>) -> CgpaState { todo!() }
+pub fn use_cgpa_state(_portal: ReadSignal<PortalData>) -> CgpaState {
+    todo!()
+}
 
 /// Pull-to-refresh: ask sastrakit to sync grades now (it owns retries/priority).
-pub async fn refresh() { todo!() }
+pub async fn refresh() {
+    todo!()
+}

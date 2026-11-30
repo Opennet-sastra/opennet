@@ -23,8 +23,8 @@ pub mod toast_host;
 pub mod top_bar;
 
 pub use app_tab::{AppTab, TabVisibility};
-pub use refresh::{use_refresh, RefreshRegistry};
 pub use pull_refresh::PullRefresh;
+pub use refresh::{use_refresh, RefreshRegistry};
 pub use root::AppRoot;
 pub use route::Route;
 pub use screen::Screen;

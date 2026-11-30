@@ -11,7 +11,15 @@ pub struct Today {
 
 /// Day of week; also used as the timetable day-order key.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Weekday { Mon, Tue, Wed, Thu, Fri, Sat, Sun }
+pub enum Weekday {
+    Mon,
+    Tue,
+    Wed,
+    Thu,
+    Fri,
+    Sat,
+    Sun,
+}
 
 /// What kind of day today is (drives the Today tile and hides the class list).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -35,7 +43,12 @@ pub struct TodayInfo {
 
 /// Per-hour attendance mark for one timetable slot.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum HourMark { Present, Absent, OnDuty, NotEntered }
+pub enum HourMark {
+    Present,
+    Absent,
+    OnDuty,
+    NotEntered,
+}
 
 /// One subject period in today's class list.
 #[derive(Clone, Debug, PartialEq, Eq)]

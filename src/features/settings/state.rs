@@ -16,13 +16,21 @@ pub struct SettingsState {
 }
 
 /// Create state: load prefs synchronously, measure cache in the background.
-pub fn use_settings_state() -> SettingsState { todo!() }
+pub fn use_settings_state() -> SettingsState {
+    todo!()
+}
 
 /// Flip a toggle optimistically and persist; revert + toast on failure.
-pub fn set_toggle(_state: SettingsState, _key: PrefKey, _value: bool) { todo!() }
+pub fn set_toggle(_state: SettingsState, _key: PrefKey, _value: bool) {
+    todo!()
+}
 
 /// Row tap: destructive actions open the confirm dialog, others run directly.
-pub fn request_action(_state: SettingsState, _action: ActionId) { todo!() }
+pub fn request_action(_state: SettingsState, _action: ActionId) {
+    todo!()
+}
 
 /// Confirmed: run the action; on Logout reset app state and go to `Route::Login`.
-pub async fn run_action(_state: SettingsState, _action: ActionId) { todo!() }
+pub async fn run_action(_state: SettingsState, _action: ActionId) {
+    todo!()
+}

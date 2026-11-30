@@ -230,7 +230,7 @@ mod tests {
     use super::*;
 
     fn index() -> ZoneIndex {
-        ZoneIndex::from_geojson(include_str!("../../assets/map/campus.geojson")).unwrap()
+        ZoneIndex::from_geojson(include_str!("../../../assets/map/campus.geojson")).unwrap()
     }
 
     fn name_at(idx: &ZoneIndex, lat: f64, lon: f64) -> Option<String> {

@@ -1,6 +1,8 @@
 //! Bell schedule and clock arithmetic: which period runs when.
 
-use crate::features::timetable::model::{BellSchedule, ClockTime, LocalDateTime, PeriodNo, PeriodSlot};
+use crate::features::timetable::model::{
+    BellSchedule, ClockTime, LocalDateTime, PeriodNo, PeriodSlot,
+};
 
 impl BellSchedule {
     /// The standard 8-period day (8:45–5:15, breaks 10:45–11:00 and

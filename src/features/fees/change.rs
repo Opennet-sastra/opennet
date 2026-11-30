@@ -6,17 +6,46 @@ use super::model::{DemandStatus, FeeDate, FeeId, Paise, ReceiptId};
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FeeChange {
     /// Demand id not present in the previous snapshot.
-    NewDemand { id: FeeId, title: String, amount: Paise, due: Option<FeeDate> },
+    NewDemand {
+        id: FeeId,
+        title: String,
+        amount: Paise,
+        due: Option<FeeDate>,
+    },
     /// Same id, different amount in paise.
-    AmountChanged { id: FeeId, title: String, old: Paise, new: Paise },
+    AmountChanged {
+        id: FeeId,
+        title: String,
+        old: Paise,
+        new: Paise,
+    },
     /// Same id, different parsed due date (None <-> Some counts).
-    DueDateChanged { id: FeeId, title: String, old: Option<FeeDate>, new: Option<FeeDate> },
+    DueDateChanged {
+        id: FeeId,
+        title: String,
+        old: Option<FeeDate>,
+        new: Option<FeeDate>,
+    },
     /// Same id, status transition (e.g. Pending -> Processing).
-    StatusChanged { id: FeeId, title: String, old: DemandStatus, new: DemandStatus },
+    StatusChanged {
+        id: FeeId,
+        title: String,
+        old: DemandStatus,
+        new: DemandStatus,
+    },
     /// Demand gone from a freshly fetched source (paid or withdrawn).
-    DemandCleared { id: FeeId, title: String, amount: Paise },
+    DemandCleared {
+        id: FeeId,
+        title: String,
+        amount: Paise,
+    },
     /// Receipt number not present before.
-    ReceiptAdded { id: ReceiptId, particulars: String, amount: Paise, date: Option<FeeDate> },
+    ReceiptAdded {
+        id: ReceiptId,
+        particulars: String,
+        amount: Paise,
+        date: Option<FeeDate>,
+    },
 }
 
 /// Dedupe fingerprint: kind + id + the new value. Same change => same key.

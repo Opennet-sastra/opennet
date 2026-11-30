@@ -9,7 +9,11 @@ use dioxus::prelude::*;
 /// - `tone`: Neutral/Success/Danger etc. (sets icon + accent).
 /// - `on_dismiss`: tap-to-dismiss.
 #[component]
-pub fn Toast(message: String, #[props(default)] tone: Tone, on_dismiss: EventHandler<()>) -> Element {
+pub fn Toast(
+    message: String,
+    #[props(default)] tone: Tone,
+    on_dismiss: EventHandler<()>,
+) -> Element {
     todo!()
 }
 

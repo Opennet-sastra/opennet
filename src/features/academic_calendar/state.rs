@@ -17,7 +17,10 @@ pub enum LoadState {
     /// First load, nothing cached.
     Loading,
     /// Data to show; `refreshing` = background refresh in flight.
-    Ready { refreshing: bool, last_error: Option<CalendarError> },
+    Ready {
+        refreshing: bool,
+        last_error: Option<CalendarError>,
+    },
     /// Failed with nothing cached.
     Failed(CalendarError),
 }

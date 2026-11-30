@@ -5,4 +5,6 @@ use dioxus::prelude::*;
 use crate::features::cgpa::model::GradeDistribution;
 
 #[component]
-pub fn GradeDistributionChart(distribution: GradeDistribution) -> Element { todo!() }
+pub fn GradeDistributionChart(distribution: GradeDistribution) -> Element {
+    todo!()
+}

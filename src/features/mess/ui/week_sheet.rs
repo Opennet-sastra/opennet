@@ -22,7 +22,12 @@ pub fn MessWeekSheet() -> Element {
 /// timing set (holiday breakfast on Sundays/holidays), `MealItems`, and a
 /// "Now" / "Next" badge only when `date` is today.
 #[component]
-fn DayMeals(date: LocalDate, day: Option<DayMenu>, timings: MealTimings, today: LocalDate) -> Element {
+fn DayMeals(
+    date: LocalDate,
+    day: Option<DayMenu>,
+    timings: MealTimings,
+    today: LocalDate,
+) -> Element {
     todo!()
 }
 

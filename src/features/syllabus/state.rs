@@ -13,7 +13,10 @@ pub enum LoadState {
     /// First load, no cached index and no stored files.
     Loading,
     /// Rows to show; `refreshing` = index refresh in flight.
-    Ready { refreshing: bool, last_error: Option<SyllabusError> },
+    Ready {
+        refreshing: bool,
+        last_error: Option<SyllabusError>,
+    },
     /// Failed with nothing cached or stored.
     Failed(SyllabusError),
 }

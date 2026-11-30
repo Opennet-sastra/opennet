@@ -5,4 +5,6 @@ use super::super::state::SettingsState;
 
 /// Privacy: generic Toggle rows (e.g. show me on the campus map).
 #[component]
-pub fn PrivacySection(spec: SectionSpec, state: SettingsState) -> Element { todo!() }
+pub fn PrivacySection(spec: SectionSpec, state: SettingsState) -> Element {
+    todo!()
+}

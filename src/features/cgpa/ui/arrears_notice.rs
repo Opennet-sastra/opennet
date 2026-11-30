@@ -5,4 +5,6 @@ use dioxus::prelude::*;
 use crate::features::cgpa::model::CourseAttempt;
 
 #[component]
-pub fn ArrearsNotice(arrears: Vec<CourseAttempt>, unknown: Vec<CourseAttempt>) -> Element { todo!() }
+pub fn ArrearsNotice(arrears: Vec<CourseAttempt>, unknown: Vec<CourseAttempt>) -> Element {
+    todo!()
+}

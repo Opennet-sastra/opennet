@@ -4,4 +4,6 @@
 use dioxus::prelude::*;
 
 #[component]
-pub fn MarksEmpty(failed: bool) -> Element { todo!() }
+pub fn MarksEmpty(failed: bool) -> Element {
+    todo!()
+}

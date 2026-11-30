@@ -11,6 +11,10 @@ use crate::features::timetable::model::Weekday;
 /// not the current week (no "today" dot then). Swiping the day list also
 /// changes `selected` via `on_select`.
 #[component]
-pub fn DayTabs(selected: Weekday, today: Option<Weekday>, on_select: EventHandler<Weekday>) -> Element {
+pub fn DayTabs(
+    selected: Weekday,
+    today: Option<Weekday>,
+    on_select: EventHandler<Weekday>,
+) -> Element {
     todo!()
 }

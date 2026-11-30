@@ -5,4 +5,6 @@ use dioxus::prelude::*;
 use crate::features::internal_marks::model::Component;
 
 #[component]
-pub fn BreakdownRow(component: Component) -> Element { todo!() }
+pub fn BreakdownRow(component: Component) -> Element {
+    todo!()
+}

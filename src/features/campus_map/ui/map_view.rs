@@ -8,16 +8,16 @@ use base64::Engine as _;
 use dioxus::prelude::*;
 use serde::Deserialize;
 
-use super::tracker::{Fix, TrackerConfig, Update, ZoneTracker};
-use super::zones::{Match, ZoneIndex};
+use crate::features::campus_map::tracker::{Fix, TrackerConfig, Update, ZoneTracker};
+use crate::features::campus_map::zones::{Match, ZoneIndex};
 
-const MAPLIBRE_JS: &str = include_str!("../../assets/map/vendor/maplibre-gl.js");
-const MAPLIBRE_CSS: &str = include_str!("../../assets/map/vendor/maplibre-gl.css");
-const MAP_JS: &str = include_str!("../../assets/map/map.js");
-const CAMPUS_GEOJSON: &str = include_str!("../../assets/map/campus.geojson");
+const MAPLIBRE_JS: &str = include_str!("../../../../assets/map/vendor/maplibre-gl.js");
+const MAPLIBRE_CSS: &str = include_str!("../../../../assets/map/vendor/maplibre-gl.css");
+const MAP_JS: &str = include_str!("../../../../assets/map/map.js");
+const CAMPUS_GEOJSON: &str = include_str!("../../../../assets/map/campus.geojson");
 /// Latin glyphs for map labels (`MapLibre` needs SDF glyph PBFs; there is no font server offline).
 const LABEL_GLYPHS: &[u8] =
-    include_bytes!("../../assets/map/vendor/fonts/Noto-Sans-Medium-0-255.pbf");
+    include_bytes!("../../../../assets/map/vendor/fonts/Noto-Sans-Medium-0-255.pbf");
 
 /// On a phone a tap must pan the map; only on desktop does a click stand in for GPS.
 const SIMULATE_TAPS: bool = !cfg!(any(target_os = "android", target_os = "ios"));

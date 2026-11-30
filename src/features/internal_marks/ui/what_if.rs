@@ -6,4 +6,10 @@ use dioxus::prelude::*;
 use crate::features::internal_marks::model::{CourseMarks, WhatIf};
 
 #[component]
-pub fn WhatIfSection(course: CourseMarks, inputs: WhatIf, on_change: EventHandler<WhatIf>) -> Element { todo!() }
+pub fn WhatIfSection(
+    course: CourseMarks,
+    inputs: WhatIf,
+    on_change: EventHandler<WhatIf>,
+) -> Element {
+    todo!()
+}

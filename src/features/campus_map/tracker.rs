@@ -108,7 +108,7 @@ mod tests {
     use super::*;
 
     fn index() -> ZoneIndex {
-        ZoneIndex::from_geojson(include_str!("../../assets/map/campus.geojson")).unwrap()
+        ZoneIndex::from_geojson(include_str!("../../../assets/map/campus.geojson")).unwrap()
     }
 
     const SOC: Fix = Fix {

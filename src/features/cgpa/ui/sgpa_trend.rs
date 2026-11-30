@@ -5,4 +5,6 @@ use dioxus::prelude::*;
 use crate::features::cgpa::model::SemesterResult;
 
 #[component]
-pub fn SgpaTrend(semesters: Vec<SemesterResult>, on_select: EventHandler<u32>) -> Element { todo!() }
+pub fn SgpaTrend(semesters: Vec<SemesterResult>, on_select: EventHandler<u32>) -> Element {
+    todo!()
+}

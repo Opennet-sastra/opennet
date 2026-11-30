@@ -4,7 +4,9 @@
 use dioxus::prelude::*;
 use sastrakit::PortalData;
 
-use super::model::{LocalDate, LocalDateTime, MessCardState, MessId, MessInfo, MessMenu, MessPrefs, WeekParity};
+use super::model::{
+    LocalDate, LocalDateTime, MessCardState, MessId, MessInfo, MessMenu, MessPrefs, WeekParity,
+};
 use super::service::MessService;
 
 /// Fetch lifecycle for the selected mess.

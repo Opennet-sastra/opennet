@@ -66,12 +66,12 @@ pub struct Manifest {
 /// Offline state of one course's syllabus, as the UI shows it.
 #[derive(Clone, Debug, PartialEq)]
 pub enum OfflineStatus {
-    Unavailable,                                   // portal lists no file
-    NotDownloaded,                                 // listed, not on device
+    Unavailable,   // portal lists no file
+    NotDownloaded, // listed, not on device
     Downloading { received: u64, total: Option<u64> },
-    Ready,                                         // on device, current
-    UpdateAvailable,                               // on device, server differs
-    Failed { message: String },                    // last download failed
+    Ready,                      // on device, current
+    UpdateAvailable,            // on device, server differs
+    Failed { message: String }, // last download failed
 }
 
 /// When to fetch without the user asking.

@@ -12,10 +12,16 @@ pub enum DueState {
     /// Processing or waived: never overdue, excluded from "due".
     NotPayable,
     NoDate,
-    Upcoming { days_left: i32 },
-    DueSoon { days_left: i32 },
+    Upcoming {
+        days_left: i32,
+    },
+    DueSoon {
+        days_left: i32,
+    },
     DueToday,
-    Overdue { days_late: i32 },
+    Overdue {
+        days_late: i32,
+    },
 }
 
 /// Headline numbers for the balance card.

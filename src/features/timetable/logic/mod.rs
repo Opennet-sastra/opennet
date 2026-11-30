@@ -14,7 +14,9 @@ pub use build::{
     apply_lab_preferences, apply_slot_overrides, build_week, infer_lab_partners,
     labs_needing_choice, lunch_period, resolve_day,
 };
-pub use clock::{clock, format_clock, lab_pair, next_boundary_after, next_period_after, period_at, period_slot};
+pub use clock::{
+    clock, format_clock, lab_pair, next_boundary_after, next_period_after, period_at, period_slot,
+};
 pub use dates::{add_days, day_order_for, parse_weekday_label, teaching_week_start, weekday_of};
 pub use free::{common_free_blocks, free_blocks, free_together_at};
 pub use now::{default_tab, is_now, next_class, now_status};

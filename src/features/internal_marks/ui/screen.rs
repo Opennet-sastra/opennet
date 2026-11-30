@@ -5,4 +5,6 @@ use dioxus::prelude::*;
 
 /// Route target for Home's internal-marks quick link.
 #[component]
-pub fn InternalMarksScreen() -> Element { todo!() }
+pub fn InternalMarksScreen() -> Element {
+    todo!()
+}

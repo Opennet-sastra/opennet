@@ -72,25 +72,35 @@ pub enum Elevation {
 
 impl Space {
     /// Pixel value.
-    pub const fn px(self) -> u16 { todo!() }
+    pub const fn px(self) -> u16 {
+        todo!()
+    }
 }
 
 impl Radius {
     /// CSS length (e.g. `"12px"`, `"9999px"`).
-    pub const fn css(self) -> &'static str { todo!() }
+    pub const fn css(self) -> &'static str {
+        todo!()
+    }
 }
 
 impl FontSize {
     /// Pixel value.
-    pub const fn px(self) -> u16 { todo!() }
+    pub const fn px(self) -> u16 {
+        todo!()
+    }
 }
 
 impl FontWeight {
     /// Numeric CSS weight (400/500/600/700).
-    pub const fn css(self) -> u16 { todo!() }
+    pub const fn css(self) -> u16 {
+        todo!()
+    }
 }
 
 impl Elevation {
     /// CSS `box-shadow` value.
-    pub const fn css(self) -> &'static str { todo!() }
+    pub const fn css(self) -> &'static str {
+        todo!()
+    }
 }

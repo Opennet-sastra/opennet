@@ -14,6 +14,6 @@ pub use meals::{
 };
 pub use pick::{chosen_mess, default_directory, resolve_mess};
 pub use week::{
-    builtin_anchor, day_number, effective_anchor, governing_anchor, mess_week_monday,
-    parity_on, pin_for, week_dates, week_parity, weeks_between,
+    builtin_anchor, day_number, effective_anchor, governing_anchor, mess_week_monday, parity_on,
+    pin_for, week_dates, week_parity, weeks_between,
 };
