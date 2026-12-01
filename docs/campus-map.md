@@ -24,10 +24,11 @@ server, no network, and your location never leaves the device.
 9. [Rendering choices and performance](#rendering-choices-and-performance)
 10. [Permissions and privacy](#permissions-and-privacy)
 11. [Building, running and testing](#building-running-and-testing)
-12. [Updating the map data](#updating-the-map-data)
-13. [Troubleshooting](#troubleshooting)
-14. [Limitations and next steps](#limitations-and-next-steps)
-15. [Licences and attribution](#licences-and-attribution)
+12. [Testing without being on campus](#testing-without-being-on-campus)
+13. [Updating the map data](#updating-the-map-data)
+14. [Troubleshooting](#troubleshooting)
+15. [Limitations and next steps](#limitations-and-next-steps)
+16. [Licences and attribution](#licences-and-attribution)
 
 ---
 
@@ -39,16 +40,20 @@ logged in and logged out.
 | Element | What it does |
 |---|---|
 | **← Back** | Leaves the map (goes back to the Updates tab). |
-| **📍 header** | The *confirmed* zone you're in, e.g. "SOC", or "Off campus / unknown". |
-| **Status line** | The latest raw fix: source (GPS/tap), accuracy, and where it fell, e.g. `GPS ±9 m · 4 m from New Canopy`. |
+| **SIM badge** | Orange `SIM` next to Back while the location is simulated. Never shown for real GPS. |
+| **📍 header** | The *confirmed* zone you're in, e.g. "SOC". Off campus it shows the distance, e.g. "Off campus · ~312 km from SASTRA"; before any fix, "Off campus / unknown". |
+| **Status line** | The latest raw fix: source (GPS/sim), accuracy, and where it fell, e.g. `GPS ±9 m · 4 m from New Canopy`. A real fix off campus adds a hint to try the simulator. |
 | **Map** | 2.5D campus with extruded buildings, roads, green areas and labels. Your zone is highlighted in blue. A blue dot and an accuracy circle show your position. |
 | **Zoom / compass** (top right) | MapLibre navigation control. Drag the compass to tilt. |
+| **🧪** | Opens the location simulator sheet (orange while simulating). See [Testing without being on campus](#testing-without-being-on-campus). |
 | **👥** | Shows or hides demo friends (orange initials) on their zones. |
 | **🗺️** | Fits the whole campus back into view. |
 | **◎** | Centres on your last position. |
 
-On **desktop**, clicking the map acts as a precise GPS fix (±8 m), so you can
-test zone detection without walking around. On **phones**, a tap only pans.
+The map always starts on **real GPS**. In **simulated** mode you can place
+yourself by clicking the map (desktop) or long-pressing it (phones, ~500 ms
+without dragging), teleport to a named place, or replay a walking route. A
+normal tap always just pans.
 
 ---
 
@@ -93,6 +98,7 @@ All assets are compiled into the binary with `include_str!` /
 | `src/features/campus_map/ui/map_view.rs` | The Dioxus component: UI, CSS, eval channel, demo friends. |
 | `src/features/campus_map/zones.rs` | `ZoneIndex`: parses the GeoJSON and maps a lat/lon to a zone. Has tests. |
 | `src/features/campus_map/tracker.rs` | `ZoneTracker`: turns noisy fixes into a stable current zone. Has tests. |
+| `src/features/campus_map/sim.rs` | Location simulator, pure Rust: teleport points, built-in routes, replay, seeded GPS noise, distance to campus. Has tests, including route replays through the real tracker. |
 | `assets/map/map.js` | WebView side: map style, GPS, highlight, friends, glyph protocol. |
 | `assets/map/campus.geojson` | Campus data from OpenStreetMap (~63 KB). |
 | `assets/map/vendor/maplibre-gl.{js,css}` | MapLibre GL JS **5.24.1** (UMD build, ~1 MB). Version in `vendor/VERSION`. |
@@ -100,6 +106,7 @@ All assets are compiled into the binary with `include_str!` /
 | `tools/campus_geojson.py` | Regenerates `campus.geojson` from the OSM API. |
 | `Dioxus.toml` → `[permissions] location` | Android fine-location permission for the WebView. |
 | `src/app/content.rs` | `Tab::Map` renders `CampusMap { on_close }`. |
+| `Cargo.toml` → `tokio` (`time`) | 1 s replay clock. Already in the tree through Dioxus' desktop/mobile runtime. |
 
 ---
 
@@ -186,11 +193,15 @@ shows the raw fix, which makes debugging easy.
    `start()` polls for `window.maplibregl` itself.
 3. **Starts the map.** It evals `map.js` followed by
    `await window.opennetMap.start(dioxus, <geojson>, {glyphs, simulateTaps})`.
-   The glyph PBF goes in as base64. `simulateTaps` is `true` on desktop only.
+   The glyph PBF goes in as base64. `simulateTaps` is `true` on desktop only:
+   there a click places you in simulated mode; phones use a long-press.
 4. **Runs a message loop** on that eval channel. It feeds each `fix` through
    `locate()` (for the status line) and `ZoneTracker` (for the confirmed zone).
    On `Changed`, it calls `window.opennetMap.highlight(id)`.
-5. **Cleans up.** `use_drop` calls `window.opennetMap.stop()`, which stops the
+5. **Runs the simulator.** A second `use_future` ticks once a second and, while
+   a route is playing, feeds the next replay fix to `simFix`. Switching the
+   source resets the tracker; fixes from the other source are ignored.
+6. **Cleans up.** `use_drop` calls `window.opennetMap.stop()`, which stops the
    GPS watch and removes the map.
 
 **Demo friends.** `DEMO_FRIENDS` is a hard-coded list of `(name, zone name)`
@@ -211,7 +222,7 @@ own header and tab bar. It also respects `env(safe-area-inset-*)` for notches.
 | Message | When |
 |---|---|
 | `{kind: "ready"}` | Map style loaded. GPS watch starts right after. |
-| `{kind: "fix", lat, lon, accuracy, simulated}` | Each `watchPosition` update, or a desktop click (`simulated: true`, accuracy 8). |
+| `{kind: "fix", lat, lon, accuracy, simulated}` | Each `watchPosition` update (`simulated: false`), or a simulated fix: click/long-press placement, teleport or route replay (`simulated: true`). |
 | `{kind: "error", message}` | No geolocation, GPS error (code + message), MapLibre error, or MapLibre not loaded within 15 s. |
 
 **Rust → JS** (via `document::eval`):
@@ -223,6 +234,8 @@ own header and tab bar. It also respects `env(safe-area-inset-*)` for notches.
 | `setFriends([{name, zone}])` | Replaces friend markers. Initials are placed at the zone's centroid and offset when several people share a zone. |
 | `recenter()` | Eases to your last position (zoom ≥ 17.5). |
 | `resetView()` | Fits the campus outline. |
+| `setSource("gps" \| "sim")` | `sim` clears the geolocation watch; `gps` starts it again. |
+| `simFix(lat, lon, accuracy, move)` | Draws a simulated fix, moves the camera (`"fly"`, `"follow"` keeps it in view, `"none"`) and reports it as a `fix` with `simulated: true`. |
 | `stop()` | Clears the GPS watch and removes the map. |
 
 GPS options: `enableHighAccuracy: true, maximumAge: 5000, timeout: 30000`.
@@ -273,9 +286,9 @@ These came out of testing on real phones:
 ## Building, running and testing
 
 ```bash
-just run          # desktop: open the Map tab, click on buildings to simulate GPS
+just run          # desktop: open the Map tab, 🧪 → Simulated, click on buildings
 just apk          # Android APK (ARM64)
-cargo test campus # zone + tracker unit tests (9 tests, run in CI via `just check`)
+cargo test campus # zone, tracker and simulator tests (20 tests, run in CI via `just check`)
 ```
 
 Install on a phone (Windows, from the repo root):
@@ -295,6 +308,56 @@ The unit tests use the real `campus.geojson` and check known points:
 
 If you regenerate the GeoJSON, these tests tell you whether a zone the app
 relies on was renamed or lost.
+
+---
+
+## Testing without being on campus
+
+Real GPS anywhere but Thirumalaisamudram reports "Off campus · ~N km from
+SASTRA" (haversine to the campus outline's centre), and the status line
+suggests the simulator. The map stays fully browsable. Nothing switches
+automatically: open **🧪** and choose **Simulated**.
+
+In simulated mode the real geolocation watch is stopped, the header shows an
+orange **SIM** badge, and every fix comes from one of these:
+
+| Tool | How | What it sends |
+|---|---|---|
+| **Place yourself** | Desktop: click the map. Phone: long-press (~500 ms, don't drag). | One fix, ±5 m. Goes through the normal 2-fix debounce, so place twice to switch zone. |
+| **Teleport** | Pick a place in "Teleport to" (all zones but the campus outline, A–Z). | One ±5 m fix at a point inside the zone, then the camera flies there. The tracker is reset, so the header switches at once. |
+| **Route replay** | Pick a route, a speed (1× / 5× / 20×), then ▶. ⏸ pauses, ■ stops. | One noisy fix per second of wall time, walking at 1.4 m/s × speed. The camera follows when you leave the view. |
+
+Switching back to **Real GPS** stops any replay, resets the tracker and
+restarts the geolocation watch.
+
+**Built-in routes** (`ROUTES` in `sim.rs`; waypoints follow roads in
+`campus.geojson`, stops are zone centroids with a short pause):
+
+| Route | Expected confirmed zones, in order |
+|---|---|
+| Vinaya Hostel → SOC → KC → Library | Vinaya Hostel Block 2 → SOC → New Krishna Canteen (KC) → Saraswati Sadan - Central Library |
+| Ahalya → Library → New Canopy | Ahalya → Central Library → New Canopy |
+| KC → ASK 1 → Sandipani Sadan → Tennis Ground | KC → ASK 1 → Sandipani Sadan → Tennis Ground |
+| Nattani Road (off campus) → Mega → TDC → SOC | off campus → Mega → TDC → SOC |
+
+**Noise model** (deterministic; each route has a fixed seed, so a replay is
+reproducible): a few metres of Gaussian jitter (σ 2.5 m per axis), accuracy
+uniform 5–20 m, and a 5% chance of a bad fix 45 m off with ±60 m accuracy,
+which the tracker rejects.
+
+**Speed-ups** move simulated time faster but keep one fix per second. At 20×
+that is ~28 m between fixes, so small buildings passed on the way can be
+skipped (the tracker needs 2 fixes in a row). 1× and 5× are what the tests
+cover.
+
+**Tests** (`cargo test campus`): `sim.rs` checks interpolation distance and
+timing, the fix count per tick, noise determinism per seed and its envelope,
+that every teleport lands inside its zone, the off-campus distance, and that
+every built-in route, replayed through the real `ZoneIndex` + `ZoneTracker`
+with 20 seeds (and at 5×), confirms its expected zones in order.
+
+To add a route, append to `ROUTES` with `wp(lat, lon)` / `stop(lat, lon,
+pause_s)` points and its `expected` zone names; the tests pick it up.
 
 ---
 
@@ -329,6 +392,8 @@ closed way.
 | `GPS error 1: …` | Permission denied. Allow location for the app in Android settings. |
 | `GPS error 3: …` | Timeout (30 s). Common indoors. Move near a window. |
 | Header stuck on the old building | Expected for one fix: a switch needs 2 consecutive fixes. Fixes worse than ±50 m are ignored ("too inaccurate"). |
+| Long-press does nothing | Only works in **Simulated** mode (🧪). Keep your finger still; moving more than ~10 px counts as a pan. |
+| `SIM` badge showing | You're on simulated location. 🧪 → **Real GPS** to go back. |
 | Labels missing | Below zoom 15.5, labels are hidden by design. Non-Latin names don't render (Latin glyphs only). |
 | Laggy on a phone | Check that you're on a build from `ce920b4` or later (GPU labels, 2× DPR cap). |
 
@@ -341,6 +406,10 @@ closed way.
 - **Only polygons are zones.** POIs (shops, gates) are in the data but not
   matched. Holes in multipolygons are ignored.
 - **No indoor or floor detection.** GPS can't tell floors apart.
+- **Edge flicker.** Route replays show the confirmed zone flipping between a
+  building and the campus outline (e.g. SOC → campus → SOC → campus → SOC)
+  when the walk runs close to its edge: the snap distance follows each fix's accuracy, and
+  leaving a zone is debounced no harder than entering one (no hysteresis).
 - **The GPS watch runs only while the map is open.** There's no background
   tracking, by design.
 - **Fonts cover Latin only.**

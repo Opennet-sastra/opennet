@@ -3,6 +3,7 @@
 //
 // JS -> Rust:  {kind: "ready"} | {kind: "fix", lat, lon, accuracy, simulated} | {kind: "error", message}
 // Rust -> JS:  window.opennetMap.highlight(zoneId) / .setFriends([...]) / .recenter() / .resetView() / .stop()
+//               .setSource("gps" | "sim") / .simFix(lat, lon, accuracy, move)
 window.opennetMap = (() => {
   const EMPTY = { type: "FeatureCollection", features: [] };
   const FONT = "Noto Sans Medium";
@@ -13,6 +14,7 @@ window.opennetMap = (() => {
   let centroids = {};
   let campusBounds = null;
   let me = null;
+  let source = "gps"; // "gps": real geolocation watch; "sim": fixes come from simFix()
 
   // Average of the outer ring's vertices; good enough to anchor a friend marker.
   function centroid(geom) {
@@ -174,19 +176,63 @@ window.opennetMap = (() => {
     map.on("error", (e) => send({ kind: "error", message: String(e.error && e.error.message) }));
     map.on("load", () => {
       send({ kind: "ready" });
-      startGps();
+      if (source === "gps") startGps();
     });
     // The container can be laid out after the map is created; keep the canvas in sync.
     new ResizeObserver(() => map && map.resize()).observe(container);
-    if (opts.simulateTaps) {
-      // Desktop testing only: a click acts as a precise GPS fix. On phones a tap must just pan.
-      map.on("click", (e) => {
-        setMe(e.lngLat.lat, e.lngLat.lng, 8);
-        send({ kind: "fix", lat: e.lngLat.lat, lon: e.lngLat.lng, accuracy: 8, simulated: true });
-      });
-    }
+    installPlacement(opts.simulateTaps);
     // Keep the eval channel open for as long as the map lives.
     await new Promise(() => {});
+  }
+
+  // --- Location simulator (see docs/campus-map.md, "Testing without being on campus") ---
+
+  // "sim" stops the real GPS watch so only simulated fixes reach Rust; "gps" restarts it.
+  function setSource(s) {
+    source = s === "sim" ? "sim" : "gps";
+    if (source === "sim" && watchId !== null) {
+      navigator.geolocation.clearWatch(watchId);
+      watchId = null;
+    } else if (source === "gps" && watchId === null && map && map.loaded()) {
+      startGps();
+    }
+  }
+
+  // A simulated fix: draw it, move the camera ("fly" | "follow" | "none"), report it to Rust.
+  function simFix(lat, lon, acc, move) {
+    setMe(lat, lon, acc);
+    if (map && move === "fly") {
+      map.flyTo({ center: [lon, lat], zoom: Math.max(map.getZoom(), 18), duration: 900 });
+    } else if (map && move === "follow" && !map.getBounds().contains([lon, lat])) {
+      map.easeTo({ center: [lon, lat], duration: 600 });
+    }
+    send({ kind: "fix", lat, lon, accuracy: acc, simulated: true });
+  }
+
+  // In simulated mode you place yourself on the map: click on desktop, long-press
+  // (~500 ms without dragging) on touch screens, so a normal tap still pans.
+  function installPlacement(clickToPlace) {
+    const place = (ll) => {
+      if (source !== "sim") return;
+      if (navigator.vibrate) navigator.vibrate(15);
+      simFix(ll.lat, ll.lng, 5, "none");
+    };
+    if (clickToPlace) map.on("click", (e) => place(e.lngLat));
+    let timer = null;
+    let origin = null;
+    const cancel = () => { clearTimeout(timer); timer = null; };
+    map.on("touchstart", (e) => {
+      cancel();
+      if (source !== "sim" || e.points.length !== 1) return;
+      origin = e.point;
+      const ll = e.lngLat;
+      timer = setTimeout(() => { timer = null; place(ll); }, 500);
+    });
+    map.on("touchmove", (e) => {
+      if (timer && (e.points.length !== 1 || Math.hypot(e.point.x - origin.x, e.point.y - origin.y) > 10)) cancel();
+    });
+    map.on("touchend", cancel);
+    map.on("touchcancel", cancel);
   }
 
   function highlight(id) {
@@ -230,5 +276,5 @@ window.opennetMap = (() => {
     send = () => {};
   }
 
-  return { start, highlight, setFriends, recenter, resetView, stop };
+  return { start, highlight, setFriends, recenter, resetView, stop, setSource, simFix };
 })();

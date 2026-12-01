@@ -3320,6 +3320,7 @@ dependencies = [
  "sastrakit",
  "serde",
  "serde_json",
+ "tokio",
 ]
 
 [[package]]
