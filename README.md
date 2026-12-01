@@ -38,6 +38,47 @@ opennet (this repo, Dioxus UI)  ──depends on──▶  sastrakit (Rust libra
 - If the app needs data or behaviour the library doesn't have, open an issue
   or PR in **sastrakit**, not here.
 
+## Project layout
+
+```text
+src/
+├── main.rs            entry point: logging + launch `ui::layout::AppRoot`
+├── ui/                design system + app shell
+│   ├── theme/         palettes (light/dark), tokens, Light/Dark/Auto provider
+│   ├── primitives/    Text, Icon, Card, ListRow, Button, ... (one per file)
+│   ├── patterns/      composed components (DataTable, StatGrid, ...)
+│   └── layout/        router (`route.rs`), AppShell, TabBar, TopBar, Screen
+├── screens.rs         one component per route; placeholders until a feature lands
+├── core/              platform services: captcha OCR, logging
+├── app/               old single-page test UI (not launched; removed once
+│                      login/sync move into features)
+└── features/          one folder per feature
+    ├── auth/          login: state, actions (captcha, login, logout)
+    ├── campus_map/    offline map: zones, GPS tracker, map screen
+    └── attendance/ timetable/ cgpa/ ...   designed features (skeletons)
+assets/map/            map data (campus.geojson), map.js, vendored MapLibre + fonts
+tools/                 campus_geojson.py (map data), fetch-ort-android.ps1
+docs/                  one doc per topic, see docs/README.md
+docs/features/         one design doc per feature, see docs/features/README.md
+FEATURES.md            feature list and status
+```
+
+Each feature folder is split by concern, so a bug has one obvious home:
+
+| File | Holds | Never contains |
+|---|---|---|
+| `model.rs` | data types | logic, IO, UI |
+| `logic.rs` | pure functions (unit-tested) | IO, signals, UI |
+| `service.rs` | calls to sastrakit / Supabase / storage | UI |
+| `state.rs` | signals and hooks for the screens | rendering |
+| `ui/` | one component per file, built from `crate::ui` | business logic |
+
+Every screen is a route in `src/ui/layout/route.rs` and renders a component
+from `src/screens.rs`. To ship a feature, build its screen in
+`src/features/<name>/ui/` from `crate::ui` primitives, then swap its
+placeholder in `src/screens.rs` for a re-export. See
+[CONTRIBUTING.md](CONTRIBUTING.md) for the full workflow.
+
 ## Building
 
 **Prerequisites**
@@ -49,7 +90,11 @@ opennet (this repo, Dioxus UI)  ──depends on──▶  sastrakit (Rust libra
 - **Linux desktop:** WebKitGTK and friends, e.g. on Ubuntu:
   `sudo apt install pkg-config libssl-dev libwebkit2gtk-4.1-dev libgtk-3-dev libxdo-dev`
 - **Android:** the [Dioxus CLI](https://dioxuslabs.com/learn/0.7/getting_started)
-  (`dx`) and the Android NDK (r26 or r27).
+  (`dx`, same version as `dioxus` in `Cargo.toml`), the Android SDK + NDK
+  (r26 or r27) and a JDK (Android Studio's `jbr` works as `JAVA_HOME`).
+  **On Windows, turn on Developer Mode** (Settings → System → For developers):
+  `dx` symlinks native libraries into the APK and fails with
+  `os error 1314` otherwise.
 
 ```bash
 just run      # run the desktop app
@@ -65,6 +110,19 @@ desktop, or read them with `adb logcat` on Android.
 (see [sastrakit task 03](https://github.com/Opennet-sastra/sastrakit/blob/main/docs/tasks/03-onnx-runtime.md)).
 Without it, the app falls back to manual captcha entry.
 
+- **Android:** run `just ort-android` (Windows without `just`:
+  `powershell -ExecutionPolicy Bypass -File tools\fetch-ort-android.ps1`) once
+  before `just apk`. `build.rs` then bundles the library into the APK. See
+  [docs/captcha-onnx-android.md](docs/captcha-onnx-android.md).
+- **Linux desktop:** `just ort` downloads it into `.ort/lib`, and `just run`
+  picks it up automatically (or point `ORT_DYLIB_PATH` at your own
+  `libonnxruntime.so`).
+
+### Campus map
+
+An offline campus map with on-device "which building am I in" detection. See
+[docs/campus-map.md](docs/campus-map.md).
+
 ### Working on the library at the same time
 
 `Cargo.toml` pins sastrakit to a commit. To try local library changes,
@@ -73,18 +131,16 @@ the bottom of `Cargo.toml`.
 
 ## Roadmap
 
-- [ ] Split `src/main.rs` (~78 KB) into components and views
-- [ ] Bring back the offline campus map
-- [ ] Persist data between launches (needs sastrakit persistent storage)
-- [ ] Bundle ONNX Runtime so captcha auto-solve works on phones
-- [ ] Android and desktop release builds
-- [ ] Pick the app's final name
+All features, done and planned, are tracked in **[FEATURES.md](FEATURES.md)**.
 
 ## Contributing
 
-Small, focused PRs with [conventional commit](https://www.conventionalcommits.org/)
-messages, please. Run `just check` before opening one. **Never commit
-credentials, session cookies or real student data.**
+Several people work on this at once, one feature each. Read
+**[CONTRIBUTING.md](CONTRIBUTING.md)** first: branch naming, which files are
+shared, and how a feature plugs into the shell. In short: small, focused PRs
+with [conventional commit](https://www.conventionalcommits.org/) messages, and
+`just check` before opening one. **Never commit credentials, session cookies
+or real student data.**
 
 ## Disclaimer
 
