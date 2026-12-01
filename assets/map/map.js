@@ -67,8 +67,53 @@ window.opennetMap = (() => {
     });
   }
 
+  // ---- Look --------------------------------------------------------------
+  // Area textures are small canvases generated here (no image files to ship).
+  // MapLibre asks for each one on first use via "styleimagemissing".
+  const PATTERNS = {
+    "p-grass": { bg: "#cfe6b3", draw: (g) => { g.strokeStyle = "#b2d48f"; g.lineWidth = 1.2;
+      for (const [x, y] of [[4, 6], [14, 20], [24, 9], [8, 26], [22, 28]]) {
+        g.beginPath(); g.moveTo(x, y + 3); g.lineTo(x + 1.5, y); g.moveTo(x + 3, y + 3); g.lineTo(x + 2, y - 0.5); g.stroke(); } } },
+    "p-trees": { bg: "#b4d69a", draw: (g) => { g.fillStyle = "#93c178";
+      for (const [x, y, r] of [[8, 8, 5], [24, 14, 6], [12, 26, 5], [28, 29, 4]]) {
+        g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } } },
+    "p-pitch": { bg: "#a7d68f", draw: (g) => { g.fillStyle = "#99cc80"; g.fillRect(0, 0, 16, 32); } },
+    "p-water": { bg: "#a9d5f1", draw: (g) => { g.strokeStyle = "#8ec5ea"; g.lineWidth = 1.2;
+      for (const y of [8, 24]) { g.beginPath(); g.moveTo(2, y);
+        g.bezierCurveTo(8, y - 3, 10, y + 3, 16, y); g.bezierCurveTo(22, y - 3, 24, y + 3, 30, y); g.stroke(); } } },
+    "p-farm": { bg: "#ece2bd", draw: (g) => { g.strokeStyle = "#dccd96"; g.lineWidth = 2;
+      for (let i = -32; i < 32; i += 8) { g.beginPath(); g.moveTo(i, 32); g.lineTo(i + 32, 0); g.stroke(); } } },
+    "p-parking": { bg: "#e4e6ea", draw: (g) => { g.strokeStyle = "#d3d6dc"; g.lineWidth = 1;
+      for (let i = -32; i < 32; i += 6) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 32, 32); g.stroke(); } } },
+    "p-bare": { bg: "#eadfc8", draw: (g) => { g.fillStyle = "#d9cba9";
+      for (const [x, y] of [[5, 5], [19, 11], [11, 21], [27, 25], [3, 29]]) g.fillRect(x, y, 2, 2); } },
+  };
+
+  function addPattern(m, id) {
+    const p = PATTERNS[id];
+    if (!p || m.hasImage(id)) return;
+    const c = document.createElement("canvas");
+    c.width = c.height = 64; // 32 css px at pixelRatio 2
+    const g = c.getContext("2d");
+    g.scale(2, 2);
+    g.fillStyle = p.bg; g.fillRect(0, 0, 32, 32);
+    p.draw(g);
+    m.addImage(id, g.getImageData(0, 0, 64, 64), { pixelRatio: 2 });
+  }
+
+  const COURT = ["tennis", "basketball", "volleyball", "badminton", "table_tennis"];
+  const BUILDING_COLOR = ["match", ["get", "class"],
+    "academic", "#b9c3da", "hostel", "#dccbb0", "food", "#f4bd8a", "shop", "#e7cdb4", "#cfd6df"];
+  const POI_COLOR = ["match", ["get", "class"],
+    "food", "#ea580c", "money", "#16a34a", "gate", "#334155", "stay", "#7c3aed",
+    "worship", "#b45309", "#64748b"];
+  const roadIs = (...c) => ["all", ["==", ["get", "kind"], "road"], ["in", ["get", "class"], ["literal", c]]];
+  const zw = (a, b) => ["interpolate", ["exponential", 1.6], ["zoom"], 15, a, 19, b];
+
   function style(geo) {
     const isZoneLabel = ["all", ["get", "zone"], ["!=", ["get", "kind"], "campus"], ["!=", ["get", "name"], ""]];
+    const area = (cls) => ["all", ["==", ["get", "kind"], "area"], ["==", ["get", "class"], cls]];
+    const court = ["all", area("pitch"), ["in", ["get", "sport"], ["literal", COURT]]];
     return {
       version: 8,
       glyphs: "onm://fonts/{fontstack}/{range}.pbf",
@@ -77,20 +122,57 @@ window.opennetMap = (() => {
         me: { type: "geojson", data: EMPTY },
       },
       layers: [
-        { id: "bg", type: "background", paint: { "background-color": "#eef2e6" } },
+        { id: "bg", type: "background", paint: { "background-color": "#f1efe8" } },
         { id: "campus", type: "fill", source: "campus", filter: ["==", ["get", "kind"], "campus"],
-          paint: { "fill-color": "#dfe9d0", "fill-outline-color": "#7c9a5c" } },
-        { id: "areas", type: "fill", source: "campus", filter: ["==", ["get", "kind"], "area"],
-          paint: { "fill-color": "#b9d89a", "fill-opacity": 0.8 } },
-        { id: "roads", type: "line", source: "campus", filter: ["==", ["get", "kind"], "road"],
+          paint: { "fill-color": "#e6eedb" } },
+        { id: "campus-edge", type: "line", source: "campus", filter: ["==", ["get", "kind"], "campus"],
+          paint: { "line-color": "#8fae6e", "line-width": 1.5, "line-dasharray": [3, 2] } },
+        // Areas: textured by class; courts get a flat clay colour and a white edge.
+        { id: "area-other", type: "fill", source: "campus",
+          filter: ["all", ["==", ["get", "kind"], "area"], ["!", ["in", ["get", "class"],
+            ["literal", ["park", "trees", "pitch", "water", "farm", "parking", "bare"]]]]],
+          paint: { "fill-color": "#dfe7d2", "fill-outline-color": "#c5d1b4" } },
+        ...[["park", "p-grass"], ["trees", "p-trees"], ["farm", "p-farm"], ["parking", "p-parking"],
+            ["bare", "p-bare"], ["water", "p-water"]].map(([cls, img]) => (
+          { id: `area-${cls}`, type: "fill", source: "campus", filter: area(cls), paint: { "fill-pattern": img } })),
+        { id: "area-pitch", type: "fill", source: "campus", filter: ["all", area("pitch"), ["!", court]],
+          paint: { "fill-pattern": "p-pitch" } },
+        { id: "area-court", type: "fill", source: "campus", filter: court,
+          paint: { "fill-color": ["match", ["get", "sport"], "tennis", "#c9714f", "#d48a5e"] } },
+        { id: "area-pitch-edge", type: "line", source: "campus", filter: area("pitch"),
+          paint: { "line-color": "rgba(255,255,255,0.85)", "line-width": zw(0.5, 2) } },
+        { id: "area-sports-edge", type: "line", source: "campus", filter: area("sports"),
+          paint: { "line-color": "#9ab67c", "line-width": 1 } },
+        // Roads: casing under fill; paths dashed; the student walkways glow amber underneath.
+        { id: "walkway-glow", type: "line", source: "campus", filter: ["==", ["get", "walkway"], true],
           layout: { "line-cap": "round", "line-join": "round" },
-          paint: { "line-color": "#ffffff", "line-width": ["interpolate", ["linear"], ["zoom"], 15, 1, 19, 8] } },
+          paint: { "line-color": "#fbbf24", "line-opacity": 0.55, "line-width": zw(4, 18), "line-blur": 1 } },
+        { id: "road-case", type: "line", source: "campus", filter: roadIs("major", "minor"),
+          layout: { "line-cap": "round", "line-join": "round" },
+          paint: { "line-color": ["match", ["get", "class"], "major", "#d9a54a", "#cfd3d9"],
+                   "line-width": ["match", ["get", "class"], "major", zw(3, 20), zw(1.6, 11)] } },
+        { id: "road", type: "line", source: "campus", filter: roadIs("major", "minor"),
+          layout: { "line-cap": "round", "line-join": "round" },
+          paint: { "line-color": ["match", ["get", "class"], "major", "#ffd98e", "#ffffff"],
+                   "line-width": ["match", ["get", "class"], "major", zw(2, 17), zw(1, 8.5)] } },
+        { id: "track", type: "line", source: "campus", filter: roadIs("track"),
+          layout: { "line-join": "round" },
+          paint: { "line-color": "#c4a77c", "line-width": zw(1, 5), "line-dasharray": [2, 1] } },
+        { id: "path", type: "line", source: "campus", filter: roadIs("path"),
+          layout: { "line-join": "round", "line-cap": "round" },
+          paint: { "line-color": "#8b7355", "line-width": zw(1, 3.5), "line-dasharray": [1.5, 1.2] } },
+        { id: "bridge-case", type: "line", source: "campus", filter: roadIs("bridge"),
+          paint: { "line-color": "#1d4ed8", "line-width": zw(3, 12) } },
+        { id: "bridge", type: "line", source: "campus", filter: roadIs("bridge"),
+          paint: { "line-color": "#93c5fd", "line-width": zw(1.5, 8) } },
+        // Buildings: coloured by use, extruded by levels.
         { id: "buildings", type: "fill-extrusion", source: "campus",
           filter: ["==", ["get", "kind"], "building"],
           paint: {
-            "fill-extrusion-color": ["case", ["get", "zone"], "#94a3b8", "#cbd5e1"],
+            "fill-extrusion-color": BUILDING_COLOR,
             "fill-extrusion-height": ["*", ["get", "levels"], 3.5],
-            "fill-extrusion-opacity": 0.9,
+            "fill-extrusion-opacity": 0.92,
+            "fill-extrusion-vertical-gradient": true,
           } },
         { id: "highlight", type: "fill-extrusion", source: "campus",
           filter: ["==", ["get", "id"], ""],
@@ -108,18 +190,35 @@ window.opennetMap = (() => {
         { id: "me", type: "circle", source: "me",
           paint: { "circle-color": "#2563eb", "circle-radius": 7,
                    "circle-stroke-color": "#fff", "circle-stroke-width": 2 } },
+        // Points: food, money, gates, stays. Coloured dots with white rings.
+        { id: "poi", type: "circle", source: "campus", minzoom: 15,
+          filter: ["==", ["get", "kind"], "poi"],
+          paint: { "circle-color": POI_COLOR, "circle-radius": zw(3, 7),
+                   "circle-stroke-color": "#fff", "circle-stroke-width": 1.5 } },
+        { id: "road-labels", type: "symbol", source: "campus", minzoom: 16,
+          filter: ["all", ["==", ["get", "kind"], "road"], ["!=", ["get", "name"], ""]],
+          layout: { "symbol-placement": "line", "text-field": ["get", "name"], "text-font": [FONT],
+                    "text-size": 11 },
+          paint: { "text-color": "#57534e", "text-halo-color": "#fff", "text-halo-width": 1.2 } },
         // GPU-rendered labels with collision detection: overlapping names are
-        // dropped instead of piling up.
-        { id: "labels", type: "symbol", source: "campus", minzoom: 15.5, filter: isZoneLabel,
+        // dropped instead of piling up. Food wins, then buildings, then areas.
+        { id: "labels", type: "symbol", source: "campus", minzoom: 15.5,
+          filter: ["any", isZoneLabel, ["all", ["==", ["get", "kind"], "poi"], ["!=", ["get", "name"], ""]]],
           layout: {
             "text-field": ["get", "name"],
             "text-font": [FONT],
             "text-size": ["interpolate", ["linear"], ["zoom"], 15.5, 10, 18, 13, 20, 15],
             "text-max-width": 8,
             "text-padding": 4,
-            "symbol-sort-key": ["case", ["==", ["get", "kind"], "building"], 0, 1],
+            "text-variable-anchor": ["center", "top", "bottom"],
+            "text-radial-offset": ["case", ["==", ["get", "kind"], "poi"], 0.8, 0],
+            "symbol-sort-key": ["match", ["get", "class"], "food", 0,
+              ["case", ["==", ["get", "kind"], "building"], 1, 2]],
           },
-          paint: { "text-color": "#1e293b", "text-halo-color": "rgba(255,255,255,0.9)", "text-halo-width": 1.5 } },
+          paint: {
+            "text-color": ["match", ["get", "class"], "food", "#9a3412", "#1e293b"],
+            "text-halo-color": "rgba(255,255,255,0.92)", "text-halo-width": 1.5,
+          } },
       ],
     };
   }
@@ -172,6 +271,7 @@ window.opennetMap = (() => {
       pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
       attributionControl: { compact: true },
     });
+    map.on("styleimagemissing", (e) => addPattern(map, e.id));
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "top-right");
     map.on("error", (e) => send({ kind: "error", message: String(e.error && e.error.message) }));
     map.on("load", () => {

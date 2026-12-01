@@ -100,10 +100,13 @@ All assets are compiled into the binary with `include_str!` /
 | `src/features/campus_map/tracker.rs` | `ZoneTracker`: turns noisy fixes into a stable current zone. Has tests. |
 | `src/features/campus_map/sim.rs` | Location simulator, pure Rust: teleport points, built-in routes, replay, seeded GPS noise, distance to campus. Has tests, including route replays through the real tracker. |
 | `assets/map/map.js` | WebView side: map style, GPS, highlight, friends, glyph protocol. |
-| `assets/map/campus.geojson` | Campus data from OpenStreetMap (~63 KB). |
+| `assets/map/campus.geojson` | **Generated** map data the app embeds (~140 KB). Don't edit by hand. |
+| `assets/map/campus-extra.geojson` | **Hand-curated** places, paths and fixes; wins over OSM. Edit this. |
+| `tools/data/overture-buildings.geojson` | Frozen snapshot of satellite-detected building footprints (Overture). |
 | `assets/map/vendor/maplibre-gl.{js,css}` | MapLibre GL JS **5.24.1** (UMD build, ~1 MB). Version in `vendor/VERSION`. |
 | `assets/map/vendor/fonts/Noto-Sans-Medium-0-255.pbf` | SDF glyphs for labels (Latin range only). |
-| `tools/campus_geojson.py` | Regenerates `campus.geojson` from the OSM API. |
+| `tools/campus_geojson.py` | Builds `campus.geojson`: OSM + `campus-extra` + detected footprints. |
+| `tools/fetch_overture_buildings.py` | Refreshes the footprint snapshot (needs `duckdb`, slow). |
 | `Dioxus.toml` → `[permissions] location` | Android fine-location permission for the WebView. |
 | `src/app/content.rs` | `Tab::Map` renders `CampusMap { on_close }`. |
 | `Cargo.toml` → `tokio` (`time`) | 1 s replay clock. Already in the tree through Dioxus' desktop/mobile runtime. |
@@ -112,22 +115,39 @@ All assets are compiled into the binary with `include_str!` /
 
 ## Map data: `campus.geojson`
 
-A single GeoJSON `FeatureCollection` built from OpenStreetMap by
-`tools/campus_geojson.py`. The bounding box is lon 79.010–79.030,
+A single GeoJSON `FeatureCollection` built by `tools/campus_geojson.py` from
+three layers, later layers filling in or overriding earlier ones:
+
+1. **OpenStreetMap** — the base: campus outline, roads, named buildings.
+2. **`campus-extra.geojson`** — our own hand-curated data. OSM is thin here
+   (two footpaths, no grass or tree areas, cafés missing), so this layer is
+   where real campus knowledge goes, and it always wins.
+3. **Detected footprints** — buildings found in satellite imagery by Google
+   Open Buildings and Microsoft ML Footprints (via Overture Maps). They only
+   fill gaps: one is skipped if it overlaps a building from layers 1–2 or is
+   under 20 m². They are unnamed and never zones.
+
+The bounding box is lon 79.010–79.030, The bounding box is lon 79.010–79.030,
 lat 10.722–10.738: the Thirumalaisamudram campus plus nearby hostels and shops.
 
 Every feature has these properties:
 
 | Property | Meaning |
 |---|---|
-| `id` | Stable id: `w<way>`, `r<relation>` or `n<node>` (OSM ids). |
+| `id` | Stable id: `w<way>`, `r<relation>`, `n<node>` (OSM), `x-…` (campus-extra), `o-<n>` (detected). |
 | `name` | Display name. Empty for unnamed buildings. |
 | `kind` | `campus` · `building` · `area` · `road` · `poi` |
 | `zone` | `true` if a phone can be "in" it: the campus outline, plus every **named** building or area. |
 | `levels` | Buildings only. `building:levels`, default 2. Used for extrusion height (levels × 3.5 m). |
+| `class` | Styling class. Roads: `major` `minor` `track` `path` `bridge`. Areas: `park` `trees` `pitch` `sports` `water` `farm` `parking` `bare` `other`. Buildings: `academic` `hostel` `food` `shop` `other`. POIs: `food` `money` `gate` `stay` `worship` `other`. |
+| `sport` | Pitches only (`cricket`, `tennis`, …). Courts get a clay colour, fields a striped grass texture. |
+| `walkway` | `true` on routes students actually walk (drawn with an amber glow). |
+| `aliases` | Optional list of other names people use ("gl", "red chelly"), for search later. |
+| `detected` | `true` on satellite-detected footprints. |
 
-The current file has 196 features: 1 campus outline, 70 buildings (51 named),
-15 areas (8 named), 96 roads and 14 POIs. That makes **60 zones**.
+The current file has 515 features: 1 campus outline, 307 buildings (74 from
+OSM + campus-extra, 233 detected), 17 areas, 101 roads and 19 POIs. That makes
+**64 zones**.
 
 The campus outline is OSM way `133144257` ("Sastra Deemed University"). It's
 picked out by id because nothing in its tags distinguishes it.
@@ -240,9 +260,15 @@ own header and tab bar. It also respects `env(safe-area-inset-*)` for notches.
 
 GPS options: `enableHighAccuracy: true, maximumAge: 5000, timeout: 30000`.
 
-**Map style layers**, bottom to top: background → campus fill → areas →
-roads (width grows with zoom) → buildings (`fill-extrusion`; zones darker) →
-highlight → accuracy circle (scaled in metres) → position dot → labels.
+**Map style layers**, bottom to top: background → campus fill + dashed edge →
+areas (textured by `class`: grass, trees, striped pitches, clay courts, water,
+farm, hatched parking) → walkway glow → road casing + fill (major roads wider
+and amber; width grows with zoom) → tracks and footpaths (dashed) → foot
+bridge → buildings (`fill-extrusion`, coloured by `class`) → highlight →
+accuracy circle → position dot → POI dots → road names → labels (food first).
+
+Textures are tiny canvases drawn in `map.js` (`PATTERNS`) and handed to
+MapLibre on its `styleimagemissing` event, so there are no image files to ship.
 
 ---
 
@@ -363,13 +389,26 @@ pause_s)` points and its `expected` zone names; the tests pick it up.
 
 ## Updating the map data
 
-1. Fix the data **in OpenStreetMap** (add or rename the building, set
-   `building:levels`), so everyone benefits.
+1. Add or fix things in **`assets/map/campus-extra.geojson`**:
+   - **New place / path:** a Feature with `id` starting `x-`, a `kind`, and
+     usually `name`, `class` (and `walkway: true` for student routes).
+   - **Fix an OSM feature:** `{"patch": "<osm id>", …}` with `geometry: null`;
+     its properties are merged in (e.g. give an unnamed building a name).
+   - **Hide an OSM feature:** `"replaces": ["<osm id>"]` on the feature that
+     takes its place (e.g. a café drawn as a building replaces its OSM dot).
+
+   Get coordinates from a satellite view (geojson.io with its satellite
+   layer is easiest: draw, then copy the GeoJSON), pinned to OSM features you
+   can see on both. Don't trace from Google Maps: its terms forbid copying
+   geometry. Screenshots are fine for knowing *what* is where.
+   Upstream fixes to OpenStreetMap are welcome too.
 2. Regenerate:
    ```bash
    python3 tools/campus_geojson.py                  # downloads from the OSM API
    python3 tools/campus_geojson.py --input map.osm  # or from a saved .osm export
    ```
+   The script stops with an error if a `patch`/`replaces` id no longer
+   exists in OSM.
    It prints the feature counts per kind and the number of zones.
 3. Run `cargo test campus`. If a test names a zone that changed (e.g. a
    renamed canteen), update the test **and** `DEMO_FRIENDS` in `view.rs`.
@@ -422,6 +461,9 @@ closed way.
 
 - Map data © OpenStreetMap contributors, **ODbL 1.0**. The attribution is
   shown in the map's (compact) attribution control.
+- Detected building footprints: Overture Maps Foundation (**ODbL**), derived
+  from Google Open Buildings and Microsoft ML Building Footprints. Credited in
+  the same attribution string.
 - MapLibre GL JS: BSD-3-Clause (`assets/map/vendor/LICENSE.txt`).
 - Noto Sans glyphs: SIL Open Font License 1.1
   (`assets/map/vendor/fonts/OFL.txt`).
