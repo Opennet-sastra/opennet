@@ -3313,10 +3313,13 @@ name = "opennet"
 version = "0.1.0"
 dependencies = [
  "android_logger",
+ "base64 0.22.1",
  "dioxus",
  "env_logger",
  "log",
  "sastrakit",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

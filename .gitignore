@@ -31,3 +31,6 @@ AGENTS.md
 
 # Local tool output
 *_output.txt
+
+# ONNX Runtime fetched by `just ort`
+.ort/
