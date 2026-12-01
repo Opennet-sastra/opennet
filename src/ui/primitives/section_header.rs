@@ -1,6 +1,7 @@
 //! Heading row: title (+ optional caption) on the left, action on the right.
 //! Used standalone (above a list) and inside `Section`.
 
+use super::text::{Text, TextVariant};
 use dioxus::prelude::*;
 
 /// - `title`: Label-variant text (uppercase micro) or Heading when `large`.
@@ -14,7 +15,24 @@ pub fn SectionHeader(
     action: Option<Element>,
     #[props(default)] large: bool,
 ) -> Element {
-    todo!()
+    let variant = if large {
+        TextVariant::Heading
+    } else {
+        TextVariant::Label
+    };
+    rsx! {
+        div { class: if large { "ui-section-header ui-section-header--large" } else { "ui-section-header" },
+            div { class: "ui-section-header__titles",
+                Text { variant, truncate: true, "{title}" }
+                if let Some(c) = &caption {
+                    Text { variant: TextVariant::Caption, muted: true, "{c}" }
+                }
+            }
+            if let Some(a) = action {
+                div { class: "ui-section-header__action", {a} }
+            }
+        }
+    }
 }
 
-pub(crate) const CSS: &str = "";
+pub(crate) const CSS: &str = ".ui-section-header{display:flex;align-items:center;justify-content:space-between;gap:var(--space-sm);min-height:24px;padding:0 var(--space-xs)}.ui-section-header__titles{display:flex;align-items:baseline;gap:var(--space-sm);min-width:0}.ui-section-header__action{flex:none;display:flex;align-items:center}";

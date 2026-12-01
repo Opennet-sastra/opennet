@@ -27,7 +27,30 @@ pub fn Card(
     onclick: Option<EventHandler<MouseEvent>>,
     children: Element,
 ) -> Element {
-    todo!()
+    let variant_class = match variant {
+        CardVariant::Plain => "ui-card--plain",
+        CardVariant::Outlined => "ui-card--outlined",
+        CardVariant::Elevated => "ui-card--elevated",
+    };
+    let padded_class = if padded { " ui-card--padded" } else { "" };
+    let pressable = onclick.is_some();
+    let press_class = if pressable {
+        " ui-press ui-card--pressable"
+    } else {
+        ""
+    };
+    rsx! {
+        div {
+            class: "ui-card {variant_class}{padded_class}{press_class}",
+            role: if pressable { "button" },
+            onclick: move |e| {
+                if let Some(h) = &onclick {
+                    h.call(e);
+                }
+            },
+            {children}
+        }
+    }
 }
 
-pub(crate) const CSS: &str = "";
+pub(crate) const CSS: &str = ".ui-card{border-radius:var(--radius-md);overflow:hidden;min-width:0}.ui-card--plain{background:var(--c-surface);box-shadow:var(--shadow-low)}.ui-card--outlined{border:1px solid var(--c-border)}.ui-card--elevated{background:var(--c-surface);box-shadow:var(--shadow-high)}.ui-card--padded{padding:var(--space-lg)}.ui-card--pressable{cursor:pointer}.ui-card--pressable:active{background:var(--c-surface-alt)}";

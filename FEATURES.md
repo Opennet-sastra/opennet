@@ -108,8 +108,10 @@ The code is organised as `app/` (root), `core/` (captcha, logging), `ui/`
 1,100-line `App` component is split into app state, navigation, header and
 one content switch, with the login flow in `features/auth/`. See
 [Project layout](README.md#project-layout).
-Next: replace the inline styles in `ui/legacy.rs` with `ui` primitives as
-they get implemented.
+The app now launches the `ui` shell (`AppRoot`: router, bottom tabs, top
+bar, Light/Dark/Auto theme) with placeholder screens in `src/screens.rs`.
+The old `App` in `src/app/` is no longer launched; it stays until login and
+sync move into features. Next: build each feature screen on the shell.
 
 ## 11. Final app name 📋
 

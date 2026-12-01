@@ -15,7 +15,17 @@ pub fn Grid(
     #[props(default)] gap: Space,
     children: Element,
 ) -> Element {
-    todo!()
+    let template = match min_col_w {
+        Some(w) => format!("repeat(auto-fill,minmax({w}px,1fr))"),
+        None => format!("repeat({},minmax(0,1fr))", columns.max(1)),
+    };
+    rsx! {
+        div {
+            class: "ui-grid",
+            style: "grid-template-columns:{template};gap:{gap.var()}",
+            {children}
+        }
+    }
 }
 
-pub(crate) const CSS: &str = "";
+pub(crate) const CSS: &str = ".ui-grid{display:grid}";

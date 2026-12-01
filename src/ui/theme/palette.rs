@@ -34,12 +34,43 @@ pub struct Palette {
 impl Palette {
     /// Light-mode palette.
     pub const fn light() -> Self {
-        todo!()
+        Self {
+            bg: "#f3f4f9",
+            surface: "#fdfdff",
+            surface_alt: "#e9ebf3",
+            primary: "#0f7a66",
+            on_primary: "#f4fffc",
+            text: "#161a2e",
+            text_secondary: "#4d5370",
+            text_muted: "#80869f",
+            border: "#dfe2ec",
+            success: "#15803d",
+            warning: "#a35a06",
+            danger: "#c92a2a",
+            info: "#2459d6",
+            scrim: "rgba(14, 17, 36, 0.45)",
+        }
     }
 
-    /// Dark-mode palette (default; matches the reference's dark-first look).
+    /// Dark-mode palette (default): deep navy with a mint accent, the
+    /// SASTRAnet look.
     pub const fn dark() -> Self {
-        todo!()
+        Self {
+            bg: "#191a2f",
+            surface: "#20243d",
+            surface_alt: "#2a2f4e",
+            primary: "#93e8d3",
+            on_primary: "#0d2a24",
+            text: "#f3f4fa",
+            text_secondary: "#a6abc6",
+            text_muted: "#7177a0",
+            border: "#2f3456",
+            success: "#4ade9b",
+            warning: "#fcd34d",
+            danger: "#f87171",
+            info: "#7db4ff",
+            scrim: "rgba(6, 7, 18, 0.62)",
+        }
     }
 }
 
@@ -59,11 +90,25 @@ pub enum Tone {
 impl Tone {
     /// CSS variable reference for this tone's colour, e.g. `var(--c-success)`.
     pub const fn var(self) -> &'static str {
-        todo!()
+        match self {
+            Self::Neutral => "var(--c-text)",
+            Self::Primary => "var(--c-primary)",
+            Self::Success => "var(--c-success)",
+            Self::Warning => "var(--c-warning)",
+            Self::Danger => "var(--c-danger)",
+            Self::Info => "var(--c-info)",
+        }
     }
 
     /// Class suffix used by primitives, e.g. `"success"` → `ui-badge--success`.
     pub const fn class(self) -> &'static str {
-        todo!()
+        match self {
+            Self::Neutral => "neutral",
+            Self::Primary => "primary",
+            Self::Success => "success",
+            Self::Warning => "warning",
+            Self::Danger => "danger",
+            Self::Info => "info",
+        }
     }
 }

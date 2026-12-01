@@ -1,19 +1,23 @@
 //! opennet: the open-source SASTRA student app.
 //!
 //! Layout (see docs/features/README.md):
-//! - `app`: root component, app-wide state, navigation.
+//! - `ui`: design system + app shell (theme, primitives, routing, tab bar).
+//! - `screens`: one component per route (placeholders until each feature lands).
+//! - `app`: the old single-page sastrakit test UI. No longer launched; kept
+//!   while the login/sync flows move into features. Delete when unused.
 //! - `features`: one folder per feature (model / logic / service / state / ui).
-//! - `ui`: design system shared by every feature (theme, primitives, layout).
 //! - `core`: platform services that are not a feature (captcha OCR, logging).
 
 #![allow(non_snake_case)]
 
+#[allow(dead_code)]
 mod app;
 mod core;
 mod features;
+mod screens;
 mod ui;
 
 fn main() {
     core::init_logging();
-    dioxus::launch(app::App);
+    dioxus::launch(ui::layout::AppRoot);
 }

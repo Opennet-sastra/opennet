@@ -3,6 +3,8 @@
 
 use dioxus::prelude::*;
 
+use super::prefs;
+
 /// User-selectable appearance. Exactly three modes; no other variants,
 /// accent presets or special editions.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -19,15 +21,27 @@ impl ThemeMode {
     pub const ALL: [ThemeMode; 3] = [Self::Light, Self::Dark, Self::Auto];
     /// Picker label: "Light" / "Dark" / "Auto".
     pub const fn label(self) -> &'static str {
-        todo!()
+        match self {
+            Self::Auto => "Auto",
+            Self::Light => "Light",
+            Self::Dark => "Dark",
+        }
     }
     /// Value written to the root `data-theme` attribute ("light"/"dark"/"auto").
     pub const fn attr(self) -> &'static str {
-        todo!()
+        match self {
+            Self::Auto => "auto",
+            Self::Light => "light",
+            Self::Dark => "dark",
+        }
     }
     /// Next mode for a single toggle button (Auto → Light → Dark → Auto).
     pub const fn next(self) -> Self {
-        todo!()
+        match self {
+            Self::Auto => Self::Light,
+            Self::Light => Self::Dark,
+            Self::Dark => Self::Auto,
+        }
     }
 }
 
@@ -41,11 +55,15 @@ pub struct ThemeHandle {
 impl ThemeHandle {
     /// Sets the mode and persists it (see `prefs`).
     pub fn set(&mut self, mode: ThemeMode) {
-        todo!()
+        if *self.mode.peek() != mode {
+            self.mode.set(mode);
+            prefs::save_mode(mode);
+        }
     }
     /// Cycles to `ThemeMode::next` and persists.
     pub fn toggle(&mut self) {
-        todo!()
+        let next = self.mode.peek().next();
+        self.set(next);
     }
 }
 
@@ -54,10 +72,14 @@ impl ThemeHandle {
 /// with `data-theme` set from the mode around `children`.
 #[component]
 pub fn ThemeProvider(children: Element) -> Element {
-    todo!()
+    let mode = use_signal(prefs::load_mode);
+    use_context_provider(|| ThemeHandle { mode });
+    rsx! {
+        div { class: "ui-theme", "data-theme": mode().attr(), {children} }
+    }
 }
 
 /// Returns the theme handle. Panics if called outside `ThemeProvider`.
 pub fn use_theme() -> ThemeHandle {
-    todo!()
+    use_context::<ThemeHandle>()
 }

@@ -13,7 +13,7 @@ detection) belongs to sastrakit. What the app needs from it is tracked in
 
 | Feature | Doc | Code | Depends on |
 |---|---|---|---|
-| App shell + design system | [app-shell.md](app-shell.md) | `src/ui/` | — |
+| App shell + design system | [app-shell.md](app-shell.md) | `src/ui/` (shell live; placeholders in `src/screens.rs`) | — |
 | Auth and portal login | [auth.md](auth.md) | `src/features/auth/` (working) | sastrakit |
 | Home dashboard | [home.md](home.md) | `src/features/home/` | timetable, attendance, cgpa, exam_schedule, fees, mess, academic_calendar |
 | Timetable | [timetable.md](timetable.md) | `src/features/timetable/` | academic_calendar |

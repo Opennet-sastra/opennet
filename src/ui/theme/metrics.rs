@@ -27,5 +27,24 @@ pub const FAB_SIZE: u16 = 56;
 
 /// Emits `--m-top-bar-h`, `--m-tab-bar-h`, ... declarations.
 pub fn metric_vars() -> String {
-    todo!()
+    [
+        ("top-bar-h", TOP_BAR_H),
+        ("tab-bar-h", TAB_BAR_H),
+        ("content-max-w", CONTENT_MAX_W),
+        ("touch-min", TOUCH_MIN),
+        ("row-h", ROW_H),
+        ("row-h-compact", ROW_H_COMPACT),
+        ("table-row-h", TABLE_ROW_H),
+        ("table-row-h-compact", TABLE_ROW_H_COMPACT),
+        ("sheet-handle-w", SHEET_HANDLE_W),
+        ("dialog-max-w", DIALOG_MAX_W),
+        ("toast-offset", TOAST_OFFSET),
+        ("fab-size", FAB_SIZE),
+    ]
+    .iter()
+    .map(|(name, px)| format!("--m-{name}:{px}px;"))
+    .chain(std::iter::once(format!(
+        "--m-sheet-max-h:{SHEET_MAX_VH}vh;"
+    )))
+    .collect()
 }

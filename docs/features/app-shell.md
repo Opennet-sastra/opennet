@@ -1,6 +1,8 @@
 # App shell + design system
 
-Status: skeleton only (`src/ui/`, every body is `todo!()`, not wired into `main.rs`).
+Status: shell live. `main.rs` launches `AppRoot`. Done: theme (palettes, tokens, Light/Dark/Auto saved to a file), router + `AppShell`, `TabBar`, `TopBar`, `Screen`, toasts, `OfflineBanner`, `CrashScreen`, `back_nav`, and the primitives Text, Icon, Stack, Grid, Card, Section, SectionHeader, ListRow, Button, Spinner, EmptyState, Banner, Toast, plus `ThemeModePicker`. Every route renders a placeholder from `src/screens.rs` until its feature lands.
+Not yet: auth redirect, Android back wiring, foreground refresh, `PullRefresh`, and the remaining primitives/patterns (still `todo!()`).
+Deviation: the TabBar sits in flow under the screen (flex column) instead of `position: fixed`, so content never needs tab-bar bottom padding.
 
 ## Purpose
 

@@ -34,7 +34,25 @@ pub fn Stack(
     #[props(default)] wrap: bool,
     children: Element,
 ) -> Element {
-    todo!()
+    let axis_class = match axis {
+        Axis::Vertical => "ui-stack--v",
+        Axis::Horizontal => "ui-stack--h",
+    };
+    let align_class = match align {
+        Align::Stretch => "",
+        Align::Start => " ui-stack--start",
+        Align::Center => " ui-stack--center",
+        Align::End => " ui-stack--end",
+        Align::Between => " ui-stack--between",
+    };
+    let wrap_class = if wrap { " ui-stack--wrap" } else { "" };
+    rsx! {
+        div {
+            class: "ui-stack {axis_class}{align_class}{wrap_class}",
+            style: "gap:{gap.var()}",
+            {children}
+        }
+    }
 }
 
-pub(crate) const CSS: &str = "";
+pub(crate) const CSS: &str = ".ui-stack{display:flex;min-width:0}.ui-stack--v{flex-direction:column}.ui-stack--h{flex-direction:row}.ui-stack--start{align-items:flex-start}.ui-stack--center{align-items:center}.ui-stack--end{align-items:flex-end}.ui-stack--between{align-items:center;justify-content:space-between}.ui-stack--wrap{flex-wrap:wrap}";

@@ -31,5 +31,52 @@ pub fn resolve_back(
     last_press_ms: Option<u64>,
     now_ms: u64,
 ) -> BackAction {
-    todo!()
+    if overlay_open {
+        return BackAction::CloseOverlay;
+    }
+    if can_pop {
+        return BackAction::Pop;
+    }
+    if !matches!(route, Route::Home {}) {
+        return BackAction::GoHome;
+    }
+    match last_press_ms {
+        Some(last) if now_ms.saturating_sub(last) <= EXIT_WINDOW_MS => BackAction::Exit,
+        _ => BackAction::ArmExit,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn back_policy_order() {
+        let home = Route::Home {};
+        let map = Route::CampusMap {};
+        assert_eq!(
+            resolve_back(true, &home, true, None, 0),
+            BackAction::CloseOverlay
+        );
+        assert_eq!(
+            resolve_back(false, &Route::Marks {}, true, None, 0),
+            BackAction::Pop
+        );
+        assert_eq!(
+            resolve_back(false, &map, false, None, 0),
+            BackAction::GoHome
+        );
+        assert_eq!(
+            resolve_back(false, &home, false, None, 5_000),
+            BackAction::ArmExit
+        );
+        assert_eq!(
+            resolve_back(false, &home, false, Some(4_000), 5_000),
+            BackAction::Exit
+        );
+        assert_eq!(
+            resolve_back(false, &home, false, Some(1_000), 5_000),
+            BackAction::ArmExit
+        );
+    }
 }

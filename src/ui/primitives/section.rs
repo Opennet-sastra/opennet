@@ -1,5 +1,6 @@
 //! Titled block inside a screen: heading row + content.
 
+use super::section_header::SectionHeader;
 use dioxus::prelude::*;
 
 /// Section with a heading and optional trailing action (e.g. "See all").
@@ -14,7 +15,12 @@ pub fn Section(
     action: Option<Element>,
     children: Element,
 ) -> Element {
-    todo!()
+    rsx! {
+        section { class: "ui-section",
+            SectionHeader { title, caption, action }
+            {children}
+        }
+    }
 }
 
-pub(crate) const CSS: &str = "";
+pub(crate) const CSS: &str = ".ui-section{display:flex;flex-direction:column;gap:var(--space-sm)}";
