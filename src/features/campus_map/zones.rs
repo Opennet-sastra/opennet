@@ -35,6 +35,13 @@ pub enum Match<'a> {
     Near(&'a Zone, f64),
 }
 
+impl Zone {
+    /// Outer rings as `(lon, lat)`; a multipolygon has several.
+    pub fn rings(&self) -> &[Vec<(f64, f64)>] {
+        &self.rings
+    }
+}
+
 impl<'a> Match<'a> {
     pub fn zone(self) -> &'a Zone {
         match self {
