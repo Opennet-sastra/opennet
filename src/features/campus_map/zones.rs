@@ -250,7 +250,7 @@ mod tests {
         for name in [
             "SOC",
             "New Krishna Canteen (KC)",
-            "old Canopy",
+            "Old Canopy",
             "New Canopy",
             "Southern Canopy",
         ] {

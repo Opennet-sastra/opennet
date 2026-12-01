@@ -85,6 +85,8 @@ window.opennetMap = (() => {
       for (let i = -32; i < 32; i += 8) { g.beginPath(); g.moveTo(i, 32); g.lineTo(i + 32, 0); g.stroke(); } } },
     "p-parking": { bg: "#e4e6ea", draw: (g) => { g.strokeStyle = "#d3d6dc"; g.lineWidth = 1;
       for (let i = -32; i < 32; i += 6) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 32, 32); g.stroke(); } } },
+    "p-construction": { bg: "#efe3cf", draw: (g) => { g.strokeStyle = "#e0a458"; g.lineWidth = 3;
+      for (let i = -32; i < 32; i += 10) { g.beginPath(); g.moveTo(i, 32); g.lineTo(i + 32, 0); g.stroke(); } } },
     "p-bare": { bg: "#eadfc8", draw: (g) => { g.fillStyle = "#d9cba9";
       for (const [x, y] of [[5, 5], [19, 11], [11, 21], [27, 25], [3, 29]]) g.fillRect(x, y, 2, 2); } },
   };
@@ -136,10 +138,10 @@ window.opennetMap = (() => {
         // Areas: textured by class; courts get a flat clay colour and a white edge.
         { id: "area-other", type: "fill", source: "campus",
           filter: ["all", ["==", ["get", "kind"], "area"], ["!", ["in", ["get", "class"],
-            ["literal", ["park", "trees", "pitch", "water", "farm", "parking", "bare"]]]]],
+            ["literal", ["park", "trees", "pitch", "water", "farm", "parking", "bare", "construction"]]]]],
           paint: { "fill-color": "#dfe7d2", "fill-outline-color": "#c5d1b4" } },
         ...[["park", "p-grass"], ["trees", "p-trees"], ["farm", "p-farm"], ["parking", "p-parking"],
-            ["bare", "p-bare"], ["water", "p-water"]].map(([cls, img]) => (
+            ["bare", "p-bare"], ["water", "p-water"], ["construction", "p-construction"]].map(([cls, img]) => (
           { id: `area-${cls}`, type: "fill", source: "campus", filter: area(cls), paint: { "fill-pattern": img } })),
         { id: "area-pitch", type: "fill", source: "campus", filter: ["all", area("pitch"), ["!", court]],
           paint: { "fill-pattern": "p-pitch" } },
