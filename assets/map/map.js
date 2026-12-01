@@ -109,6 +109,12 @@ window.opennetMap = (() => {
     "worship", "#b45309", "#64748b"];
   const roadIs = (...c) => ["all", ["==", ["get", "kind"], "road"], ["in", ["get", "class"], ["literal", c]]];
   const zw = (a, b) => ["interpolate", ["exponential", 1.6], ["zoom"], 15, a, 19, b];
+  // Zoom must be the outermost expression, so a per-class width goes inside each stop:
+  // zwBy("major", [a, b], [c, d]) is `major` a→b, everything else c→d.
+  const zwBy = (cls, [a, b], [c, d]) => {
+    const pick = (x, y) => ["match", ["get", "class"], cls, x, y];
+    return ["interpolate", ["exponential", 1.6], ["zoom"], 15, pick(a, c), 19, pick(b, d)];
+  };
 
   function style(geo) {
     const isZoneLabel = ["all", ["get", "zone"], ["!=", ["get", "kind"], "campus"], ["!=", ["get", "name"], ""]];
@@ -150,11 +156,11 @@ window.opennetMap = (() => {
         { id: "road-case", type: "line", source: "campus", filter: roadIs("major", "minor"),
           layout: { "line-cap": "round", "line-join": "round" },
           paint: { "line-color": ["match", ["get", "class"], "major", "#d9a54a", "#cfd3d9"],
-                   "line-width": ["match", ["get", "class"], "major", zw(3, 20), zw(1.6, 11)] } },
+                   "line-width": zwBy("major", [3, 20], [1.6, 11]) } },
         { id: "road", type: "line", source: "campus", filter: roadIs("major", "minor"),
           layout: { "line-cap": "round", "line-join": "round" },
           paint: { "line-color": ["match", ["get", "class"], "major", "#ffd98e", "#ffffff"],
-                   "line-width": ["match", ["get", "class"], "major", zw(2, 17), zw(1, 8.5)] } },
+                   "line-width": zwBy("major", [2, 17], [1, 8.5]) } },
         { id: "track", type: "line", source: "campus", filter: roadIs("track"),
           layout: { "line-join": "round" },
           paint: { "line-color": "#c4a77c", "line-width": zw(1, 5), "line-dasharray": [2, 1] } },
