@@ -22,8 +22,12 @@ top. OSM is thin for this campus, so the extra layer always wins:
 
 Finally, building footprints detected from satellite imagery (tools/data/
 overture-buildings.geojson, see tools/fetch_overture_buildings.py) fill in the
-buildings that neither layer has: unnamed, class "other", ids "o-<n>". One is
-skipped when it overlaps an existing building or is under MIN_DETECTED_M2.
+buildings that neither layer has: unnamed, class "other", ids "o-<overture id>"
+(stable across rebuilds, so campus-extra can patch them too). One is skipped
+when it overlaps an existing building or is under MIN_DETECTED_M2.
+
+Order: OSM -> new campus-extra features -> detected footprints -> campus-extra
+patches/replaces (which may target OSM, "x-" or "o-" features).
 
 Map data (c) OpenStreetMap contributors, ODbL 1.0.
 """
@@ -214,21 +218,12 @@ def build(xml_bytes):
     }
 
 
-def merge_extra(fc, extra):
-    """Layer the hand-curated features over OSM (see module docstring)."""
+def add_extra(fc, extra):
+    """Add campus-extra's new ("x-") features. Patches come later: apply_patches."""
     by_id = {f["properties"]["id"]: f for f in fc["features"]}
-    drop = set()
     for f in extra["features"]:
-        p = dict(f["properties"])
-        drop.update(p.pop("replaces", []))
-        target = p.pop("patch", None)
-        if target:
-            if target not in by_id:
-                sys.exit(f"campus-extra: patch target {target} not in OSM data")
-            tp = by_id[target]["properties"]
-            tp.update(p)
-            if tp["kind"] in ("building", "area"):
-                tp["zone"] = bool(tp.get("name"))
+        p = {k: v for k, v in f["properties"].items() if k != "replaces"}
+        if "patch" in p:
             continue
         if not p.get("id", "").startswith("x-"):
             sys.exit(f"campus-extra: new feature needs an id starting with 'x-': {p}")
@@ -242,6 +237,25 @@ def merge_extra(fc, extra):
         feat = {"type": "Feature", "properties": p, "geometry": f["geometry"]}
         fc["features"].append(feat)
         by_id[p["id"]] = feat
+    return fc
+
+
+def apply_patches(fc, extra):
+    """Apply campus-extra's patch / replaces entries to whatever is in fc by now."""
+    by_id = {f["properties"]["id"]: f for f in fc["features"]}
+    drop = set()
+    for f in extra["features"]:
+        p = dict(f["properties"])
+        drop.update(p.pop("replaces", []))
+        target = p.pop("patch", None)
+        if not target:
+            continue
+        if target not in by_id:
+            sys.exit(f"campus-extra: patch target {target} not found")
+        tp = by_id[target]["properties"]
+        tp.update(p)
+        if tp["kind"] in ("building", "area"):
+            tp["zone"] = bool(tp.get("name"))
     missing = drop - by_id.keys()
     if missing:
         sys.exit(f"campus-extra: replaces unknown ids {sorted(missing)}")
@@ -285,7 +299,6 @@ def add_detected(fc, detected):
             for r in outer_rings(f["geometry"])]
     boxes = [(min(p[0] for p in r), min(p[1] for p in r), max(p[0] for p in r), max(p[1] for p in r))
              for r in have]
-    n = 0
     for f in detected["features"]:
         rings = outer_rings(f["geometry"])
         if not rings or ring_area_m2(rings[0]) < MIN_DETECTED_M2:
@@ -300,10 +313,9 @@ def add_detected(fc, detected):
                 break
         if overlap:
             continue
-        n += 1
         floors = f["properties"].get("floors") or 1
         fc["features"].append({"type": "Feature", "geometry": f["geometry"], "properties": {
-            "id": f"o-{n}", "name": "", "kind": "building", "class": "other", "zone": False,
+            "id": "o-" + f["properties"]["id"], "name": "", "kind": "building", "class": "other", "zone": False,
             "levels": max(1, int(floors)), "detected": True}})
     fc["attribution"] += " · " + detected.get("attribution", "Overture Maps Foundation")
     return fc
@@ -320,10 +332,13 @@ def main():
 
     data = args.input.read_bytes() if args.input else fetch(BBOX)
     fc = build(data)
-    if args.extra and args.extra.exists():
-        fc = merge_extra(fc, json.loads(args.extra.read_text()))
+    extra = json.loads(args.extra.read_text()) if args.extra and args.extra.is_file() else None
+    if extra:
+        fc = add_extra(fc, extra)
     if args.detected and args.detected.is_file():
         fc = add_detected(fc, json.loads(args.detected.read_text()))
+    if extra:
+        fc = apply_patches(fc, extra)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(fc, separators=(",", ":"), ensure_ascii=False) + "\n")
 
