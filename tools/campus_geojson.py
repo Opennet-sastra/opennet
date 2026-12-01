@@ -11,12 +11,26 @@ Every feature gets these properties:
     kind   campus | building | area | road | poi
     zone   true when the feature is a place a phone can be "in"
     levels building levels (buildings only, default 2), used for 2.5D extrusion
+    class  finer type used for styling (see CLASS RULES below), e.g. path, water, pitch, food
+    sport  pitches only: the OSM sport tag (cricket, tennis, ...)
+
+Then assets/map/campus-extra.geojson (hand-curated, our own data) is merged on
+top. OSM is thin for this campus, so the extra layer always wins:
+    properties.patch = "<id>"     merge these properties into that OSM feature
+    properties.replaces = [ids]   drop those OSM features (e.g. a POI now drawn as a building)
+    anything else                 a new feature (ids start with "x-")
+
+Finally, building footprints detected from satellite imagery (tools/data/
+overture-buildings.geojson, see tools/fetch_overture_buildings.py) fill in the
+buildings that neither layer has: unnamed, class "other", ids "o-<n>". One is
+skipped when it overlaps an existing building or is under MIN_DETECTED_M2.
 
 Map data (c) OpenStreetMap contributors, ODbL 1.0.
 """
 
 import argparse
 import json
+import math
 import sys
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -26,7 +40,10 @@ from pathlib import Path
 BBOX = (79.010, 10.722, 79.030, 10.738)  # min lon, min lat, max lon, max lat
 CAMPUS_WAY = "133144257"
 OUT = Path(__file__).resolve().parent.parent / "assets" / "map" / "campus.geojson"
-AREA_TAGS = ("leisure", "landuse", "amenity", "sport")
+AREA_TAGS = ("leisure", "landuse", "amenity", "sport", "natural", "water")
+EXTRA = OUT.with_name("campus-extra.geojson")
+DETECTED = Path(__file__).resolve().parent / "data" / "overture-buildings.geojson"
+MIN_DETECTED_M2 = 20
 ROUND = 6  # ~0.1 m
 
 
@@ -58,6 +75,71 @@ def classify(tags, closed):
     return None
 
 
+MAJOR = {"motorway", "trunk", "trunk_link", "primary", "primary_link", "secondary",
+         "secondary_link", "tertiary", "tertiary_link"}
+PATHS = {"footway", "pedestrian", "path", "steps", "cycleway", "corridor"}
+FOOD = {"restaurant", "cafe", "fast_food", "food_court", "canteen", "ice_cream"}
+
+
+def class_of(kind, tags):
+    """CLASS RULES: a styling class per kind; unknown -> "other"."""
+    if kind == "road":
+        h = tags.get("highway", "")
+        if tags.get("bridge") == "yes" and h in PATHS:
+            return "bridge"
+        if h in MAJOR:
+            return "major"
+        if h in PATHS:
+            return "path"
+        if h == "track" or tags.get("surface") in ("dirt", "unpaved", "sand", "dirt/sand", "ground"):
+            return "track"
+        return "minor"
+    if kind == "area":
+        lei, lu, nat = tags.get("leisure"), tags.get("landuse"), tags.get("natural")
+        if nat == "water" or "water" in tags or lu in ("reservoir", "basin"):
+            return "water"
+        if lei == "pitch":
+            return "pitch"
+        if lei in ("sports_centre", "stadium", "track"):
+            return "sports"
+        if lei in ("park", "garden") or lu in ("grass", "meadow", "village_green", "recreation_ground"):
+            return "park"
+        if nat in ("wood", "scrub", "tree_row") or lu in ("forest", "orchard"):
+            return "trees"
+        if lu in ("farmland", "farmyard"):
+            return "farm"
+        if tags.get("amenity") in ("parking", "motorcycle_parking", "bicycle_parking"):
+            return "parking"
+        if nat in ("sand", "bare_rock") or lu in ("construction", "brownfield"):
+            return "bare"
+        return "other"
+    if kind == "building":
+        b, a = tags.get("building", ""), tags.get("amenity", "")
+        if a in FOOD:
+            return "food"
+        if b in ("hostel", "dormitory", "residential", "apartments", "house"):
+            return "hostel"
+        if b in ("college", "university", "school") or a in ("university", "college", "library"):
+            return "academic"
+        if b in ("commercial", "retail", "kiosk", "shop"):
+            return "shop"
+        return "other"
+    if kind == "poi":
+        a = tags.get("amenity", "")
+        if a in FOOD or tags.get("shop") in ("bakery", "convenience", "supermarket"):
+            return "food"
+        if a in ("atm", "bank"):
+            return "money"
+        if tags.get("barrier") == "gate" or "entrance" in tags:
+            return "gate"
+        if a == "place_of_worship":
+            return "worship"
+        if tags.get("tourism") in ("hostel", "hotel", "guest_house"):
+            return "stay"
+        return "other"
+    return "other"
+
+
 def levels(tags):
     try:
         return max(1, int(float(tags.get("building:levels", "2"))))
@@ -75,8 +157,12 @@ def build(xml_bytes):
         name = tags.get("name", "").strip()
         props = {"id": fid, "name": name, "kind": kind,
                  "zone": kind == "campus" or (kind in ("building", "area") and bool(name))}
+        if kind != "campus":
+            props["class"] = class_of(kind, tags)
         if kind == "building":
             props["levels"] = levels(tags)
+        if tags.get("leisure") == "pitch" and tags.get("sport"):
+            props["sport"] = tags["sport"]
         features.append({"type": "Feature", "properties": props, "geometry": geom})
 
     for wid, w in ways.items():
@@ -115,7 +201,7 @@ def build(xml_bytes):
 
     for n in root.iter("node"):
         tags = tags_of(n)
-        if tags.get("name"):
+        if tags.get("name") or tags.get("barrier") == "gate" or "entrance" in tags:
             lat, lon = nodes[n.get("id")]
             add("n" + n.get("id"), {"type": "Point",
                                      "coordinates": [round(lon, ROUND), round(lat, ROUND)]},
@@ -128,14 +214,116 @@ def build(xml_bytes):
     }
 
 
+def merge_extra(fc, extra):
+    """Layer the hand-curated features over OSM (see module docstring)."""
+    by_id = {f["properties"]["id"]: f for f in fc["features"]}
+    drop = set()
+    for f in extra["features"]:
+        p = dict(f["properties"])
+        drop.update(p.pop("replaces", []))
+        target = p.pop("patch", None)
+        if target:
+            if target not in by_id:
+                sys.exit(f"campus-extra: patch target {target} not in OSM data")
+            tp = by_id[target]["properties"]
+            tp.update(p)
+            if tp["kind"] in ("building", "area"):
+                tp["zone"] = bool(tp.get("name"))
+            continue
+        if not p.get("id", "").startswith("x-"):
+            sys.exit(f"campus-extra: new feature needs an id starting with 'x-': {p}")
+        if p["id"] in by_id:
+            sys.exit(f"campus-extra: duplicate id {p['id']}")
+        p.setdefault("name", "")
+        p.setdefault("class", "other")
+        if p["kind"] == "building":
+            p.setdefault("levels", 2)
+        p["zone"] = p["kind"] in ("building", "area") and bool(p["name"])
+        feat = {"type": "Feature", "properties": p, "geometry": f["geometry"]}
+        fc["features"].append(feat)
+        by_id[p["id"]] = feat
+    missing = drop - by_id.keys()
+    if missing:
+        sys.exit(f"campus-extra: replaces unknown ids {sorted(missing)}")
+    fc["features"] = [f for f in fc["features"] if f["properties"]["id"] not in drop]
+    return fc
+
+
+def outer_rings(geom):
+    if geom["type"] == "Polygon":
+        return [geom["coordinates"][0]]
+    if geom["type"] == "MultiPolygon":
+        return [p[0] for p in geom["coordinates"]]
+    return []
+
+
+def inside(pt, ring):
+    x, y = pt
+    hit = False
+    for (x1, y1), (x2, y2) in zip(ring, ring[1:]):
+        if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1) + x1:
+            hit = not hit
+    return hit
+
+
+def ring_area_m2(ring):
+    # Shoelace in degrees, scaled to metres at the ring's latitude.
+    k = 111_320.0
+    lat = sum(p[1] for p in ring) / len(ring)
+    a = sum(x1 * y2 - x2 * y1 for (x1, y1), (x2, y2) in zip(ring, ring[1:])) / 2
+    return abs(a) * k * k * math.cos(math.radians(lat))
+
+
+def ring_centroid(ring):
+    pts = ring[:-1]
+    return (sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts))
+
+
+def add_detected(fc, detected):
+    """Add detected footprints that don't overlap a building we already have."""
+    have = [r for f in fc["features"] if f["properties"]["kind"] == "building"
+            for r in outer_rings(f["geometry"])]
+    boxes = [(min(p[0] for p in r), min(p[1] for p in r), max(p[0] for p in r), max(p[1] for p in r))
+             for r in have]
+    n = 0
+    for f in detected["features"]:
+        rings = outer_rings(f["geometry"])
+        if not rings or ring_area_m2(rings[0]) < MIN_DETECTED_M2:
+            continue
+        ring = rings[0]
+        pts = ring[:-1] + [ring_centroid(ring)]
+        overlap = False
+        for r, (x0, y0, x1, y1) in zip(have, boxes):
+            if any(x0 <= x <= x1 and y0 <= y <= y1 and inside((x, y), r) for x, y in pts) \
+                    or inside(ring_centroid(r), ring):
+                overlap = True
+                break
+        if overlap:
+            continue
+        n += 1
+        floors = f["properties"].get("floors") or 1
+        fc["features"].append({"type": "Feature", "geometry": f["geometry"], "properties": {
+            "id": f"o-{n}", "name": "", "kind": "building", "class": "other", "zone": False,
+            "levels": max(1, int(floors)), "detected": True}})
+    fc["attribution"] += " · " + detected.get("attribution", "Overture Maps Foundation")
+    return fc
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--input", type=Path, help="read this .osm file instead of downloading")
     ap.add_argument("--output", type=Path, default=OUT)
+    ap.add_argument("--extra", type=Path, default=EXTRA, help="hand-curated layer merged on top")
+    ap.add_argument("--detected", type=Path, default=DETECTED,
+                    help="detected building footprints that fill gaps (pass '' to skip)")
     args = ap.parse_args()
 
     data = args.input.read_bytes() if args.input else fetch(BBOX)
     fc = build(data)
+    if args.extra and args.extra.exists():
+        fc = merge_extra(fc, json.loads(args.extra.read_text()))
+    if args.detected and args.detected.is_file():
+        fc = add_detected(fc, json.loads(args.detected.read_text()))
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(fc, separators=(",", ":"), ensure_ascii=False) + "\n")
 

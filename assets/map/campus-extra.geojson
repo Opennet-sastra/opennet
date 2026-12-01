@@ -1,0 +1,34 @@
+{
+  "type": "FeatureCollection",
+  "note": "Hand-curated campus data layered over OpenStreetMap by tools/campus_geojson.py. Our data wins: a feature with properties.patch merges its properties into that OSM feature; properties.replaces drops OSM features (list of ids). Positions are from the user's on-the-ground knowledge, pinned to OSM anchors (Green Leaf node, guest house, service roads).",
+  "features": [
+    { "type": "Feature", "properties": { "id": "x-shop-sarafoji", "name": "Sarafoji Restaurant", "kind": "building", "class": "food", "levels": 1, "aliases": ["sarafoji"] },
+      "geometry": { "type": "Polygon", "coordinates": [[[79.01623, 10.73090], [79.0163, 10.73090], [79.0163, 10.73122], [79.01623, 10.73122], [79.01623, 10.7309]]] } },
+    { "type": "Feature", "properties": { "id": "x-shop-green-leaf", "name": "Green Leaf", "kind": "building", "class": "food", "levels": 1, "aliases": ["gl", "green leaf restaurant"], "replaces": ["n6409558653"] },
+      "geometry": { "type": "Polygon", "coordinates": [[[79.01631, 10.73093], [79.01647, 10.73093], [79.01647, 10.73111], [79.01631, 10.73111], [79.01631, 10.73093]]] } },
+    { "type": "Feature", "properties": { "id": "x-shop-red-chilly", "name": "Red Chilly", "kind": "building", "class": "food", "levels": 1, "aliases": ["red chelly"], "replaces": ["n6409558655"] },
+      "geometry": { "type": "Polygon", "coordinates": [[[79.01648, 10.73093], [79.01657, 10.73093], [79.01657, 10.73111], [79.01648, 10.73111], [79.01648, 10.73093]]] } },
+    { "type": "Feature", "properties": { "patch": "w1041999070", "name": "Zan Cafe", "class": "food", "levels": 1, "aliases": ["zan"] }, "geometry": null },
+    { "type": "Feature", "properties": { "id": "x-shop-east", "name": "", "kind": "building", "class": "shop", "levels": 1 },
+      "geometry": { "type": "Polygon", "coordinates": [[[79.01681, 10.73089], [79.01686, 10.73089], [79.01686, 10.73121], [79.01681, 10.73121], [79.01681, 10.73089]]] } },
+    { "type": "Feature", "properties": { "id": "x-poi-devs-cafe", "name": "Dev's Cafe", "kind": "poi", "class": "food" },
+      "geometry": { "type": "Point", "coordinates": [79.01646, 10.73113] } },
+
+    { "type": "Feature", "properties": { "id": "x-walk-guesthouse-west", "name": "", "kind": "road", "class": "path", "walkway": true },
+      "geometry": { "type": "LineString", "coordinates": [[79.0159, 10.73185], [79.015946, 10.731821], [79.01597, 10.731433], [79.015981, 10.731251], [79.016004, 10.73088]] } },
+    { "type": "Feature", "properties": { "id": "x-walk-guesthouse-east", "name": "", "kind": "road", "class": "path", "walkway": true },
+      "geometry": { "type": "LineString", "coordinates": [[79.0159, 10.73185], [79.016132, 10.731707], [79.016188, 10.731600]] } },
+    { "type": "Feature", "properties": { "id": "x-walk-crosslink", "name": "", "kind": "road", "class": "path", "walkway": true },
+      "geometry": { "type": "LineString", "coordinates": [[79.015981, 10.731251], [79.016191, 10.731251]] } },
+    { "type": "Feature", "properties": { "id": "x-walk-vb1-south", "name": "", "kind": "road", "class": "path", "walkway": true },
+      "geometry": { "type": "LineString", "coordinates": [[79.015262, 10.732045], [79.015663, 10.732095], [79.015695, 10.731995], [79.015703, 10.731912], [79.0159, 10.73185]] } },
+    { "type": "Feature", "properties": { "id": "x-walk-vb1-east", "name": "", "kind": "road", "class": "path", "walkway": true },
+      "geometry": { "type": "LineString", "coordinates": [[79.015663, 10.732112], [79.01562, 10.73244]] } },
+
+    { "type": "Feature", "properties": { "patch": "w648003856", "walkway": true, "class": "minor" }, "geometry": null },
+    { "type": "Feature", "properties": { "patch": "w648003838", "walkway": true, "class": "minor" }, "geometry": null },
+    { "type": "Feature", "properties": { "patch": "w692137515", "walkway": true, "class": "bridge" }, "geometry": null },
+    { "type": "Feature", "properties": { "patch": "w692137516", "walkway": true, "class": "path" }, "geometry": null },
+    { "type": "Feature", "properties": { "patch": "w1034973141", "aliases": ["paradise guest house", "guest house"] }, "geometry": null }
+  ]
+}
