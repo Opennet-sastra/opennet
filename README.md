@@ -42,16 +42,20 @@ opennet (this repo, Dioxus UI)  ──depends on──▶  sastrakit (Rust libra
 
 ```text
 src/
-├── main.rs            entry point: logging + launch
-├── app/               root: AppState, navigation (Tab), header, current screen
+├── main.rs            entry point: logging + launch `ui::layout::AppRoot`
+├── ui/                design system + app shell
+│   ├── theme/         palettes (light/dark), tokens, Light/Dark/Auto provider
+│   ├── primitives/    Text, Icon, Card, ListRow, Button, ... (one per file)
+│   ├── patterns/      composed components (DataTable, StatGrid, ...)
+│   └── layout/        router (`route.rs`), AppShell, TabBar, TopBar, Screen
+├── screens.rs         one component per route; placeholders until a feature lands
 ├── core/              platform services: captcha OCR, logging
-├── ui/                design system: theme, primitives, patterns, layout
-│   └── legacy.rs      inline-styled helpers used by today's views (to be replaced)
+├── app/               old single-page test UI (not launched; removed once
+│                      login/sync move into features)
 └── features/          one folder per feature
-    ├── auth/          login: state, actions (captcha, login, logout), login panel
+    ├── auth/          login: state, actions (captcha, login, logout)
     ├── campus_map/    offline map: zones, GPS tracker, map screen
-    ├── news/ curriculum/ faculty/ profile/      public-website and profile screens
-    └── attendance/ timetable/ cgpa/ ...         designed features (skeletons + current views)
+    └── attendance/ timetable/ cgpa/ ...   designed features (skeletons)
 assets/map/            map data (campus.geojson), map.js, vendored MapLibre + fonts
 tools/                 campus_geojson.py (map data), fetch-ort-android.ps1
 docs/                  one doc per topic, see docs/README.md
@@ -69,9 +73,11 @@ Each feature folder is split by concern, so a bug has one obvious home:
 | `state.rs` | signals and hooks for the screens | rendering |
 | `ui/` | one component per file, built from `crate::ui` | business logic |
 
-To add a feature: create `src/features/<name>/`, add `pub mod <name>;` to
-`src/features/mod.rs`, write `docs/features/<name>.md`, and add a `Tab` (in
-`src/app/nav.rs`) plus a match arm in `src/app/content.rs` to show it.
+Every screen is a route in `src/ui/layout/route.rs` and renders a component
+from `src/screens.rs`. To ship a feature, build its screen in
+`src/features/<name>/ui/` from `crate::ui` primitives, then swap its
+placeholder in `src/screens.rs` for a re-export. See
+[CONTRIBUTING.md](CONTRIBUTING.md) for the full workflow.
 
 ## Building
 
@@ -84,7 +90,11 @@ To add a feature: create `src/features/<name>/`, add `pub mod <name>;` to
 - **Linux desktop:** WebKitGTK and friends, e.g. on Ubuntu:
   `sudo apt install pkg-config libssl-dev libwebkit2gtk-4.1-dev libgtk-3-dev libxdo-dev`
 - **Android:** the [Dioxus CLI](https://dioxuslabs.com/learn/0.7/getting_started)
-  (`dx`) and the Android NDK (r26 or r27).
+  (`dx`, same version as `dioxus` in `Cargo.toml`), the Android SDK + NDK
+  (r26 or r27) and a JDK (Android Studio's `jbr` works as `JAVA_HOME`).
+  **On Windows, turn on Developer Mode** (Settings → System → For developers):
+  `dx` symlinks native libraries into the APK and fails with
+  `os error 1314` otherwise.
 
 ```bash
 just run      # run the desktop app
@@ -125,9 +135,12 @@ All features, done and planned, are tracked in **[FEATURES.md](FEATURES.md)**.
 
 ## Contributing
 
-Small, focused PRs with [conventional commit](https://www.conventionalcommits.org/)
-messages, please. Run `just check` before opening one. **Never commit
-credentials, session cookies or real student data.**
+Several people work on this at once, one feature each. Read
+**[CONTRIBUTING.md](CONTRIBUTING.md)** first: branch naming, which files are
+shared, and how a feature plugs into the shell. In short: small, focused PRs
+with [conventional commit](https://www.conventionalcommits.org/) messages, and
+`just check` before opening one. **Never commit credentials, session cookies
+or real student data.**
 
 ## Disclaimer
 
