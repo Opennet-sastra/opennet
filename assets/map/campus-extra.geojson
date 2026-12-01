@@ -19,7 +19,7 @@
     {"type": "Feature", "properties": {"patch": "w692137516", "walkway": true, "class": "path"}, "geometry": null},
     {"type": "Feature", "properties": {"patch": "w1034973141", "aliases": ["paradise guest house", "guest house"]}, "geometry": null},
     {"type": "Feature", "properties": {"patch": "w674921390", "name": "SASTRA Basketball Court", "aliases": ["basketball court"]}, "geometry": null},
-    {"type": "Feature", "properties": {"patch": "o-5a63c4a2-de1c-44ab-b872-da479d855c09", "name": "Dean's Office", "kind": "building", "class": "academic"}, "geometry": null},
+    {"type": "Feature", "properties": {"patch": "o-5a63c4a2-de1c-44ab-b872-da479d855c09", "name": "Dean's Office", "kind": "building", "class": "academic", "aliases": ["Admin Block"]}, "geometry": null},
     {"type": "Feature", "properties": {"patch": "o-3e07ace8-d06d-4eac-9237-549d8d42095b", "name": "Visweshwarya Hall", "class": "academic"}, "geometry": null},
     {"type": "Feature", "properties": {"patch": "w1273429679", "name": "Sri Jaya Ganapathy Temple", "aliases": ["temple", "ganapathy temple"], "class": "worship"}, "geometry": null},
     {"type": "Feature", "properties": {"patch": "w682042402", "aliases": ["School of Law"]}, "geometry": null},
@@ -45,7 +45,15 @@
     {"type": "Feature", "properties": {"id": "x-poi-vv-auditorium", "name": "VV Auditorium", "kind": "poi", "class": "venue", "aliases": ["auditorium"]}, "geometry": {"type": "Point", "coordinates": [79.01935, 10.72728]}},
     {"type": "Feature", "properties": {"id": "x-area-ask-lawn", "name": "ASK Lawn", "kind": "area", "class": "park"}, "geometry": {"type": "Polygon", "coordinates": [[[79.021742, 10.72666], [79.021738, 10.726685], [79.021727, 10.726708], [79.021708, 10.726725], [79.021685, 10.726737], [79.02166, 10.726741], [79.021635, 10.726737], [79.021612, 10.726725], [79.021593, 10.726708], [79.021582, 10.726685], [79.021578, 10.72666], [79.021582, 10.726635], [79.021593, 10.726612], [79.021612, 10.726595], [79.021635, 10.726583], [79.02166, 10.726579], [79.021685, 10.726583], [79.021708, 10.726595], [79.021727, 10.726612], [79.021738, 10.726635], [79.021742, 10.72666]]]}},
     {"type": "Feature", "properties": {"patch": "w619924092", "name": "Viswakarma Joth", "aliases": ["Kamadhenu New"], "class": "academic"}, "geometry": null},
-    {"type": "Feature", "properties": {"patch": "w585519708", "name": "Old Canopy", "aliases": ["old canopy mess", "mess"], "class": "food"}, "geometry": null},
-    {"type": "Feature", "properties": {"patch": "w684184452", "name": "Vani Vihar site (under construction)", "kind": "area", "aliases": ["Vani Vihar", "Examination Wing"], "class": "construction"}, "geometry": null}
+    {"type": "Feature", "properties": {"patch": "w585519708", "name": "Old Canopy", "aliases": ["old canopy mess", "mess", "Canteen Canopy"], "class": "food"}, "geometry": null},
+    {"type": "Feature", "properties": {"patch": "w684184452", "name": "Vani Vihar site (under construction)", "kind": "area", "aliases": ["Vani Vihar", "Examination Wing"], "class": "construction"}, "geometry": null},
+    {"type": "Feature", "properties": {"patch": "w1034973113", "aliases": ["library", "KRC"]}, "geometry": null},
+    {"type": "Feature", "properties": {"patch": "w1426434694", "aliases": ["SOM", "School of Management"]}, "geometry": null},
+    {"type": "Feature", "properties": {"patch": "w691590572", "aliases": [], "name": "Staff Parking"}, "geometry": null},
+    {"type": "Feature", "properties": {"patch": "n11989792139", "aliases": [], "name": "Gate 2"}, "geometry": null},
+    {"type": "Feature", "properties": {"patch": "n11989792141", "aliases": [], "name": "Gate 4"}, "geometry": null},
+    {"type": "Feature", "properties": {"patch": "o-8f318dca-b45c-439e-a07f-d49b1bc4fe37", "aliases": [], "name": "Electrical Sub-station", "class": "other"}, "geometry": null},
+    {"type": "Feature", "properties": {"patch": "w683688526", "aliases": [], "name": "Handball Court", "class": "pitch"}, "geometry": null},
+    {"type": "Feature", "properties": {"id": "x-poi-bus-bay", "name": "Bus Bay", "kind": "poi", "class": "other", "approx_m": 17}, "geometry": {"type": "Point", "coordinates": [79.017911, 10.729819]}}
   ]
 }

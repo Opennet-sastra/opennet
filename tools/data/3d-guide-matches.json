@@ -1,0 +1,1934 @@
+[
+{
+"site": "admin_block",
+"lon": 79.016812,
+"lat": 10.729352,
+"near": [
+[
+10,
+"o-5a63c4a2-de1c-44ab-b872-da479d855c09",
+"Dean's Office",
+"building",
+"academic"
+],
+[
+25,
+"o-9a693868-7bde-461b-8718-093d147b6180",
+"",
+"building",
+"other"
+],
+[
+29,
+"w680857391",
+"Gnyana Vihar",
+"building",
+"academic"
+]
+]
+},
+{
+"site": "ahalya",
+"lon": 79.015034,
+"lat": 10.729525,
+"near": [
+[
+12,
+"w682042401",
+"Ahalya",
+"building",
+"hostel"
+],
+[
+41,
+"o-687c3b04-0a1f-4307-a1d7-fc9c08d3946d",
+"",
+"building",
+"other"
+],
+[
+57,
+"w682042402",
+"Chanakya",
+"building",
+"academic"
+]
+]
+},
+{
+"site": "anandha_vihar",
+"lon": 79.021447,
+"lat": 10.729047,
+"near": [
+[
+14,
+"w619924094",
+"AV Hostel site (under construction)",
+"area",
+"construction"
+],
+[
+62,
+"w619924092",
+"Viswakarma Joth",
+"building",
+"academic"
+],
+[
+89,
+"w1434566694",
+"TDC",
+"building",
+"other"
+]
+]
+},
+{
+"site": "anasuya",
+"lon": 79.014913,
+"lat": 10.728724,
+"near": [
+[
+0,
+"n3158395522",
+"Anasuya",
+"poi",
+"stay"
+],
+[
+5,
+"w682042403",
+"Anasuya",
+"building",
+"hostel"
+],
+[
+25,
+"x-poi-cub-atm",
+"CUB ATM",
+"poi",
+"money"
+]
+]
+},
+{
+"site": "arundhathi",
+"lon": 79.015547,
+"lat": 10.728888,
+"near": [
+[
+9,
+"w682042404",
+"Arunthathi",
+"building",
+"hostel"
+],
+[
+16,
+"n3158396116",
+"Arunthathi",
+"poi",
+"stay"
+],
+[
+50,
+"o-2d8921a7-4957-4eb9-8c4f-7dd996e133bf",
+"",
+"building",
+"other"
+]
+]
+},
+{
+"site": "ask1",
+"lon": 79.021784,
+"lat": 10.727156,
+"near": [
+[
+3,
+"w683688503",
+"ASK 1",
+"building",
+"other"
+],
+[
+55,
+"x-area-ask-lawn",
+"ASK Lawn",
+"area",
+"park"
+],
+[
+73,
+"w1434561457",
+"ASK 3",
+"building",
+"other"
+]
+]
+},
+{
+"site": "ask2",
+"lon": 79.021823,
+"lat": 10.726128,
+"near": [
+[
+2,
+"w683688502",
+"ASK 2",
+"building",
+"other"
+],
+[
+61,
+"x-area-ask-lawn",
+"ASK Lawn",
+"area",
+"park"
+],
+[
+69,
+"w955970347",
+"",
+"building",
+"other"
+]
+]
+},
+{
+"site": "ask3",
+"lon": 79.022372,
+"lat": 10.726714,
+"near": [
+[
+9,
+"w1434561457",
+"ASK 3",
+"building",
+"other"
+],
+[
+72,
+"x-area-ask-lawn",
+"ASK Lawn",
+"area",
+"park"
+],
+[
+73,
+"o-ad8cce15-ca44-4e8a-a7e3-f89638776ac5",
+"",
+"building",
+"other"
+]
+]
+},
+{
+"site": "basketball",
+"lon": 79.018633,
+"lat": 10.727765,
+"near": [
+[
+21,
+"w674921390",
+"SASTRA Basketball Court",
+"area",
+"pitch"
+],
+[
+35,
+"w683688526",
+"",
+"area",
+"park"
+],
+[
+54,
+"w683688525",
+"",
+"area",
+"pitch"
+]
+]
+},
+{
+"site": "bus_bay",
+"lon": 79.017911,
+"lat": 10.729819,
+"near": [
+[
+41,
+"o-43b944cf-9622-4739-a968-d83568c83667",
+"",
+"building",
+"other"
+],
+[
+56,
+"o-06621e76-0d65-4a75-aa60-aad562dfac75",
+"",
+"building",
+"other"
+],
+[
+67,
+"o-4a6e91b3-da90-4922-85da-ca1029b4774f",
+"",
+"building",
+"other"
+]
+]
+},
+{
+"site": "canopy",
+"lon": 79.016953,
+"lat": 10.728428,
+"near": [
+[
+21,
+"w1263290754",
+"Cricket Ground",
+"area",
+"pitch"
+],
+[
+32,
+"o-c8c12567-706e-49a9-b8f4-76de1bc9493a",
+"",
+"building",
+"other"
+],
+[
+34,
+"o-81560fd3-f6d2-4743-b3ca-efd6820693a7",
+"",
+"building",
+"other"
+]
+]
+},
+{
+"site": "canteen_canopy",
+"lon": 79.017851,
+"lat": 10.728473,
+"near": [
+[
+13,
+"w585519708",
+"Old Canopy",
+"building",
+"food"
+],
+[
+28,
+"n6404033203",
+"Canopy",
+"poi",
+"food"
+],
+[
+38,
+"w585519707",
+"Saraswati Sadan - Central Library",
+"building",
+"academic"
+]
+]
+},
+{
+"site": "chanakya",
+"lon": 79.015015,
+"lat": 10.729997,
+"near": [
+[
+11,
+"w682042402",
+"Chanakya",
+"building",
+"academic"
+],
+[
+52,
+"w682042401",
+"Ahalya",
+"building",
+"hostel"
+],
+[
+67,
+"o-687c3b04-0a1f-4307-a1d7-fc9c08d3946d",
+"",
+"building",
+"other"
+]
+]
+},
+{
+"site": "chith_vihar",
+"lon": 79.019688,
+"lat": 10.729308,
+"near": [
+[
+16,
+"w585519703",
+"Chit Vihar - Old School of Computing",
+"building",
+"academic"
+],
+[
+28,
+"w1180524242",
+"New Canopy",
+"building",
+"food"
+],
+[
+51,
+"w585519704",
+"Manisha (Tifac Core)",
+"building",
+"academic"
+]
+]
+},
+{
+"site": "cow_shed",
+"lon": 79.016492,
+"lat": 10.727188,
+"near": [
+[
+5,
+"w683688521",
+"Cow Shed",
+"area",
+"farm"
+],
+[
+16,
+"o-b1dbe532-4e54-4015-ba0c-e6788560b5e3",
+"",
+"building",
+"other"
+],
+[
+59,
+"w674921388",
+"Nirman Vihar",
+"building",
+"academic"
+]
+]
+},
+{
+"site": "gate_1",
+"lon": 79.016678,
+"lat": 10.730076,
+"near": [
+[
+28,
+"n11989792138",
+"",
+"poi",
+"gate"
+],
+[
+32,
+"n11989792137",
+"",
+"poi",
+"gate"
+],
+[
+229,
+"n11989792139",
+"",
+"poi",
+"gate"
+]
+]
+},
+{
+"site": "gate_2",
+"lon": 79.018757,
+"lat": 10.72992,
+"near": [
+[
+2,
+"n11989792139",
+"",
+"poi",
+"gate"
+],
+[
+231,
+"n11989792138",
+"",
+"poi",
+"gate"
+],
+[
+244,
+"n11989792137",
+"",
+"poi",
+"gate"
+]
+]
+},
+{
+"site": "gate_3",
+"lon": 79.022466,
+"lat": 10.729837,
+"near": [
+[
+51,
+"n11989792147",
+"",
+"poi",
+"gate"
+],
+[
+83,
+"n11989792141",
+"",
+"poi",
+"gate"
+],
+[
+200,
+"n11989792143",
+"",
+"poi",
+"gate"
+]
+]
+},
+{
+"site": "gate_4",
+"lon": 79.023329,
+"lat": 10.729736,
+"near": [
+[
+26,
+"n11989792141",
+"",
+"poi",
+"gate"
+],
+[
+109,
+"n11989792143",
+"",
+"poi",
+"gate"
+],
+[
+145,
+"n11989792147",
+"",
+"poi",
+"gate"
+]
+]
+},
+{
+"site": "gate_5",
+"lon": 79.023929,
+"lat": 10.729633,
+"near": [
+[
+57,
+"n11989792143",
+"",
+"poi",
+"gate"
+],
+[
+85,
+"n11989792141",
+"",
+"poi",
+"gate"
+],
+[
+211,
+"n11989792147",
+"",
+"poi",
+"gate"
+]
+]
+},
+{
+"site": "gnana_vihar",
+"lon": 79.016914,
+"lat": 10.72963,
+"near": [
+[
+4,
+"w680857391",
+"Gnyana Vihar",
+"building",
+"academic"
+],
+[
+22,
+"n10964159251",
+"City Union Bank",
+"poi",
+"money"
+],
+[
+37,
+"o-5a63c4a2-de1c-44ab-b872-da479d855c09",
+"Dean's Office",
+"building",
+"academic"
+]
+]
+},
+{
+"site": "gurunath",
+"lon": 79.018927,
+"lat": 10.729218,
+"near": [
+[
+4,
+"r13849970",
+"Gurunath",
+"building",
+"shop"
+],
+[
+6,
+"w1034973129",
+"",
+"building",
+"other"
+],
+[
+41,
+"w1180524243",
+"Southern Canopy",
+"building",
+"food"
+]
+]
+},
+{
+"site": "handball",
+"lon": 79.019106,
+"lat": 10.727718,
+"near": [
+[
+17,
+"w683688526",
+"",
+"area",
+"park"
+],
+[
+46,
+"o-8ad44b4a-1a07-4bd0-8082-0531cce4ff24",
+"",
+"building",
+"other"
+],
+[
+48,
+"w674921390",
+"SASTRA Basketball Court",
+"area",
+"pitch"
+]
+]
+},
+{
+"site": "hig",
+"lon": 79.02346,
+"lat": 10.728932,
+"near": [
+[
+10,
+"o-03f3e8f7-2062-40b8-969a-69ff74329b8f",
+"",
+"building",
+"other"
+],
+[
+33,
+"w955970351",
+"",
+"building",
+"hostel"
+],
+[
+34,
+"o-180b160e-6790-4e2c-9093-e3445be4233b",
+"",
+"building",
+"other"
+]
+]
+},
+{
+"site": "hostel_complex_outer",
+"lon": 79.015755,
+"lat": 10.73222,
+"near": [
+[
+14,
+"o-1a2c92b0-6d67-45bd-a22f-c4b14351a08c",
+"",
+"building",
+"other"
+],
+[
+28,
+"w1034973119",
+"",
+"building",
+"other"
+],
+[
+38,
+"w1034973141",
+"SASTRA University Guest House",
+"building",
+"hostel"
+]
+]
+},
+{
+"site": "jvc",
+"lon": 79.018011,
+"lat": 10.727508,
+"near": [
+[
+13,
+"w674921389",
+"JVC",
+"building",
+"academic"
+],
+[
+63,
+"o-7088aeb6-1282-41ab-bc40-30cd53c6d04c",
+"",
+"building",
+"other"
+],
+[
+76,
+"o-b50d2c1a-fc62-4808-9566-145fd3690cc2",
+"",
+"building",
+"other"
+]
+]
+},
+{
+"site": "kamadhenu_annex",
+"lon": 79.021234,
+"lat": 10.728522,
+"near": [
+[
+15,
+"w619924092",
+"Viswakarma Joth",
+"building",
+"academic"
+],
+[
+43,
+"o-53d27013-4c8e-4374-8ce2-368bddcac992",
+"",
+"building",
+"other"
+],
+[
+51,
+"o-f406801e-290c-4fb3-b9c9-640b0239fc8a",
+"",
+"building",
+"other"
+]
+]
+},
+{
+"site": "kamathenu",
+"lon": 79.021861,
+"lat": 10.728439,
+"near": [
+[
+29,
+"w619924089",
+"Mega",
+"building",
+"hostel"
+],
+[
+48,
+"o-bb24e4c2-6629-4968-8cec-e1a755c14ccd",
+"",
+"building",
+"other"
+],
+[
+54,
+"w619924092",
+"Viswakarma Joth",
+"building",
+"academic"
+]
+]
+},
+{
+"site": "kc_canteen",
+"lon": 79.019936,
+"lat": 10.727198,
+"near": [
+[
+4,
+"w674921391",
+"New Krishna Canteen (KC)",
+"building",
+"food"
+],
+[
+45,
+"o-270051c2-28d1-4d4b-ada6-c8555b45af9f",
+"",
+"building",
+"other"
+],
+[
+65,
+"x-poi-vv-auditorium",
+"VV Auditorium",
+"poi",
+"venue"
+]
+]
+},
+{
+"site": "library",
+"lon": 79.020152,
+"lat": 10.72829,
+"near": [
+[
+7,
+"w1034973113",
+"Knowledge Resource Centre",
+"building",
+"academic"
+],
+[
+29,
+"o-6d3bbba7-00ae-48ed-90b2-ae8859b3ee5e",
+"",
+"building",
+"other"
+],
+[
+52,
+"w1426423760",
+"LTC",
+"building",
+"academic"
+]
+]
+},
+{
+"site": "lig",
+"lon": 79.02347,
+"lat": 10.728526,
+"near": [
+[
+12,
+"o-180b160e-6790-4e2c-9093-e3445be4233b",
+"",
+"building",
+"other"
+],
+[
+15,
+"w955970350",
+"",
+"building",
+"hostel"
+],
+[
+24,
+"o-9558e22b-a5cf-41b1-b43a-41d131df8ad5",
+"",
+"building",
+"other"
+]
+]
+},
+{
+"site": "ltc",
+"lon": 79.020271,
+"lat": 10.727824,
+"near": [
+[
+7,
+"w1426423760",
+"LTC",
+"building",
+"academic"
+],
+[
+55,
+"w1034973113",
+"Knowledge Resource Centre",
+"building",
+"academic"
+],
+[
+57,
+"w1426434694",
+"SASHE",
+"building",
+"academic"
+]
+]
+},
+{
+"site": "maintenance",
+"lon": 79.017437,
+"lat": 10.728228,
+"near": [
+[
+22,
+"o-c7a6c362-ebff-4222-b07c-1a9a3cd5ca0b",
+"",
+"building",
+"other"
+],
+[
+26,
+"w974105176",
+"",
+"area",
+"other"
+],
+[
+27,
+"o-ff1c148c-51d2-41e3-bd14-f49eac90583b",
+"",
+"building",
+"other"
+]
+]
+},
+{
+"site": "mig",
+"lon": 79.023465,
+"lat": 10.728764,
+"near": [
+[
+11,
+"o-03f3e8f7-2062-40b8-969a-69ff74329b8f",
+"",
+"building",
+"other"
+],
+[
+16,
+"o-180b160e-6790-4e2c-9093-e3445be4233b",
+"",
+"building",
+"other"
+],
+[
+24,
+"w955970350",
+"",
+"building",
+"hostel"
+]
+]
+},
+{
+"site": "nirman_vihar",
+"lon": 79.016879,
+"lat": 10.727565,
+"near": [
+[
+3,
+"w674921388",
+"Nirman Vihar",
+"building",
+"academic"
+],
+[
+59,
+"w683688523",
+"Tennis Court",
+"area",
+"pitch"
+],
+[
+62,
+"o-7088aeb6-1282-41ab-bc40-30cd53c6d04c",
+"",
+"building",
+"other"
+]
+]
+},
+{
+"site": "paramanantha_vihar",
+"lon": 79.022557,
+"lat": 10.728991,
+"near": [
+[
+5,
+"w619922801",
+"Paramananda Vihar",
+"building",
+"hostel"
+],
+[
+64,
+"w955970348",
+"",
+"building",
+"other"
+],
+[
+72,
+"w955970351",
+"",
+"building",
+"hostel"
+]
+]
+},
+{
+"site": "plat_ground",
+"lon": 79.017033,
+"lat": 10.728955,
+"near": [
+[
+27,
+"o-611f2142-f18e-47a2-b322-aaccdd1a34ea",
+"",
+"building",
+"other"
+],
+[
+28,
+"o-fe597092-3c43-4aa8-abf1-5012a8e54877",
+"",
+"building",
+"other"
+],
+[
+29,
+"o-c8c12567-706e-49a9-b8f4-76de1bc9493a",
+"",
+"building",
+"other"
+]
+]
+},
+{
+"site": "polytechnic_college",
+"lon": 79.01599,
+"lat": 10.729714,
+"near": [
+[
+4,
+"w683688515",
+"Sath Vihar",
+"building",
+"other"
+],
+[
+32,
+"w1180524244",
+"Kaapi Kudil",
+"building",
+"food"
+],
+[
+36,
+"w1273429679",
+"Sri Jaya Ganapathy Temple",
+"building",
+"worship"
+]
+]
+},
+{
+"site": "rajalakshmi_vihar",
+"lon": 79.023786,
+"lat": 10.72914,
+"near": [
+[
+17,
+"w683688506",
+"Rajalakshmi Vihar",
+"building",
+"hostel"
+],
+[
+34,
+"o-c5794e95-1d02-49a9-9ea8-0a7d7908eff6",
+"",
+"building",
+"other"
+],
+[
+50,
+"w683688505",
+"Vashishta",
+"building",
+"hostel"
+]
+]
+},
+{
+"site": "sac",
+"lon": 79.018348,
+"lat": 10.728301,
+"near": [
+[
+23,
+"w585519707",
+"Saraswati Sadan - Central Library",
+"building",
+"academic"
+],
+[
+58,
+"w674921390",
+"SASTRA Basketball Court",
+"area",
+"pitch"
+],
+[
+64,
+"w683688525",
+"",
+"area",
+"pitch"
+]
+]
+},
+{
+"site": "sadanandha_north",
+"lon": 79.015047,
+"lat": 10.728346,
+"near": [
+[
+12,
+"n3158394761",
+"Pentagon",
+"poi",
+"stay"
+],
+[
+13,
+"w682042405",
+"Sadanandha Vihar",
+"building",
+"hostel"
+],
+[
+24,
+"x-poi-cub-atm",
+"CUB ATM",
+"poi",
+"money"
+]
+]
+},
+{
+"site": "sadanandha_south",
+"lon": 79.015099,
+"lat": 10.727853,
+"near": [
+[
+2,
+"o-cb7bcb8b-4621-4232-b169-10df68893bf5",
+"",
+"building",
+"other"
+],
+[
+27,
+"n3158391297",
+"New Hostel",
+"poi",
+"stay"
+],
+[
+34,
+"o-45cd24f4-020a-478c-9600-a49098189152",
+"",
+"building",
+"other"
+]
+]
+},
+{
+"site": "sandipani_sadan",
+"lon": 79.022937,
+"lat": 10.727546,
+"near": [
+[
+7,
+"w683688504",
+"Sandipani Sadan",
+"building",
+"hostel"
+],
+[
+32,
+"o-7c417f82-f9dd-4474-acdf-86eb0575d8b7",
+"",
+"building",
+"other"
+],
+[
+51,
+"o-89b627e1-35e8-4040-962b-7f1e277bc153",
+"",
+"building",
+"other"
+]
+]
+},
+{
+"site": "sashe",
+"lon": 79.020776,
+"lat": 10.728057,
+"near": [
+[
+4,
+"w1426434694",
+"SASHE",
+"building",
+"academic"
+],
+[
+33,
+"o-53d27013-4c8e-4374-8ce2-368bddcac992",
+"",
+"building",
+"other"
+],
+[
+41,
+"w683688527",
+"Maruthi sports complex",
+"area",
+"sports"
+]
+]
+},
+{
+"site": "security_rest_house",
+"lon": 79.023624,
+"lat": 10.729592,
+"near": [
+[
+29,
+"o-c5794e95-1d02-49a9-9ea8-0a7d7908eff6",
+"",
+"building",
+"other"
+],
+[
+31,
+"o-c4e0a260-712b-405a-b2a9-f66fa2fbf674",
+"",
+"building",
+"other"
+],
+[
+34,
+"w683688505",
+"Vashishta",
+"building",
+"hostel"
+]
+]
+},
+{
+"site": "shanmugha",
+"lon": 79.019736,
+"lat": 10.729063,
+"near": [
+[
+16,
+"w1180524242",
+"New Canopy",
+"building",
+"food"
+],
+[
+31,
+"w585519703",
+"Chit Vihar - Old School of Computing",
+"building",
+"academic"
+],
+[
+52,
+"w585519704",
+"Manisha (Tifac Core)",
+"building",
+"academic"
+]
+]
+},
+{
+"site": "soc",
+"lon": 79.020279,
+"lat": 10.728783,
+"near": [
+[
+3,
+"w1434566693",
+"SOC",
+"building",
+"other"
+],
+[
+44,
+"o-bee485dc-635b-4f38-95ec-d0630bd35c66",
+"",
+"building",
+"other"
+],
+[
+52,
+"w1034973113",
+"Knowledge Resource Centre",
+"building",
+"academic"
+]
+]
+},
+{
+"site": "soccer_field",
+"lon": 79.019411,
+"lat": 10.728099,
+"near": [
+[
+3,
+"w619922798",
+"Football Ground",
+"area",
+"pitch"
+],
+[
+54,
+"w683688525",
+"",
+"area",
+"pitch"
+],
+[
+57,
+"o-6d3bbba7-00ae-48ed-90b2-ae8859b3ee5e",
+"",
+"building",
+"other"
+]
+]
+},
+{
+"site": "som",
+"lon": 79.020776,
+"lat": 10.728057,
+"near": [
+[
+4,
+"w1426434694",
+"SASHE",
+"building",
+"academic"
+],
+[
+33,
+"o-53d27013-4c8e-4374-8ce2-368bddcac992",
+"",
+"building",
+"other"
+],
+[
+41,
+"w683688527",
+"Maruthi sports complex",
+"area",
+"sports"
+]
+]
+},
+{
+"site": "southern",
+"lon": 79.019288,
+"lat": 10.728843,
+"near": [
+[
+26,
+"w1180524243",
+"Southern Canopy",
+"building",
+"food"
+],
+[
+42,
+"w1180524242",
+"New Canopy",
+"building",
+"food"
+],
+[
+55,
+"r13849970",
+"Gurunath",
+"building",
+"shop"
+]
+]
+},
+{
+"site": "staff_parking",
+"lon": 79.016135,
+"lat": 10.73019,
+"near": [
+[
+18,
+"w691590572",
+"",
+"area",
+"parking"
+],
+[
+39,
+"w1180524244",
+"Kaapi Kudil",
+"building",
+"food"
+],
+[
+50,
+"n11989792137",
+"",
+"poi",
+"gate"
+]
+]
+},
+{
+"site": "staff_parking_e",
+"lon": 79.017232,
+"lat": 10.729905,
+"near": [
+[
+8,
+"o-4b07541c-8014-4a54-9d2c-f4255ace6850",
+"",
+"building",
+"other"
+],
+[
+12,
+"w683974920",
+"",
+"area",
+"parking"
+],
+[
+34,
+"w683974921",
+"",
+"area",
+"parking"
+]
+]
+},
+{
+"site": "sub_station",
+"lon": 79.019051,
+"lat": 10.729667,
+"near": [
+[
+4,
+"w1041999071",
+"",
+"building",
+"other"
+],
+[
+10,
+"o-3e5124d3-1a4f-4cec-ba64-66d68e8897a7",
+"",
+"building",
+"other"
+],
+[
+43,
+"n11989792139",
+"",
+"poi",
+"gate"
+]
+]
+},
+{
+"site": "sub_station_e",
+"lon": 79.021039,
+"lat": 10.726056,
+"near": [
+[
+5,
+"o-8f318dca-b45c-439e-a07f-d49b1bc4fe37",
+"",
+"building",
+"other"
+],
+[
+15,
+"w955970346",
+"",
+"building",
+"other"
+],
+[
+35,
+"o-788de273-71d8-4097-9edc-bf69626b43de",
+"",
+"building",
+"other"
+]
+]
+},
+{
+"site": "tdc",
+"lon": 79.020781,
+"lat": 10.728641,
+"near": [
+[
+4,
+"w1434566694",
+"TDC",
+"building",
+"other"
+],
+[
+37,
+"o-53d27013-4c8e-4374-8ce2-368bddcac992",
+"",
+"building",
+"other"
+],
+[
+59,
+"w1434566693",
+"SOC",
+"building",
+"other"
+]
+]
+},
+{
+"site": "tifac_core",
+"lon": 79.020221,
+"lat": 10.729312,
+"near": [
+[
+8,
+"w585519704",
+"Manisha (Tifac Core)",
+"building",
+"academic"
+],
+[
+35,
+"o-bee485dc-635b-4f38-95ec-d0630bd35c66",
+"",
+"building",
+"other"
+],
+[
+57,
+"w1434566693",
+"SOC",
+"building",
+"other"
+]
+]
+},
+{
+"site": "utility",
+"lon": 79.01671,
+"lat": 10.728782,
+"near": [
+[
+13,
+"o-fe597092-3c43-4aa8-abf1-5012a8e54877",
+"",
+"building",
+"other"
+],
+[
+21,
+"o-81560fd3-f6d2-4743-b3ca-efd6820693a7",
+"",
+"building",
+"other"
+],
+[
+22,
+"o-611f2142-f18e-47a2-b322-aaccdd1a34ea",
+"",
+"building",
+"other"
+]
+]
+},
+{
+"site": "v_lab",
+"lon": 79.016543,
+"lat": 10.728662,
+"near": [
+[
+18,
+"o-81560fd3-f6d2-4743-b3ca-efd6820693a7",
+"",
+"building",
+"other"
+],
+[
+33,
+"o-3ac9c26b-8caf-4efc-8535-4a1c69dd5b3a",
+"",
+"building",
+"other"
+],
+[
+34,
+"w1263290754",
+"Cricket Ground",
+"area",
+"pitch"
+]
+]
+},
+{
+"site": "vashista",
+"lon": 79.023487,
+"lat": 10.729284,
+"near": [
+[
+9,
+"o-c5794e95-1d02-49a9-9ea8-0a7d7908eff6",
+"",
+"building",
+"other"
+],
+[
+15,
+"w683688505",
+"Vashishta",
+"building",
+"hostel"
+],
+[
+23,
+"o-35cd0191-4e15-40b1-85c1-e14e750d7a64",
+"",
+"building",
+"other"
+]
+]
+},
+{
+"site": "vc_guest_house",
+"lon": 79.016676,
+"lat": 10.729621,
+"near": [
+[
+20,
+"n10964159251",
+"City Union Bank",
+"poi",
+"money"
+],
+[
+26,
+"w680857391",
+"Gnyana Vihar",
+"building",
+"academic"
+],
+[
+30,
+"o-5a63c4a2-de1c-44ab-b872-da479d855c09",
+"Dean's Office",
+"building",
+"academic"
+]
+]
+},
+{
+"site": "vela_cafe",
+"lon": 79.019297,
+"lat": 10.729289,
+"near": [
+[
+27,
+"w585519703",
+"Chit Vihar - Old School of Computing",
+"building",
+"academic"
+],
+[
+41,
+"w1180524242",
+"New Canopy",
+"building",
+"food"
+],
+[
+43,
+"r13849970",
+"Gurunath",
+"building",
+"shop"
+]
+]
+},
+{
+"site": "vidhya_vihar",
+"lon": 79.018099,
+"lat": 10.729196,
+"near": [
+[
+8,
+"w675955459",
+"School of Education",
+"building",
+"academic"
+],
+[
+47,
+"w684184452",
+"Vani Vihar site (under construction)",
+"area",
+"construction"
+],
+[
+52,
+"o-4a6e91b3-da90-4922-85da-ca1029b4774f",
+"",
+"building",
+"other"
+]
+]
+},
+{
+"site": "vidyut_vihar",
+"lon": 79.019324,
+"lat": 10.727019,
+"near": [
+[
+8,
+"w674921392",
+"Vidyut Vihar",
+"building",
+"academic"
+],
+[
+29,
+"x-poi-vv-auditorium",
+"VV Auditorium",
+"poi",
+"venue"
+],
+[
+39,
+"o-8ad44b4a-1a07-4bd0-8082-0531cce4ff24",
+"",
+"building",
+"other"
+]
+]
+},
+{
+"site": "vinayaga",
+"lon": 79.01548,
+"lat": 10.729723,
+"near": [
+[
+22,
+"o-687c3b04-0a1f-4307-a1d7-fc9c08d3946d",
+"",
+"building",
+"other"
+],
+[
+50,
+"w1180524244",
+"Kaapi Kudil",
+"building",
+"food"
+],
+[
+53,
+"w683688515",
+"Sath Vihar",
+"building",
+"other"
+]
+]
+},
+{
+"site": "vinayaga_annexe",
+"lon": 79.015435,
+"lat": 10.729532,
+"near": [
+[
+3,
+"o-687c3b04-0a1f-4307-a1d7-fc9c08d3946d",
+"",
+"building",
+"other"
+],
+[
+56,
+"w682042401",
+"Ahalya",
+"building",
+"hostel"
+],
+[
+57,
+"n3158396116",
+"Arunthathi",
+"poi",
+"stay"
+]
+]
+},
+{
+"site": "vishwakarma_joth",
+"lon": 79.020702,
+"lat": 10.726768,
+"near": [
+[
+7,
+"w619922803",
+"Vishwakarma Jyoth",
+"building",
+"academic"
+],
+[
+71,
+"o-788de273-71d8-4097-9edc-bf69626b43de",
+"",
+"building",
+"other"
+],
+[
+74,
+"w955970347",
+"",
+"building",
+"other"
+]
+]
+},
+{
+"site": "volleyball_1",
+"lon": 79.01872,
+"lat": 10.728065,
+"near": [
+[
+15,
+"w674921390",
+"SASTRA Basketball Court",
+"area",
+"pitch"
+],
+[
+24,
+"w683688525",
+"",
+"area",
+"pitch"
+],
+[
+42,
+"w683688526",
+"",
+"area",
+"park"
+]
+]
+},
+{
+"site": "volleyball_2",
+"lon": 79.018905,
+"lat": 10.727872,
+"near": [
+[
+13,
+"w683688526",
+"",
+"area",
+"park"
+],
+[
+21,
+"w674921390",
+"SASTRA Basketball Court",
+"area",
+"pitch"
+],
+[
+32,
+"w683688525",
+"",
+"area",
+"pitch"
+]
+]
+},
+{
+"site": "workshop_polytechnic",
+"lon": 79.017481,
+"lat": 10.728477,
+"near": [
+[
+23,
+"o-7570137d-b602-4182-a064-40c6e806f420",
+"",
+"building",
+"other"
+],
+[
+34,
+"w585519708",
+"Old Canopy",
+"building",
+"food"
+],
+[
+40,
+"o-c7a6c362-ebff-4222-b07c-1a9a3cd5ca0b",
+"",
+"building",
+"other"
+]
+]
+}
+]
