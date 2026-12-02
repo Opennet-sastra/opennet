@@ -5029,7 +5029,7 @@ dependencies = [
 [[package]]
 name = "sastrakit"
 version = "0.1.0"
-source = "git+https://github.com/ShrikrishnaKumaran/project-opensource?rev=1a20ce024eae8aef14a97fc235b3b21cb423fc53#1a20ce024eae8aef14a97fc235b3b21cb423fc53"
+source = "git+https://github.com/Opennet-sastra/sastrakit?rev=47a63ad647200e6c8fbcb491a2ac33dbb3b5d23e#47a63ad647200e6c8fbcb491a2ac33dbb3b5d23e"
 dependencies = [
  "async-trait",
  "chrono",
@@ -5049,7 +5049,7 @@ dependencies = [
 [[package]]
 name = "sastrakit-captcha"
 version = "0.1.0"
-source = "git+https://github.com/ShrikrishnaKumaran/project-opensource?rev=1a20ce024eae8aef14a97fc235b3b21cb423fc53#1a20ce024eae8aef14a97fc235b3b21cb423fc53"
+source = "git+https://github.com/Opennet-sastra/sastrakit?rev=47a63ad647200e6c8fbcb491a2ac33dbb3b5d23e#47a63ad647200e6c8fbcb491a2ac33dbb3b5d23e"
 dependencies = [
  "base64 0.22.1",
  "image",
@@ -5061,12 +5061,12 @@ dependencies = [
 [[package]]
 name = "sastrakit-domain"
 version = "0.1.0"
-source = "git+https://github.com/ShrikrishnaKumaran/project-opensource?rev=1a20ce024eae8aef14a97fc235b3b21cb423fc53#1a20ce024eae8aef14a97fc235b3b21cb423fc53"
+source = "git+https://github.com/Opennet-sastra/sastrakit?rev=47a63ad647200e6c8fbcb491a2ac33dbb3b5d23e#47a63ad647200e6c8fbcb491a2ac33dbb3b5d23e"
 
 [[package]]
 name = "sastrakit-scraper"
 version = "0.1.0"
-source = "git+https://github.com/ShrikrishnaKumaran/project-opensource?rev=1a20ce024eae8aef14a97fc235b3b21cb423fc53#1a20ce024eae8aef14a97fc235b3b21cb423fc53"
+source = "git+https://github.com/Opennet-sastra/sastrakit?rev=47a63ad647200e6c8fbcb491a2ac33dbb3b5d23e#47a63ad647200e6c8fbcb491a2ac33dbb3b5d23e"
 dependencies = [
  "log",
  "regex",
@@ -5079,7 +5079,7 @@ dependencies = [
 [[package]]
 name = "sastrakit-storage"
 version = "0.1.0"
-source = "git+https://github.com/ShrikrishnaKumaran/project-opensource?rev=1a20ce024eae8aef14a97fc235b3b21cb423fc53#1a20ce024eae8aef14a97fc235b3b21cb423fc53"
+source = "git+https://github.com/Opennet-sastra/sastrakit?rev=47a63ad647200e6c8fbcb491a2ac33dbb3b5d23e#47a63ad647200e6c8fbcb491a2ac33dbb3b5d23e"
 dependencies = [
  "chrono",
  "rusqlite",
@@ -5093,7 +5093,7 @@ dependencies = [
 [[package]]
 name = "sastrakit-vault"
 version = "0.1.0"
-source = "git+https://github.com/ShrikrishnaKumaran/project-opensource?rev=1a20ce024eae8aef14a97fc235b3b21cb423fc53#1a20ce024eae8aef14a97fc235b3b21cb423fc53"
+source = "git+https://github.com/Opennet-sastra/sastrakit?rev=47a63ad647200e6c8fbcb491a2ac33dbb3b5d23e#47a63ad647200e6c8fbcb491a2ac33dbb3b5d23e"
 dependencies = [
  "aes-gcm",
  "base64 0.22.1",
@@ -5615,7 +5615,7 @@ checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
 [[package]]
 name = "swi-core"
 version = "0.1.0"
-source = "git+https://github.com/ShrikrishnaKumaran/project-opensource?rev=1a20ce024eae8aef14a97fc235b3b21cb423fc53#1a20ce024eae8aef14a97fc235b3b21cb423fc53"
+source = "git+https://github.com/Opennet-sastra/sastrakit?rev=47a63ad647200e6c8fbcb491a2ac33dbb3b5d23e#47a63ad647200e6c8fbcb491a2ac33dbb3b5d23e"
 dependencies = [
  "async-trait",
  "chrono",
@@ -5627,7 +5627,7 @@ dependencies = [
 [[package]]
 name = "swi-portal"
 version = "0.1.0"
-source = "git+https://github.com/ShrikrishnaKumaran/project-opensource?rev=1a20ce024eae8aef14a97fc235b3b21cb423fc53#1a20ce024eae8aef14a97fc235b3b21cb423fc53"
+source = "git+https://github.com/Opennet-sastra/sastrakit?rev=47a63ad647200e6c8fbcb491a2ac33dbb3b5d23e#47a63ad647200e6c8fbcb491a2ac33dbb3b5d23e"
 dependencies = [
  "async-trait",
  "chrono",
