@@ -38,3 +38,8 @@ AGENTS.md
 # Python bytecode (tools/)
 __pycache__/
 *.pyc
+
+# Android release signing key (see docs/releasing.md); never commit
+*.jks
+*.keystore
+*.jks.b64

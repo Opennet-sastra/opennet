@@ -100,6 +100,11 @@ just apk      # Android APK for ARM64 phones
 just check    # fmt + clippy + tests, the same gate as CI
 ```
 
+Ready-made builds for all three platforms are on the
+[Releases](https://github.com/Opennet-sastra/opennet/releases) page. Bumping
+`version` in `Cargo.toml` on `main` publishes a new one; see
+[docs/releasing.md](docs/releasing.md).
+
 Logs: the library logs through the `log` crate. Run with `RUST_LOG=debug` on
 desktop, or read them with `adb logcat` on Android.
 
