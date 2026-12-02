@@ -416,6 +416,9 @@ odd/even by hand except to make a correction.
   (tests: `python3 -m unittest discover -s tools/mess`). To change a menu, edit
   the CSV, regenerate, and run the seed as the postgres role. The seed is
   idempotent. Items are split on `|`, trimmed, and kept in order.
+  `python3 -I tools/mess/compact_seed.py tools/mess/data --out /tmp/mess_compact.sql`
+  writes a seed half the size, for the SQL editor or the Supabase MCP server. It also
+  prints a verification query and the md5 and count the query must return.
 - **Refresh:** on app start and on pull-to-refresh, read the one-row revision
   first. Download the bundle only when the revision has changed (the same
   pattern as the calendar). There is no 2-minute TTL, and no refetch when the

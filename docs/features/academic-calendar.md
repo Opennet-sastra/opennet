@@ -82,7 +82,9 @@ python3 -I tools/calendar/parse_calendar_pdf.py path/to/T_Calendar-2627U1.pdf --
 python3 -I -m unittest discover -s tools/calendar                                      # cell classifier tests
 ```
 
-The script prints a validation report (per-track counts, semester bounds, numbering gaps, unmapped cells). Load the seed after the migration by pasting it into the Supabase SQL editor (or `psql "$DATABASE_URL" -f ...`) as the postgres role. It is idempotent: it deletes the nine calendars (children cascade) and re-inserts them in one transaction.
+The script prints a validation report (per-track counts, semester bounds, numbering gaps, unmapped cells).
+
+The full seed is about 300 KB, which is too big for the Supabase SQL editor or the Supabase MCP server. `python3 -I tools/calendar/compact_seed.py <pdf> --out /tmp/calendar_compact.sql` writes the same rows in about 27 KB. It also prints a verification query for each table and the md5 and count each one must return. A mismatch means the load is wrong. Load the seed after the migration by pasting it into the Supabase SQL editor (or `psql "$DATABASE_URL" -f ...`) as the postgres role. It is idempotent: it deletes the nine calendars (children cascade) and re-inserts them in one transaction.
 
 Mapping rules (every PDF date gets a row on every track):
 - A cell with a working-day number is an `instructional` day, whatever else it says. `N - Mon` sets `follows_weekday`.
