@@ -149,6 +149,21 @@ Sync policy:
 
 The Supabase URL and anon key are injected at build time through `option_env!("SUPABASE_URL")` and `option_env!("SUPABASE_ANON_KEY")`. If either is missing, the service returns `CalendarError::NotConfigured`.
 
+## Seed data (Thanjavur 2026-27)
+
+`supabase/seed/calendar_tnj_2026_27.sql` is generated from SASTRA's official calendar PDF (the PDF itself is not committed). To regenerate:
+
+```bash
+pip install --user pdfplumber            # only dependency
+python3 -I tools/calendar/parse_calendar_pdf.py path/to/T_Calendar-2627U1.pdf --out supabase/seed/calendar_tnj_2026_27.sql
+python3 -I tools/calendar/parse_calendar_pdf.py path/to/T_Calendar-2627U1.pdf --check   # report only
+python3 -I -m unittest discover -s tools/calendar                                      # cell classifier tests
+```
+
+The script prints a validation report (per-track counts, semester bounds, numbering gaps, unmapped cells). Load the seed after the migration by pasting it into the Supabase SQL editor (or `psql "$DATABASE_URL" -f ...`) as the postgres role. It is idempotent: it deletes the nine `tnj-*` calendars (children cascade) and re-inserts them in one transaction.
+
+Mapping rules: blank cells produce no row (unknown); a bare number is an instructional day; `N - Mon` sets `follows_weekday`; CIA days are `exam` days with `exam_kind` `cia1..3` (consecutive days of one track form one event window); holidays are `holiday` days; fests are `no_classes` days plus a `fest` event; exam "Starts" milestones are `exam` days plus a single-day event (the PDF gives no end date, so `exams_end` stays null). CIA days consume numbers from the instructional-day counter, so `instructional_day_no` jumps across a CIA window.
+
 ## Consumer API
 
 Pure functions live in `academic_calendar::logic::query` and all take `&AcademicCalendar`. Reactive access goes through `academic_calendar::use_calendar().calendar` (`Signal<Option<AcademicCalendar>>`), which is provided once in `AppShell` by `use_calendar_provider`.
