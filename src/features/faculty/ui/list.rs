@@ -2,7 +2,7 @@
 
 use crate::ui::legacy::{card_style, empty_state, loading_spinner, section_title_style};
 use dioxus::prelude::*;
-use sastrakit::FacultyMember;
+use sastrakit_legacy::FacultyMember;
 
 #[component]
 pub fn FacultyView(

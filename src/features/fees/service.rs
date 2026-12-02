@@ -6,7 +6,7 @@
 //! Until sastrakit grows fee data (requirements #9, #17) every method maps
 //! to `FeeError::NotSupportedYet` / `None`.
 
-use sastrakit::SyncService;
+use sastrakit_legacy::SyncService;
 
 use super::change::NotifyLedger;
 use super::model::{FeeSnapshot, FeeSource};

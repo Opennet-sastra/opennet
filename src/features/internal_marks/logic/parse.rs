@@ -1,6 +1,6 @@
 //! Turn sastrakit `InternalMark` rows into per-course marks.
 
-use sastrakit::InternalMark;
+use sastrakit_legacy::InternalMark;
 
 use crate::features::internal_marks::model::{ComponentKind, CourseKind, CourseMarks, MarkValue};
 

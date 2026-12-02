@@ -2,7 +2,7 @@
 //! `AttendanceRecord` / `AbsentHourRecord`; only what sastrakit lacks is
 //! defined here.
 
-pub use sastrakit::{AbsentHourRecord, AttendanceRecord};
+pub use sastrakit_legacy::{AbsentHourRecord, AttendanceRecord};
 
 // Date / weekday / period primitives are shared with the timetable feature.
 pub use crate::features::timetable::model::{LocalDate, PeriodNo, Weekday};

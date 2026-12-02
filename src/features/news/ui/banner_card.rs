@@ -1,7 +1,7 @@
 //! One update/news item card.
 
 use dioxus::prelude::*;
-use sastrakit::BannerItem;
+use sastrakit_legacy::BannerItem;
 
 #[component]
 pub fn BannerCard(item: BannerItem) -> Element {

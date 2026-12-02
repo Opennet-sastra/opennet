@@ -1,7 +1,7 @@
 //! The login card: register number, password, captcha and "Sign In".
 
 use dioxus::prelude::*;
-use sastrakit::SyncService;
+use sastrakit_legacy::SyncService;
 
 use super::captcha_field::CaptchaField;
 use super::field::Field;

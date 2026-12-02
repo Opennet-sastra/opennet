@@ -3,7 +3,7 @@
 use dioxus::prelude::*;
 
 #[component]
-pub fn MarksView(list: Vec<sastrakit::InternalMark>) -> Element {
+pub fn MarksView(list: Vec<sastrakit_legacy::InternalMark>) -> Element {
     rsx! {
         div {
             h2 { style: "font-size: 1.1rem; margin-top: 0;", "Internal Marks" }

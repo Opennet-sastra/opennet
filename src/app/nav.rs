@@ -1,7 +1,7 @@
 //! Screens and the two navigation panels (public, and private after login).
 
 use dioxus::prelude::*;
-use sastrakit::SyncService;
+use sastrakit_legacy::SyncService;
 
 use super::public_data::load_public;
 use super::AppState;

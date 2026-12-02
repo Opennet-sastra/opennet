@@ -4,14 +4,14 @@ use super::model::{HostelDetails, HostelLogEntry};
 use crate::features::attendance::service::AttendanceError;
 
 /// Hostel details from sastrakit (`PortalData.hostel`); None for day scholars.
-pub fn details_from_portal(data: &sastrakit::PortalData) -> Option<HostelDetails> {
+pub fn details_from_portal(data: &sastrakit_legacy::PortalData) -> Option<HostelDetails> {
     todo!()
 }
 
 /// Fetches the hostel check-in log. MISSING FROM SASTRAKIT: needs a portal
 /// page + `scrape_hostel_attendance` in sastrakit.
 pub async fn fetch_log(
-    session: &sastrakit::Session,
+    session: &sastrakit_legacy::Session,
 ) -> Result<Vec<HostelLogEntry>, AttendanceError> {
     todo!()
 }

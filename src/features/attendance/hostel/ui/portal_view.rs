@@ -4,7 +4,7 @@ use crate::ui::legacy::InfoRow;
 use dioxus::prelude::*;
 
 #[component]
-pub fn HostelView(hostel: Option<sastrakit::HostelDetails>) -> Element {
+pub fn HostelView(hostel: Option<sastrakit_legacy::HostelDetails>) -> Element {
     if let Some(h) = hostel {
         rsx! {
             div {

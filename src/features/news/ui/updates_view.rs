@@ -1,7 +1,7 @@
 //! Academic updates and news/events from the public website.
 
 use dioxus::prelude::*;
-use sastrakit::BannerItem;
+use sastrakit_legacy::BannerItem;
 
 use super::banner_card::BannerCard;
 use crate::ui::legacy::{card_style, empty_state, loading_spinner, section_title_style};

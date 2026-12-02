@@ -1,7 +1,7 @@
 //! App-wide state shared through context.
 
 use dioxus::prelude::*;
-use sastrakit::{CurriculumProgram, FacultyMember, PortalData, PublicData};
+use sastrakit_legacy::{CurriculumProgram, FacultyMember, PortalData, PublicData};
 
 use super::Tab;
 

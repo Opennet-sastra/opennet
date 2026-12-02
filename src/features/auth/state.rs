@@ -1,7 +1,7 @@
 //! Login form state.
 
 use dioxus::prelude::*;
-use sastrakit::CaptchaChallenge;
+use sastrakit_legacy::CaptchaChallenge;
 
 /// Signals behind the login form. `Copy`, so components and async tasks can
 /// take it by value; provided once at the app root.

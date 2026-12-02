@@ -1,6 +1,6 @@
 //! Captcha OCR wrapper: on-device solve with a manual-entry fallback.
 
-use sastrakit::SyncService;
+use sastrakit_legacy::SyncService;
 
 /// Run on-device captcha OCR, falling back to manual entry if it fails.
 ///

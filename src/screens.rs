@@ -45,21 +45,8 @@ fn Detail(title: String, icon: IconName, blurb: String) -> Element {
 
 #[component]
 pub fn Login() -> Element {
-    rsx! {
-        Screen {
-            header: rsx! { TopBar { title: "Sign in" } },
-            ComingSoon {
-                icon: IconName::User,
-                title: "Portal sign-in",
-                message: "Log in with your SASTRA portal credentials. Coming soon.",
-            }
-            Button {
-                label: "Continue to app",
-                full_width: true,
-                onclick: move |_| { navigator().replace(Route::Home {}); },
-            }
-        }
-    }
+    // TEMPORARY: sastrakit smoke test until the real auth feature lands.
+    rsx! { crate::kit_test::KitTest {} }
 }
 
 #[component]

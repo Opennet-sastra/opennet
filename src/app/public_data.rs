@@ -4,7 +4,7 @@
 #![allow(clippy::large_types_passed_by_value)]
 
 use dioxus::prelude::*;
-use sastrakit::SyncService;
+use sastrakit_legacy::SyncService;
 
 use super::AppState;
 

@@ -3,7 +3,7 @@
 use dioxus::prelude::*;
 
 #[component]
-pub fn CoursesView(list: Vec<sastrakit::CourseHistoryItem>) -> Element {
+pub fn CoursesView(list: Vec<sastrakit_legacy::CourseHistoryItem>) -> Element {
     rsx! {
         div {
             h2 { style: "font-size: 1.1rem; margin-top: 0;", "Course History" }

@@ -3,7 +3,7 @@
 use dioxus::prelude::*;
 
 #[component]
-pub fn AttendanceView(list: Vec<sastrakit::AttendanceRecord>) -> Element {
+pub fn AttendanceView(list: Vec<sastrakit_legacy::AttendanceRecord>) -> Element {
     rsx! {
         div {
             h2 { style: "font-size: 1.1rem; margin-top: 0;", "Attendance (Course-wise)" }

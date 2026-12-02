@@ -2,7 +2,7 @@
 
 use crate::ui::legacy::card_style;
 use dioxus::prelude::*;
-use sastrakit::FacultyMember;
+use sastrakit_legacy::FacultyMember;
 
 #[component]
 pub fn FacultyDetailView(member: FacultyMember, on_back: EventHandler<MouseEvent>) -> Element {

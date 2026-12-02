@@ -5,7 +5,7 @@
 #![allow(clippy::large_types_passed_by_value)]
 
 use dioxus::prelude::*;
-use sastrakit::{Credentials, PortalData, SyncService};
+use sastrakit_legacy::{Credentials, PortalData, SyncService};
 
 use super::AuthState;
 use crate::app::{AppState, Tab};

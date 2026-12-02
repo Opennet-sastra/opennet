@@ -2,7 +2,7 @@
 //! itself (per user spec, sastrakit's sync engine owns that). The only thing stored by
 //! the app is the user's calculator draft (a local edit).
 
-use sastrakit::PortalData;
+use sastrakit_legacy::PortalData;
 
 use super::model::{CalcRow, CgpaSnapshot};
 

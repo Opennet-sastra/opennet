@@ -1,7 +1,7 @@
 //! Captcha image, reload button, text input and OCR debug line.
 
 use dioxus::prelude::*;
-use sastrakit::SyncService;
+use sastrakit_legacy::SyncService;
 
 use super::field::FieldInput;
 use crate::app::AppState;

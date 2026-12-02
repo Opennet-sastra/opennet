@@ -1,7 +1,7 @@
 //! App header (title, sync indicator, logout) and the status lines.
 
 use dioxus::prelude::*;
-use sastrakit::SyncService;
+use sastrakit_legacy::SyncService;
 
 use super::AppState;
 use crate::features::auth::{service::logout, AuthState};

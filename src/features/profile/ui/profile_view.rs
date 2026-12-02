@@ -4,7 +4,7 @@ use crate::ui::legacy::InfoRow;
 use dioxus::prelude::*;
 
 #[component]
-pub fn ProfileView(profile: Option<sastrakit::StudentProfile>) -> Element {
+pub fn ProfileView(profile: Option<sastrakit_legacy::StudentProfile>) -> Element {
     if let Some(p) = profile {
         rsx! {
             div {

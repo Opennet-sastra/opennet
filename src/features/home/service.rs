@@ -2,7 +2,7 @@
 //! Requirement: no I/O here; widgets never fetch. Timetable and fees come from
 //! their own features once they exist (sastrakit has no fields for them yet).
 
-use sastrakit::{AttendanceRecord, PortalData, PublicData};
+use sastrakit_legacy::{AttendanceRecord, PortalData, PublicData};
 
 use super::model::{
     AttendanceSummary, ClassSlot, Greeting, HomePrefs, HomeSummary, QuickLink, StatTiles,

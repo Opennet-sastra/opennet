@@ -14,6 +14,7 @@
 mod app;
 mod core;
 mod features;
+mod kit_test;
 mod screens;
 mod ui;
 

@@ -1,7 +1,7 @@
 //! Reactive home state: one memo over the shared portal/public signals, plus small async bits.
 
 use dioxus::prelude::*;
-use sastrakit::{PortalData, PublicData};
+use sastrakit_legacy::{PortalData, PublicData};
 
 use super::model::{HomePrefs, HomeSummary};
 

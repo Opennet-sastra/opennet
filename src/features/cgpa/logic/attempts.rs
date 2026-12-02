@@ -1,6 +1,6 @@
 //! Normalise portal grade rows into attempts and resolve re-attempts.
 
-use sastrakit::GradeRecord;
+use sastrakit_legacy::GradeRecord;
 
 use crate::features::cgpa::model::{CourseAttempt, ExamMonth};
 

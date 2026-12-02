@@ -2,7 +2,7 @@
 
 use crate::ui::legacy::card_style;
 use dioxus::prelude::*;
-use sastrakit::CurriculumProgram;
+use sastrakit_legacy::CurriculumProgram;
 
 #[component]
 pub fn ProgramDetailView(program: CurriculumProgram, on_back: EventHandler<MouseEvent>) -> Element {

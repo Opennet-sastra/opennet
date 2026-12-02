@@ -4,8 +4,8 @@ use dioxus::prelude::*;
 
 #[component]
 pub fn GradesView(
-    gpa: Option<sastrakit::GpaSummary>,
-    list: Vec<sastrakit::GradeRecord>,
+    gpa: Option<sastrakit_legacy::GpaSummary>,
+    list: Vec<sastrakit_legacy::GradeRecord>,
 ) -> Element {
     rsx! {
         div {

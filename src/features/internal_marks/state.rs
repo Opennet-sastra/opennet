@@ -3,7 +3,7 @@
 use std::collections::{HashMap, HashSet};
 
 use dioxus::prelude::*;
-use sastrakit::PortalData;
+use sastrakit_legacy::PortalData;
 
 use super::model::{CourseMarks, WhatIf};
 

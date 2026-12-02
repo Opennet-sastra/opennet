@@ -2,7 +2,7 @@
 //! the cached snapshot and user edits, calendar day orders, and platform
 //! notifications. No UI and no time logic here.
 
-use sastrakit::{DomainError, SyncService};
+use sastrakit_legacy::{DomainError, SyncService};
 
 use super::model::{CalendarDay, Reminder, Timetable, UserEdits};
 

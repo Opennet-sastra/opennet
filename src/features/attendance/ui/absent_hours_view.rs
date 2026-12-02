@@ -3,7 +3,7 @@
 use dioxus::prelude::*;
 
 #[component]
-pub fn AbsentHoursView(list: Vec<sastrakit::AbsentHourRecord>) -> Element {
+pub fn AbsentHoursView(list: Vec<sastrakit_legacy::AbsentHourRecord>) -> Element {
     rsx! {
         div {
             h2 { style: "font-size: 1.1rem; margin-top: 0;", "Absent Hours" }

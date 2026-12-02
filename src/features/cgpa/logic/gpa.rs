@@ -1,6 +1,6 @@
 //! SGPA / CGPA and credit totals. See the formulas in docs/features/cgpa.md.
 
-use sastrakit::GpaSummary;
+use sastrakit_legacy::GpaSummary;
 
 use crate::features::cgpa::model::{CgpaSnapshot, CourseAttempt, SemesterResult};
 

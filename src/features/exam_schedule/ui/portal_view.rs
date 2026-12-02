@@ -3,7 +3,7 @@
 use dioxus::prelude::*;
 
 #[component]
-pub fn ExamsView(list: Vec<sastrakit::ExamScheduleItem>) -> Element {
+pub fn ExamsView(list: Vec<sastrakit_legacy::ExamScheduleItem>) -> Element {
     rsx! {
         div {
             h2 { style: "font-size: 1.1rem; margin-top: 0;", "Exam Schedule" }

@@ -2,7 +2,7 @@
 //! Per user spec the app never fetches, retries, persists or diffs portal data;
 //! sastrakit's sync engine does, and reports what changed (see "Needs from sastrakit").
 
-use sastrakit::PortalData;
+use sastrakit_legacy::PortalData;
 
 use super::model::{CourseMarks, MarksChange};
 

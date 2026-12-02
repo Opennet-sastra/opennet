@@ -2,7 +2,7 @@
 
 use crate::ui::legacy::{card_style, empty_state, loading_spinner, section_title_style};
 use dioxus::prelude::*;
-use sastrakit::CalendarEntry;
+use sastrakit_legacy::CalendarEntry;
 
 #[component]
 pub fn CalendarView(list: Vec<CalendarEntry>, loading: bool) -> Element {

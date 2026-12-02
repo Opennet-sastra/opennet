@@ -15,7 +15,7 @@ mod public_data;
 mod state;
 
 use dioxus::prelude::*;
-use sastrakit::SyncService;
+use sastrakit_legacy::SyncService;
 
 pub use nav::Tab;
 pub use state::AppState;

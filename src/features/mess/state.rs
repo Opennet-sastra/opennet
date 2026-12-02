@@ -2,7 +2,7 @@
 //! sheet share one snapshot. Cache-first: first paint never waits on IO.
 
 use dioxus::prelude::*;
-use sastrakit::PortalData;
+use sastrakit_legacy::PortalData;
 
 use super::model::{
     LocalDate, LocalDateTime, MessCardState, MessId, MessInfo, MessMenu, MessPrefs, WeekParity,

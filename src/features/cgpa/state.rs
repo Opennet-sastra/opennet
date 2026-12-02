@@ -2,7 +2,7 @@
 //! sync that updates grades re-renders the screen and the Home tile automatically.
 
 use dioxus::prelude::*;
-use sastrakit::PortalData;
+use sastrakit_legacy::PortalData;
 
 use super::model::{CalcRow, CgpaSnapshot, GradeCombination, RequiredSgpa};
 
