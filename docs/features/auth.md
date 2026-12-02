@@ -229,9 +229,9 @@ in the auth flow.
 
 ## Gap vs our current implementation
 
-What opennet has today: `src/features/auth/` holds the form state (`AuthState`)
-and actions; `src/app/state.rs` holds `logged_in`. Login calls `SyncService::login_and_sync`. Logout calls
-`Storage::clear_session`. sastrakit `Storage` lives **only in memory**.
+What opennet had before the migration: `src/features/auth/` (form state and
+actions, now removed) called `SyncService::login_and_sync` and
+`Storage::clear_session`. The working example of the new API is `src/kit_test.rs`. sastrakit `Storage` lives **only in memory**.
 
 | Idea | We have it? | Worth adding? |
 |---|---|---|

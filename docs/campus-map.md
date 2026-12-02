@@ -108,7 +108,7 @@ All assets are compiled into the binary with `include_str!` /
 | `tools/campus_geojson.py` | Builds `campus.geojson`: OSM + `campus-extra` + detected footprints. |
 | `tools/fetch_overture_buildings.py` | Refreshes the footprint snapshot (needs `duckdb`, slow). |
 | `Dioxus.toml` → `[permissions] location` | Android fine-location permission for the WebView. |
-| `src/app/content.rs` | `Tab::Map` renders `CampusMap { on_close }`. |
+| `src/screens.rs` | the map route renders `CampusMap { on_close }`. |
 | `Cargo.toml` → `tokio` (`time`) | 1 s replay clock. Already in the tree through Dioxus' desktop/mobile runtime. |
 
 ---

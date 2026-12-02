@@ -12,7 +12,7 @@ Everything that every feature shares, defined once:
 - **Primitives**: a small set of themed components (Card, ListRow, Button, Tabs, Sheet, EmptyState, ...) so feature code never writes inline CSS.
 - **Layout / shell**: the root provider stack, the route table, the bottom tab bar, the top bar, the `Screen` scaffold, and shell-wide services: refresh registry, toasts, connectivity, Android back.
 
-Today `src/app/` holds the root (`AppState`, a `Tab` enum, header, one content switch) and the working views use inline-styled helpers from `src/ui/legacy.rs` (`card_style()` and similar). The rest of the `ui` module replaces that pattern; delete `legacy.rs` once nothing uses it.
+The old single-page root (`src/app/`) and the inline-styled helpers (`src/ui/legacy.rs`) have been removed; `ui::layout::AppRoot` is the root.
 
 ## User-facing behaviour
 

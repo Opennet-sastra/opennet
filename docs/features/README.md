@@ -27,20 +27,17 @@ detection) belongs to sastrakit. What the app needs from it is tracked in
 | Mess menu (home card) | [mess.md](mess.md) | `src/features/mess/` | academic_calendar, timetable |
 | Settings | [settings.md](settings.md) | `src/features/settings/` | ui |
 
-## Working today (shown by `src/app/content.rs`)
+## Working today (launched by `src/main.rs`)
 
 | Screen | Code |
 |---|---|
-| Login | `features/auth/ui/login_panel.rs` |
 | Campus map | `features/campus_map/` |
-| Updates, curriculum, faculty | `features/{news,curriculum,faculty}/ui/` |
-| Website calendar | `features/academic_calendar/ui/website_list.rs` |
-| Profile | `features/profile/ui/` |
-| Attendance, absent hours, hostel | `features/attendance/ui/portal_view.rs`, `absent_hours_view.rs`, `hostel/ui/portal_view.rs` |
-| Marks, grades, courses, exams | `portal_view.rs` in `internal_marks`, `cgpa` (+ `courses_view.rs`), `exam_schedule` |
+| sastrakit smoke test (Home button) | `src/kit_test.rs` |
 
-The `portal_view.rs` files show raw portal data and are replaced by each
-feature's `screen.rs` once it is implemented.
+Everything else is a skeleton (`todo!()` bodies, new sastrakit types) behind
+the placeholder screens in `src/screens.rs`. The old raw-data views (login,
+profile, news, curriculum, faculty, attendance, marks, grades, exams) were
+removed with `src/app/`; each feature's `screen.rs` replaces them.
 
 ## Still to do before the skeleton screens are used
 

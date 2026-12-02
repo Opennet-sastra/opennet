@@ -5,9 +5,9 @@ manual-absent overrides, streaks, a semester progress bar and the hostel
 check-in log.
 
 > Status: **skeleton only.** Types and signatures live in
-> `src/features/attendance/`; every body is `todo!()`. The app still shows the
-> current `AttendanceView` (`ui/portal_view.rs`), `AbsentHoursView` and
-> `HostelView` (`hostel/ui/portal_view.rs`) until this replaces them.
+> `src/features/attendance/`; every body is `todo!()`. The old raw portal views were
+> removed; the types now use the new sastrakit views (`AttendanceView`,
+> `AttendanceLogView`, `HostelView`).
 
 ---
 
