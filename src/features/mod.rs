@@ -4,6 +4,7 @@
 //! Design docs: docs/features/<name>.md.
 
 // Working features (wired into the app today).
+pub mod auth;
 pub mod campus_map;
 
 // Designed features: skeletons (`todo!()` bodies). Lints for unfinished code are

@@ -6,6 +6,8 @@ use super::crash_screen::CrashScreen;
 use super::offline_banner::Connectivity;
 use super::route::Route;
 use super::toast_host::ToastHandle;
+use crate::features::auth::ui::StartupError;
+use crate::features::auth::use_auth_provider;
 use crate::ui::stylesheet::GlobalStyles;
 use crate::ui::theme::ThemeProvider;
 
@@ -16,8 +18,10 @@ const VIEWPORT: &str =
 /// Root of the app. Provider order (outer → inner), each provided once:
 /// 1. `GlobalStyles` (single stylesheet) and `ThemeProvider` (data-theme root).
 /// 2. `ErrorBoundary` rendering `CrashScreen` on a render error.
-/// 3. Shell contexts: toast queue, connectivity signal. (Session and
-///    `RefreshRegistry` join when login and the first feature are wired.)
+/// 3. Shell contexts: toast queue, connectivity signal, and the auth context
+///    (the one sastrakit handle; see `features::auth::state`). `RefreshRegistry`
+///    joins when the first feature is wired. If sastrakit cannot open, a
+///    full-screen `StartupError` replaces the router.
 /// 4. `Router::<Route>`.
 ///
 /// Feature state is NOT provided here; features create their own contexts
@@ -28,6 +32,7 @@ pub fn AppRoot() -> Element {
     use_context_provider(|| Connectivity {
         online: Signal::new(true),
     });
+    let auth = use_auth_provider();
     rsx! {
         document::Meta { name: "viewport", content: VIEWPORT }
         GlobalStyles {}
@@ -39,7 +44,11 @@ pub fn AppRoot() -> Element {
                         CrashScreen { error, on_retry: move |()| errors.clear_errors() }
                     }
                 },
-                Router::<Route> {}
+                if let Some(message) = auth.open_error() {
+                    StartupError { message }
+                } else {
+                    Router::<Route> {}
+                }
             }
         }
     }

@@ -57,6 +57,8 @@ pub enum Route {
         Friends {},
         #[route("/settings")]
         Settings {},
+        #[route("/settings/sync-status")]
+        SyncStatus {},
     #[end_layout]
 
     /// Unknown path → EmptyState with a "Go home" action.
@@ -91,7 +93,8 @@ impl Route {
             | Self::Faculty {}
             | Self::Calendar {}
             | Self::Friends {}
-            | Self::Settings {} => Some(AppTab::More),
+            | Self::Settings {}
+            | Self::SyncStatus {} => Some(AppTab::More),
         }
     }
 
