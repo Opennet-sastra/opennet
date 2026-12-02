@@ -37,7 +37,6 @@ pub struct EventDto {
     pub id: i64,
     pub title: String,
     pub category: String,
-    pub exam_kind: Option<String>,
     pub starts_on: String,
     pub ends_on: String,
     pub note: Option<String>,
@@ -50,8 +49,6 @@ pub struct SemesterDto {
     pub term: String,
     pub starts_on: String,
     pub ends_on: String,
-    pub exams_start: Option<String>,
-    pub exams_end: Option<String>,
 }
 
 /// `calendar_bundle` RPC result; also the on-disk cache body.

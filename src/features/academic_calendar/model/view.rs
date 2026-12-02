@@ -14,7 +14,6 @@ pub struct MonthCursor {
 pub enum CalendarFilter {
     #[default]
     All,
-    Exams,
     Holidays,
     Fests,
     Deadlines,
@@ -56,7 +55,6 @@ pub struct AgendaItem {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UpcomingSummary {
     pub next_holiday: Option<AgendaItem>,
-    pub next_exam: Option<AgendaItem>,
     /// Next few events of any category (already filtered to today onward).
     pub next: Vec<AgendaItem>,
     /// Instructional days left in the current semester, if inside one.

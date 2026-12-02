@@ -34,3 +34,7 @@ AGENTS.md
 
 # ONNX Runtime fetched by `just ort`
 .ort/
+
+# Python bytecode (tools/)
+__pycache__/
+*.pyc

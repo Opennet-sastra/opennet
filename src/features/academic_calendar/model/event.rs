@@ -6,23 +6,10 @@ use super::LocalDate;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct EventId(pub i64);
 
-/// Which exam an exam event is. Structured in the schema, never parsed
-/// from the title.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum ExamKind {
-    Cia1,
-    Cia2,
-    Cia3,
-    Lab,
-    EndSemester,
-    Arrear,
-    Other,
-}
-
 /// Event category; drives colour (via `Tone`), legend and filters.
+/// Exam dates are published separately, so there is no exam category.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum EventCategory {
-    Exam(ExamKind),
     Holiday,
     /// Cultural / technical fest.
     Fest,

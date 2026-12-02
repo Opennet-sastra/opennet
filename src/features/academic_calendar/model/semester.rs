@@ -25,6 +25,4 @@ pub struct Semester {
     pub term: Term,
     /// First and last instructional day.
     pub instruction: SemesterBounds,
-    /// End-semester exam window, if published.
-    pub exams: Option<SemesterBounds>,
 }

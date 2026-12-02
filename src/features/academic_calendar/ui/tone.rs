@@ -3,19 +3,19 @@
 use crate::features::academic_calendar::model::{DayKind, EventCategory};
 use crate::ui::Tone;
 
-/// Exam = Danger, Holiday = Info, Fest = Success, Deadline = Warning,
+/// Holiday = Info, Fest = Success, Deadline = Warning,
 /// Academic = Primary, Notice = Neutral.
 pub fn category_tone(category: EventCategory) -> Tone {
     todo!()
 }
 
-/// Day-number tint: Holiday/Vacation = Info, Exam = Danger,
-/// NoClasses = Warning, Instructional = Neutral.
+/// Day-number tint: Holiday = Info, NoClasses = Warning,
+/// Instructional = Neutral.
 pub fn day_kind_tone(kind: DayKind) -> Tone {
     todo!()
 }
 
-/// Short label for badges ("CIA II", "Holiday", "Fest", "Deadline").
+/// Short label for badges ("Holiday", "Fest", "Deadline").
 pub fn category_label(category: EventCategory) -> &'static str {
     todo!()
 }

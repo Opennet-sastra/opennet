@@ -39,11 +39,8 @@ pub fn day_kind(s: &str) -> Result<DayKind, ParseError> {
     todo!()
 }
 
-/// `category` + optional `exam_kind` columns -> `EventCategory`.
-pub fn event_category(
-    category: &str,
-    exam_kind: Option<&str>,
-) -> Result<EventCategory, ParseError> {
+/// `category` column -> `EventCategory`.
+pub fn event_category(category: &str) -> Result<EventCategory, ParseError> {
     todo!()
 }
 

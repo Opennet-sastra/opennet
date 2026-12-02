@@ -392,14 +392,33 @@ odd/even by hand except to make a correction.
 
 **New design (per user spec): Supabase, the same project as the academic calendar.**
 
-- Tables:
-  - `messes(id, name, match_keywords[], active)`
-  - `mess_menu(mess_id, parity, weekday, meal, items jsonb [{name, diet}], …)`
-  - `mess_days(mess_id, parity, weekday, special)`
-  - `mess_config(mess_id, timings jsonb, anchors jsonb, published_on)`
-  - `mess_revisions(mess_id, revision)`
-- RPC `mess_bundle(p_mess_id)` returns **both parities, the timings and the
-  anchors in one snapshot**. The menu is tiny (2 × 7 × 4 lists).
+- Schema (applied):
+  [`supabase/migrations/20261202010000_mess_menu.sql`](../../supabase/migrations/20261202010000_mess_menu.sql).
+  It is read-only for the anon key (RLS `select` only, writes revoked), and it
+  tracks changes the same way as the academic calendar.
+  - `messes(id, name, mess_keywords[], hostel_keywords[], timings jsonb, sort_order, active, updated_at)`.
+    `timings` is `{"regular": {"breakfast": ["07:00","08:45"], …}, "holiday": {…}}`.
+  - `mess_week_anchors(mess_id, monday, parity)`. The database rejects an
+    anchor that isn't a Monday. Seeded with the built-in anchor, 2026-11-30 = even.
+  - `mess_menu(mess_id, parity, weekday 1..7 ISO, meal, items jsonb)`.
+    `items` is `[{"name": "Idly"}, …]` in serving order. An optional `"diet"`
+    (`veg` | `egg` | `non_veg`) is filled in over time; a missing diet means `Diet::Unknown`.
+  - `mess_revisions(mess_id, revision)`: a view over `messes.updated_at`. Any
+    change to a mess's menu or anchors bumps it.
+  - There is no per-day `special` column yet (the source CSVs have none), so
+    `DayMenu.special` stays `None`.
+- RPC `mess_bundle(p_mess_id)` returns **one mess: both parities, the timings and
+  the anchors in one snapshot**:
+  `{revision, mess: {id, name}, timings, anchors: [{monday, parity}], menu: [{parity, weekday, meal, items}]}`.
+  The menu is tiny (2 × 7 × 4 lists), and each mess is pulled on its own.
+- Seed data: `supabase/seed/mess_menu.sql`, generated from the CSVs in
+  `tools/mess/data/` by `python3 -I tools/mess/menu_csv_to_sql.py tools/mess/data --out supabase/seed/mess_menu.sql`
+  (tests: `python3 -m unittest discover -s tools/mess`). To change a menu, edit
+  the CSV, regenerate, and run the seed as the postgres role. The seed is
+  idempotent. Items are split on `|`, trimmed, and kept in order.
+  `python3 -I tools/mess/compact_seed.py tools/mess/data --out /tmp/mess_compact.sql`
+  writes a seed half the size, for the SQL editor or the Supabase MCP server. It also
+  prints a verification query and the md5 and count the query must return.
 - **Refresh:** on app start and on pull-to-refresh, read the one-row revision
   first. Download the bundle only when the revision has changed (the same
   pattern as the calendar). There is no 2-minute TTL, and no refetch when the
