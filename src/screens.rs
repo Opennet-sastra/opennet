@@ -88,6 +88,13 @@ pub fn Home() -> Element {
                     variant: ButtonVariant::Ghost,
                     onclick: move |_| { navigator().push(Route::Profile {}); },
                 }
+                // TEMPORARY: entry to the sastrakit smoke test (the Login route is not
+                // reachable until the session redirect lands).
+                Button {
+                    label: "sastrakit test",
+                    variant: ButtonVariant::Ghost,
+                    onclick: move |_| { navigator().push(Route::Login {}); },
+                }
             },
         }
     }
