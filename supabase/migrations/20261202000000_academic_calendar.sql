@@ -1,15 +1,16 @@
 -- Academic calendar (docs/features/academic-calendar.md).
 -- Public, read-only for the app (anon key). Writes: dashboard / service role only.
--- A date with no calendar_days row is UNKNOWN, never an implicit holiday.
+-- Every date the official calendar covers has a row; a date with no row is UNKNOWN.
+-- Exam dates are published separately and are not stored here.
+-- The app pulls one track at a time (calendar_bundle), never the whole table.
 
-create type public.calendar_day_kind as enum ('instructional','holiday','exam','no_classes','vacation');
-create type public.calendar_event_category as enum ('exam','holiday','fest','deadline','academic','notice');
-create type public.calendar_exam_kind as enum ('cia1','cia2','cia3','lab','end_semester','arrear','other');
+create type public.calendar_day_kind as enum ('instructional','holiday','no_classes');
+create type public.calendar_event_category as enum ('holiday','fest','deadline','academic','notice');
 create type public.calendar_term as enum ('odd','even');
 
 -- One published calendar = one track (several programmes share it).
 create table public.calendars (
-  id          text primary key,              -- 'tnj-ug', 'tnj-ug-1', 'kmb-ug'
+  id          text primary key,              -- 'btech', 'btech-1', 'mba', 'law-2-5'
   campus      text not null check (campus in ('thanjavur','kumbakonam')),
   label       text not null,                 -- 'B.Tech / M.Tech / MBA / MCA'
   audience    text not null,                 -- picker group heading
@@ -38,13 +39,11 @@ create table public.calendar_events (
   calendar_id text not null references public.calendars(id) on delete cascade,
   title       text not null,
   category    public.calendar_event_category not null,
-  exam_kind   public.calendar_exam_kind,
   starts_on   date not null,
   ends_on     date not null,
   note        text,
   updated_at  timestamptz not null default now(),
-  check (ends_on >= starts_on),
-  check ((category = 'exam') = (exam_kind is not null))
+  check (ends_on >= starts_on)
 );
 create index calendar_events_calendar_starts on public.calendar_events (calendar_id, starts_on);
 
@@ -55,8 +54,6 @@ create table public.calendar_semesters (
   term          public.calendar_term not null,
   starts_on     date not null,               -- first instructional day
   ends_on       date not null,               -- last instructional day
-  exams_start   date,
-  exams_end     date,
   updated_at    timestamptz not null default now(),
   primary key (calendar_id, academic_year, term),
   check (ends_on >= starts_on)
@@ -113,8 +110,8 @@ language sql stable security invoker set search_path = '' as $$
   select json_build_object(
     'revision',  (select revision from public.calendar_revisions where calendar_id = p_calendar_id),
     'days',      coalesce((select json_agg(d order by d.date) from (select date, kind, follows_weekday, instructional_day_no, label from public.calendar_days where calendar_id = p_calendar_id) d), '[]'),
-    'events',    coalesce((select json_agg(e order by e.starts_on, e.id) from (select id, title, category, exam_kind, starts_on, ends_on, note from public.calendar_events where calendar_id = p_calendar_id) e), '[]'),
-    'semesters', coalesce((select json_agg(s order by s.starts_on) from (select academic_year, term, starts_on, ends_on, exams_start, exams_end from public.calendar_semesters where calendar_id = p_calendar_id) s), '[]')
+    'events',    coalesce((select json_agg(e order by e.starts_on, e.id) from (select id, title, category, starts_on, ends_on, note from public.calendar_events where calendar_id = p_calendar_id) e), '[]'),
+    'semesters', coalesce((select json_agg(s order by s.starts_on) from (select academic_year, term, starts_on, ends_on from public.calendar_semesters where calendar_id = p_calendar_id) s), '[]')
   );
 $$;
 

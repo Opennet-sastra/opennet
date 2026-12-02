@@ -11,7 +11,7 @@ mod track;
 mod view;
 
 pub use day::{DayEntry, DayKind};
-pub use event::{CalendarEvent, EventCategory, EventId, ExamKind};
+pub use event::{CalendarEvent, EventCategory, EventId};
 pub use semester::{Semester, SemesterBounds, Term};
 pub use snapshot::{AcademicCalendar, DateNotes, Revision};
 pub use track::{CalendarTrack, Campus, TrackId};

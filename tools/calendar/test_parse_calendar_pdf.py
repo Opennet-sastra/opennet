@@ -4,11 +4,11 @@ from parse_calendar_pdf import classify_cell
 
 
 class ClassifyCell(unittest.TestCase):
-    def test_blank_is_unknown(self):
+    def test_blank_is_no_classes(self):
         c = classify_cell("")
-        self.assertIsNone(c.day_kind)
+        self.assertEqual(c.day_kind, "no_classes")
         self.assertEqual(c.events, [])
-        self.assertIsNone(classify_cell(None).day_kind)
+        self.assertEqual(classify_cell(None).day_kind, "no_classes")
 
     def test_plain_number(self):
         c = classify_cell("12")
@@ -19,16 +19,16 @@ class ClassifyCell(unittest.TestCase):
             c = classify_cell(raw)
             self.assertEqual((c.day_kind, c.follows), ("instructional", wd), raw)
 
-    def test_cia(self):
-        for raw, kind in (("CIA I", "cia1"), ("CIA II", "cia2"), ("CIA III", "cia3")):
+    def test_cia_is_a_labelled_no_class_day(self):
+        for raw in ("CIA I", "CIA II", "CIA III"):
             c = classify_cell(raw)
-            self.assertEqual((c.day_kind, c.label, c.day_no), ("exam", raw, None))
-            self.assertEqual(c.events[0].exam_kind, kind)
+            self.assertEqual((c.day_kind, c.label, c.day_no), ("no_classes", raw, None))
+            self.assertEqual(c.events, [])
 
     def test_cia_with_note(self):
         c = classify_cell("CIA II\nRelease of Exam\nSchedule")
-        self.assertEqual(c.day_kind, "exam")
-        self.assertEqual([e.title for e in c.events], ["CIA II", "Release of Exam Schedule"])
+        self.assertEqual((c.day_kind, c.label), ("no_classes", "CIA II"))
+        self.assertEqual([e.title for e in c.events], ["Release of Exam Schedule"])
 
     def test_holiday_and_christmas_spelling(self):
         self.assertEqual(classify_cell("Chritmas").label, "Christmas")
@@ -46,18 +46,22 @@ class ClassifyCell(unittest.TestCase):
         c = classify_cell("72 - Wed\nLast Date for\nExam Fee\nRemittance\nwithout fine")
         self.assertEqual((c.follows, c.events[0].title), (3, "Last Date for Exam Fee Remittance without fine"))
         c = classify_cell("75 / Vijaya Dasami")
-        self.assertEqual((c.day_no, c.events[0].category), (75, "notice"))
+        self.assertEqual((c.day_kind, c.day_no, c.events[0].category), ("instructional", 75, "notice"))
 
-    def test_milestones(self):
-        c = classify_cell("Odd Semester\nExam Starts")
-        self.assertEqual((c.day_kind, c.events[0].exam_kind), ("exam", "end_semester"))
-        self.assertEqual(classify_cell("Lab Exam\nStarts").events[0].exam_kind, "lab")
-        self.assertEqual(classify_cell("Even Semester\nArrear Exam\nStarts").events[0].exam_kind, "arrear")
+    def test_number_always_means_classes(self):
+        c = classify_cell("40 Deepavali")
+        self.assertEqual((c.day_kind, c.day_no, c.label), ("instructional", 40, "Deepavali"))
+        self.assertIsNone(c.unmapped)
 
-    def test_no_row_milestones(self):
+    def test_exam_starts_are_dropped(self):
+        for raw in ("Odd Semester\nExam Starts", "Lab Exam\nStarts", "Even Semester\nArrear Exam\nStarts"):
+            c = classify_cell(raw)
+            self.assertEqual((c.day_kind, c.events, c.unmapped), ("no_classes", [], None), raw)
+
+    def test_milestones_without_number_are_no_classes(self):
         for raw in ("Internship\nStarts", "TLC - Internal\nProject", "Release of\nNominal Roll"):
             c = classify_cell(raw)
-            self.assertIsNone(c.day_kind, raw)
+            self.assertEqual(c.day_kind, "no_classes", raw)
             self.assertEqual(len(c.events), 1, raw)
 
     def test_number_with_label_and_semester_start(self):

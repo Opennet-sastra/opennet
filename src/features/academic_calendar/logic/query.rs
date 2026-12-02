@@ -12,8 +12,8 @@ pub fn day_entry(cal: &AcademicCalendar, date: LocalDate) -> Option<&DayEntry> {
 }
 
 /// Calendar-only day order (no user overrides; timetable layers those on
-/// top). Instructional -> `Follows(follows or own weekday)`; holiday / exam /
-/// no-classes / vacation -> `NoClasses(..)` with the row's label; no row ->
+/// top). Instructional -> `Follows(follows or own weekday)`; holiday /
+/// no-classes -> `NoClasses(..)` with the row's label; no row ->
 /// Sunday = `NoClasses(Sunday)`, otherwise `Unknown`.
 pub fn day_order_for(cal: &AcademicCalendar, date: LocalDate) -> DayOrder {
     todo!()
@@ -29,7 +29,7 @@ pub fn is_instructional(cal: &AcademicCalendar, date: LocalDate) -> bool {
     todo!()
 }
 
-/// Semester whose instruction..exam window contains `date`; between
+/// Semester whose instruction window contains `date`; between
 /// semesters, the next one to start (so "semester starts in N days" works).
 pub fn semester_for(cal: &AcademicCalendar, date: LocalDate) -> Option<&Semester> {
     todo!()

@@ -28,7 +28,7 @@ pub fn search(cal: &AcademicCalendar, query: &str, today: LocalDate) -> Vec<Agen
     todo!()
 }
 
-/// Next holiday, next exam, next `limit` events from today onward, and
+/// Next holiday, next `limit` events from today onward, and
 /// instructional days left in the current semester.
 pub fn upcoming_summary(cal: &AcademicCalendar, today: LocalDate, limit: usize) -> UpcomingSummary {
     todo!()
