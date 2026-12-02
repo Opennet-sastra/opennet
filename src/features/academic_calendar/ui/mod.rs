@@ -17,5 +17,3 @@ pub mod track_sheet;
 pub mod upcoming_card;
 
 // Website calendar list, used until the Supabase-backed `screen` is implemented.
-pub mod website_list;
-pub use website_list::CalendarView;

@@ -6,6 +6,7 @@
 
 use dioxus::prelude::*;
 
+use crate::features::auth::ui::SignOutSection;
 use crate::features::campus_map;
 use crate::ui::layout::{Route, Screen, TopBar};
 use crate::ui::primitives::{Button, ButtonVariant, Card, EmptyState, IconName, ListRow, Section};
@@ -43,24 +44,7 @@ fn Detail(title: String, icon: IconName, blurb: String) -> Element {
 
 // ── Outside the shell ──────────────────────────────────────────────────────
 
-#[component]
-pub fn Login() -> Element {
-    rsx! {
-        Screen {
-            header: rsx! { TopBar { title: "Sign in" } },
-            ComingSoon {
-                icon: IconName::User,
-                title: "Portal sign-in",
-                message: "Log in with your SASTRA portal credentials. Coming soon.",
-            }
-            Button {
-                label: "Continue to app",
-                full_width: true,
-                onclick: move |_| { navigator().replace(Route::Home {}); },
-            }
-        }
-    }
-}
+pub use crate::features::auth::{Login, SyncStatus};
 
 #[component]
 pub fn NotFound(segments: Vec<String>) -> Element {
@@ -305,6 +289,17 @@ pub fn Settings() -> Element {
             header: rsx! { TopBar { title: "Settings", back: true } },
             Section { title: "Appearance",
                 Card { ThemeModePicker {} }
+            }
+            SignOutSection {}
+            Section { title: "Developer",
+                Card { padded: false,
+                    ListRow {
+                        title: "Sync status",
+                        subtitle: "What the last sync stored, per resource.",
+                        leading: IconName::Refresh,
+                        onclick: move |_| { navigator().push(Route::SyncStatus {}); },
+                    }
+                }
             }
             Section { title: "About",
                 Card { padded: false,

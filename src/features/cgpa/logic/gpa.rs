@@ -1,6 +1,6 @@
 //! SGPA / CGPA and credit totals. See the formulas in docs/features/cgpa.md.
 
-use sastrakit::GpaSummary;
+use sastrakit::SemesterResultView;
 
 use crate::features::cgpa::model::{CgpaSnapshot, CourseAttempt, SemesterResult};
 
@@ -32,12 +32,12 @@ pub fn parse_gpa(_raw: &str) -> Option<f32> {
 }
 
 /// Group latest attempts by semester, attach portal SGPA, compute fallbacks.
-pub fn semesters(_attempts: &[CourseAttempt], _gpa: Option<&GpaSummary>) -> Vec<SemesterResult> {
+pub fn semesters(_attempts: &[CourseAttempt], _gpa: &[SemesterResultView]) -> Vec<SemesterResult> {
     todo!()
 }
 
 /// Build the full snapshot: portal CGPA if parsable else computed; arrears; distribution.
-pub fn snapshot(_attempts: Vec<CourseAttempt>, _gpa: Option<&GpaSummary>) -> CgpaSnapshot {
+pub fn snapshot(_attempts: Vec<CourseAttempt>, _gpa: &[SemesterResultView]) -> CgpaSnapshot {
     todo!()
 }
 

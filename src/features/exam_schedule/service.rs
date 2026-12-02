@@ -21,16 +21,16 @@ pub struct ExamUpdate {
 }
 
 /// Current exams from sastrakit storage (persisted snapshot; instant on start).
-pub fn read_exams(sync: &sastrakit::SyncService, lab_codes: &[String]) -> Vec<Exam> {
+pub fn read_exams(sync: &sastrakit::Sastrakit, lab_codes: &[String]) -> Vec<Exam> {
     todo!()
 }
 
 /// Subscribes to sastrakit exam updates; `on_update` runs on the UI thread.
 /// MISSING FROM SASTRAKIT: needs a change stream (e.g. `Storage::subscribe`
 /// emitting per-slice events with diffs). Until then: re-read after each
-/// `SyncService::refresh` and use `logic::diff`.
+/// `Sastrakit::sync` and use `logic::diff`.
 pub fn subscribe(
-    sync: &sastrakit::SyncService,
+    sync: &sastrakit::Sastrakit,
     on_update: impl Fn(Result<ExamUpdate, ExamScheduleError>) + 'static,
 ) -> Subscription {
     todo!()
@@ -38,7 +38,7 @@ pub fn subscribe(
 
 /// Asks sastrakit to bump exams to the front of its refresh queue
 /// (pull-to-refresh). MISSING FROM SASTRAKIT: priority hint; interim = `refresh()`.
-pub async fn request_refresh(sync: &sastrakit::SyncService) -> Result<(), ExamScheduleError> {
+pub async fn request_refresh(sync: &sastrakit::Sastrakit) -> Result<(), ExamScheduleError> {
     todo!()
 }
 

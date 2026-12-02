@@ -1,163 +1,97 @@
-//! Login actions. Each takes the shared `SyncService` and the state handles,
-//! and reports progress through `AppState::status`.
+//! sastrakit plumbing: the on-device captcha solver, opening the vault and the
+//! kit, sign-out, and the remembered register number.
 
-// `AppState` is a bundle of signal handles; async tasks need their own copy.
-#![allow(clippy::large_types_passed_by_value)]
+use std::path::PathBuf;
+use std::sync::Arc;
 
-use dioxus::prelude::*;
-use sastrakit::{Credentials, PortalData, SyncService};
+use async_trait::async_trait;
+use sastrakit::{
+    CaptchaImage, CaptchaSolver, KitConfig, OsVault, PortalError, Sastrakit, Vault, VaultConfig,
+};
 
-use super::AuthState;
-use crate::app::{AppState, Tab};
-use crate::core::captcha::solve_captcha;
+use crate::ui::theme::prefs::data_dir;
 
-/// Why a captcha is being fetched; only changes the status messages.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum CaptchaReason {
-    /// First load when the app opens.
-    Initial,
-    /// The user pressed "Reload".
-    Reload,
-    /// Right after logging out.
-    AfterLogout,
-}
+const VAULT_SERVICE: &str = "opennet";
+const VAULT_ACCOUNT: &str = "default";
+const LAST_REG_FILE: &str = "last-reg-no";
 
-/// Status line after a captcha loaded; `None` keeps the current message.
-fn solved_message(reason: CaptchaReason, solved: bool) -> Option<&'static str> {
-    match (reason, solved) {
-        (CaptchaReason::Initial, true) => {
-            Some("Captcha automatically recognized. Verify before signing in.")
-        }
-        (CaptchaReason::Initial, false) => Some("Enter the captcha shown below."),
-        (CaptchaReason::Reload, true) => Some("Captcha automatically recognized."),
-        (CaptchaReason::Reload, false) => Some("Enter the new captcha."),
-        (CaptchaReason::AfterLogout, _) => None,
+/// On-device OCR. `ort` panics when ONNX Runtime is missing, so contain it; a
+/// failed solve becomes `Cancelled`, which sastrakit reports as a login error.
+pub struct OcrSolver;
+
+#[async_trait]
+impl CaptchaSolver for OcrSolver {
+    async fn solve(&self, image: &CaptchaImage, _attempt: u32) -> Result<String, PortalError> {
+        let bytes = image.bytes.clone();
+        std::panic::catch_unwind(move || sastrakit_captcha::solve_captcha_bytes(&bytes))
+            .ok()
+            .and_then(Result::ok)
+            .ok_or(PortalError::Cancelled)
     }
 }
 
-/// Fetch a captcha, try to solve it on-device, and fill the form.
-pub async fn fetch_captcha(
-    svc: SyncService,
-    auth: AuthState,
-    app: AppState,
-    reason: CaptchaReason,
-) {
-    let AuthState {
-        mut captcha_input,
-        mut challenge,
-        mut ocr_debug,
-        mut busy,
-        ..
-    } = auth;
-    let mut status = app.status;
-    busy.set(true);
-    match reason {
-        CaptchaReason::Initial => status.set("Loading captcha...".into()),
-        CaptchaReason::Reload => {
-            status.set("Refreshing captcha...".into());
-            auth.reset_captcha();
-        }
-        CaptchaReason::AfterLogout => {}
-    }
-
-    match svc.fetch_captcha().await {
-        Ok(ch) => {
-            let (text, info) = solve_captcha(&svc, &ch.data_uri);
-            ocr_debug.set(info);
-            let solved = text.is_some();
-            if let Some(text) = text {
-                captcha_input.set(text);
-            }
-            challenge.set(Some(ch));
-            if let Some(msg) = solved_message(reason, solved) {
-                status.set(msg.into());
-            }
-        }
-        Err(err) => status.set(match reason {
-            CaptchaReason::Initial => format!("Failed to load captcha: {err}"),
-            CaptchaReason::Reload => format!("Captcha refresh failed: {err}"),
-            CaptchaReason::AfterLogout => format!("Logged out, but captcha loading failed: {err}"),
-        }),
-    }
-    busy.set(false);
+/// An open sastrakit plus the vault it seals secrets with. `OsVault::forget`
+/// makes the vault unusable, so sign-out drops this and opens a new one.
+#[derive(Clone)]
+pub struct KitHandle {
+    pub kit: Sastrakit,
+    vault: Arc<OsVault>,
 }
 
-/// Validate the form, log in and sync portal data. On failure a fresh captcha
-/// is fetched so the user can retry.
-pub async fn login(svc: SyncService, auth: AuthState, app: AppState) {
-    let mut status = app.status;
-    let reg = auth.reg_no.peek().trim().to_string();
-    let pwd = auth.password.peek().clone();
-    let cap = auth.captcha_input.peek().trim().to_string();
-    if reg.is_empty() || pwd.is_empty() || cap.is_empty() {
-        status.set("Please fill in all login fields.".into());
-        return;
-    }
-    let Some(challenge) = auth.challenge.peek().clone() else {
-        status.set("Captcha is unavailable. Please reload it.".into());
-        return;
-    };
+/// Opens the OS vault and sastrakit under the app data dir. Restores a stored
+/// account, so `kit.is_logged_in()` is true on a returning launch.
+pub fn open_kit() -> Result<KitHandle, String> {
+    let base = data_dir().ok_or("The app has no writable data folder on this device.")?;
+    let vault = OsVault::open(VaultConfig {
+        service: VAULT_SERVICE.into(),
+        account: VAULT_ACCOUNT.into(),
+        data_dir: base.join("vault"),
+    })
+    .map_err(|e| format!("Could not open the secure credential store: {e}"))?;
+    let vault = Arc::new(vault);
+    let sealed: Arc<dyn Vault> = vault.clone();
+    let kit = Sastrakit::open(
+        KitConfig::new(base.join("sastrakit")),
+        sealed,
+        Arc::new(OcrSolver),
+    )
+    .map_err(|e| format!("Could not open the local database: {e}"))?;
+    Ok(KitHandle { kit, vault })
+}
 
-    let mut busy = auth.busy;
-    busy.set(true);
-    status.set("Authenticating and synchronizing student data...".into());
-    let creds = Credentials {
-        reg_number: reg,
-        password: pwd,
-    };
-
-    match svc
-        .login_and_sync(&creds, &cap, &challenge.session_id)
+/// Wipes local data and stored credentials. After this the handle is unusable:
+/// call [`open_kit`] again for a fresh one.
+pub async fn wipe(handle: &KitHandle) -> Result<(), String> {
+    handle
+        .kit
+        .logout()
         .await
-    {
-        Ok(()) => {
-            let (mut portal, mut logged_in, mut tab, mut password) =
-                (app.portal, app.logged_in, app.tab, auth.password);
-            portal.set(svc.storage().get_portal_data());
-            logged_in.set(true);
-            tab.set(Tab::Profile);
-            password.set(String::new());
-            auth.reset_captcha();
-            status.set("Login successful! Welcome to your dashboard.".into());
-        }
-        Err(err) => {
-            status.set(format!("Login failed: {err}"));
-            auth.reset_captcha();
-            match svc.fetch_captcha().await {
-                Ok(ch) => {
-                    let mut challenge = auth.challenge;
-                    challenge.set(Some(ch));
-                }
-                Err(captcha_err) => status.set(format!(
-                    "Login failed: {err}. Captcha refresh failed: {captcha_err}"
-                )),
-            }
-        }
+        .map_err(|e| format!("Could not clear local data: {e}"))?;
+    // The data is already gone; a key left in the OS store is harmless.
+    if let Err(e) = handle.vault.forget() {
+        log::warn!("auth: could not delete the vault key: {e}");
     }
-    busy.set(false);
+    Ok(())
 }
 
-/// Forget the session and private data, reset navigation, and load a captcha
-/// for the next login.
-pub fn logout(svc: &SyncService, auth: AuthState, app: AppState) {
-    svc.storage().clear_session();
-    let AppState {
-        mut logged_in,
-        mut portal,
-        mut tab,
-        mut status,
-        ..
-    } = app;
-    logged_in.set(false);
-    portal.set(PortalData::default());
-    tab.set(Tab::Updates);
-    app.clear_drilldowns();
-    auth.reset_form();
-    status.set("You have successfully logged out.".into());
-    spawn(fetch_captcha(
-        svc.clone(),
-        auth,
-        app,
-        CaptchaReason::AfterLogout,
-    ));
+fn last_reg_path() -> Option<PathBuf> {
+    data_dir().map(|d| d.join(LAST_REG_FILE))
+}
+
+/// The register number used for the last sign-in (not secret).
+pub fn load_last_reg_no() -> String {
+    let text = last_reg_path().and_then(|p| std::fs::read_to_string(p).ok());
+    text.unwrap_or_default().trim().to_owned()
+}
+
+/// Remembers the register number to prefill next time. Errors are only logged.
+pub fn save_last_reg_no(reg_no: &str) {
+    let Some(path) = last_reg_path() else { return };
+    let result = path
+        .parent()
+        .map_or(Ok(()), std::fs::create_dir_all)
+        .and_then(|()| std::fs::write(&path, reg_no.trim()));
+    if let Err(e) = result {
+        log::warn!("auth: could not save the register number: {e}");
+    }
 }

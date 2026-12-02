@@ -6,7 +6,7 @@
 //! Until sastrakit grows fee data (requirements #9, #17) every method maps
 //! to `FeeError::NotSupportedYet` / `None`.
 
-use sastrakit::SyncService;
+use sastrakit::Sastrakit;
 
 use super::change::NotifyLedger;
 use super::model::{FeeSnapshot, FeeSource};
@@ -38,12 +38,12 @@ pub struct FeeUpdate {
 /// App-facing fee reader.
 #[derive(Clone)]
 pub struct FeeService {
-    sync: SyncService,
+    sync: Sastrakit,
 }
 
 impl FeeService {
-    /// Wraps the app-wide `SyncService` from context.
-    pub fn new(sync: SyncService) -> Self {
+    /// Wraps the app-wide `Sastrakit` from context.
+    pub fn new(sync: Sastrakit) -> Self {
         todo!()
     }
 

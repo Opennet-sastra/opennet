@@ -3,7 +3,7 @@
 //! See `docs/features/cgpa.md`.
 //!
 //! Layering: `model` (plain data) <- `logic` (pure math, no IO, no UI)
-//! <- `service` (reads sastrakit `PortalData`, local calculator draft)
+//! <- `service` (reads sastrakit `grades` + `semester_results`, local calculator draft)
 //! <- `state` (signals) <- `ui`.
 
 pub mod logic; // grade points, SGPA/CGPA, attempts, planner, combinations, distribution

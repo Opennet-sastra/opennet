@@ -1,7 +1,15 @@
-//! Login panel.
+//! Auth UI: one file per component.
 
-mod captcha_field;
-mod field;
-mod login_panel;
+mod credentials_dialog;
+mod redirect;
+mod screen;
+mod sign_out;
+mod startup_error;
+mod sync_status;
 
-pub use login_panel::LoginPanel;
+pub use credentials_dialog::CredentialsDialog;
+pub use redirect::RedirectTo;
+pub use screen::Login;
+pub use sign_out::SignOutSection;
+pub use startup_error::StartupError;
+pub use sync_status::SyncStatus;

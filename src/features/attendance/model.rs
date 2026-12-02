@@ -2,7 +2,9 @@
 //! `AttendanceRecord` / `AbsentHourRecord`; only what sastrakit lacks is
 //! defined here.
 
-pub use sastrakit::{AbsentHourRecord, AttendanceRecord};
+// TODO(sastrakit): `AbsentHourRecord` has no 1:1 equivalent; the closest is the
+// hour-wise `AttendanceLogView` (filter `status` for absences).
+pub use sastrakit::{AttendanceLogView as AbsentHourRecord, AttendanceView as AttendanceRecord};
 
 // Date / weekday / period primitives are shared with the timetable feature.
 pub use crate::features::timetable::model::{LocalDate, PeriodNo, Weekday};
@@ -135,8 +137,8 @@ pub enum EditMode {
 /// Everything the attendance screen renders from.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct AttendanceSnapshot {
-    pub courses: Vec<AttendanceRecord>, // sastrakit: PortalData.attendance
-    pub absent_hours: Vec<AbsentHourRecord>, // sastrakit: PortalData.absent_hours
+    pub courses: Vec<AttendanceRecord>, // sastrakit: Sastrakit::attendance_summary
+    pub absent_hours: Vec<AbsentHourRecord>, // sastrakit: Sastrakit::attendance_logs
     pub days: Vec<DayRecord>,           // hour-wise grid (missing from sastrakit)
     pub cumulative: Vec<CumulativeMonth>, // monthly table (missing from sastrakit)
     pub fetched_at_unix: Option<i64>,   // when the portal data was fetched

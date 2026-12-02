@@ -49,11 +49,8 @@ src/
 │   ├── patterns/      composed components (DataTable, StatGrid, ...)
 │   └── layout/        router (`route.rs`), AppShell, TabBar, TopBar, Screen
 ├── screens.rs         one component per route; placeholders until a feature lands
-├── core/              platform services: captcha OCR, logging
-├── app/               old single-page test UI (not launched; removed once
-│                      login/sync move into features)
+├── core/              platform services: logging
 └── features/          one folder per feature
-    ├── auth/          login: state, actions (captcha, login, logout)
     ├── campus_map/    offline map: zones, GPS tracker, map screen
     └── attendance/ timetable/ cgpa/ ...   designed features (skeletons)
 assets/map/            map data (campus.geojson), map.js, vendored MapLibre + fonts

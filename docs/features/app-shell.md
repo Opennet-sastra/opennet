@@ -1,7 +1,7 @@
 # App shell + design system
 
 Status: shell live. `main.rs` launches `AppRoot`. Done: theme (palettes, tokens, Light/Dark/Auto saved to a file), router + `AppShell`, `TabBar`, `TopBar`, `Screen`, toasts, `OfflineBanner`, `CrashScreen`, `back_nav`, and the primitives Text, Icon, Stack, Grid, Card, Section, SectionHeader, ListRow, Button, Spinner, EmptyState, Banner, Toast, plus `ThemeModePicker`. Every route renders a placeholder from `src/screens.rs` until its feature lands.
-Not yet: auth redirect, Android back wiring, foreground refresh, `PullRefresh`, and the remaining primitives/patterns (still `todo!()`).
+Auth redirect is wired (`auth::logic::session_redirect` in `AppShell`); TextField, Sheet and ConfirmDialog are implemented (no focus trap or scroll lock yet). Not yet: Android back wiring, foreground refresh, `PullRefresh`, and the remaining primitives/patterns (still `todo!()`).
 Deviation: the TabBar sits in flow under the screen (flex column) instead of `position: fixed`, so content never needs tab-bar bottom padding.
 
 ## Purpose
@@ -12,7 +12,7 @@ Everything that every feature shares, defined once:
 - **Primitives**: a small set of themed components (Card, ListRow, Button, Tabs, Sheet, EmptyState, ...) so feature code never writes inline CSS.
 - **Layout / shell**: the root provider stack, the route table, the bottom tab bar, the top bar, the `Screen` scaffold, and shell-wide services: refresh registry, toasts, connectivity, Android back.
 
-Today `src/app/` holds the root (`AppState`, a `Tab` enum, header, one content switch) and the working views use inline-styled helpers from `src/ui/legacy.rs` (`card_style()` and similar). The rest of the `ui` module replaces that pattern; delete `legacy.rs` once nothing uses it.
+The old single-page root (`src/app/`) and the inline-styled helpers (`src/ui/legacy.rs`) have been removed; `ui::layout::AppRoot` is the root.
 
 ## User-facing behaviour
 

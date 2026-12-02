@@ -11,5 +11,3 @@ mod what_if;
 pub use screen::InternalMarksScreen;
 
 // Current working views (raw portal data), used until `screen` is implemented.
-mod portal_view;
-pub use portal_view::MarksView;

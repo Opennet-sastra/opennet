@@ -2,7 +2,7 @@
 //! the cached snapshot and user edits, calendar day orders, and platform
 //! notifications. No UI and no time logic here.
 
-use sastrakit::{DomainError, SyncService};
+use sastrakit::{Error as KitError, Sastrakit};
 
 use super::model::{CalendarDay, Reminder, Timetable, UserEdits};
 
@@ -21,9 +21,9 @@ pub enum TimetableError {
     Storage(String),
 }
 
-impl From<DomainError> for TimetableError {
+impl From<KitError> for TimetableError {
     /// Maps sastrakit errors to user-facing categories.
-    fn from(err: DomainError) -> Self {
+    fn from(err: KitError) -> Self {
         todo!()
     }
 }
@@ -31,12 +31,12 @@ impl From<DomainError> for TimetableError {
 /// Thin facade over sastrakit + local storage for this feature.
 #[derive(Clone)]
 pub struct TimetableService {
-    sync: SyncService,
+    sync: Sastrakit,
 }
 
 impl TimetableService {
-    /// Wraps the app-wide `SyncService` (shared via Dioxus context).
-    pub fn new(sync: SyncService) -> Self {
+    /// Wraps the app-wide `Sastrakit` (shared via Dioxus context).
+    pub fn new(sync: Sastrakit) -> Self {
         todo!()
     }
 

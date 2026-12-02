@@ -3,8 +3,11 @@
 
 use dioxus::prelude::*;
 
+use super::button::{Button, ButtonVariant};
+use super::sheet::{Sheet, SheetPlacement};
+
 /// Centred dialog: title, message, Cancel + Confirm buttons (confirm on the
-/// right; stacked full-width when labels are long).
+/// right).
 /// - `open`, `title`, `message`.
 /// - `confirm_label` (e.g. "Log out"), `cancel_label` (default "Cancel").
 /// - `destructive`: confirm uses `ButtonVariant::Danger`.
@@ -26,5 +29,37 @@ pub fn ConfirmDialog(
     on_confirm: EventHandler<()>,
     on_cancel: EventHandler<()>,
 ) -> Element {
-    todo!()
+    let confirm_variant = if destructive {
+        ButtonVariant::Danger
+    } else {
+        ButtonVariant::Primary
+    };
+    rsx! {
+        Sheet {
+            open,
+            placement: SheetPlacement::Center,
+            dismissible: dismissible && !busy,
+            on_close: move |()| on_cancel.call(()),
+            footer: rsx! {
+                if !hide_cancel {
+                    Button {
+                        label: cancel_label,
+                        variant: ButtonVariant::Ghost,
+                        disabled: busy,
+                        onclick: move |_| on_cancel.call(()),
+                    }
+                }
+                Button {
+                    label: confirm_label,
+                    variant: confirm_variant,
+                    loading: busy,
+                    onclick: move |_| on_confirm.call(()),
+                }
+            },
+            div { class: "ui-dialog__title", "{title}" }
+            div { class: "ui-dialog__message", "{message}" }
+        }
+    }
 }
+
+pub(crate) const CSS: &str = ".ui-dialog__title{font-size:var(--fs-lg);font-weight:600;margin-bottom:var(--space-sm)}.ui-dialog__message{color:var(--c-text-secondary)}";

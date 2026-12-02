@@ -1,15 +1,19 @@
-//! Portal login: captcha fetch + on-device OCR, sign in, sign out.
+//! Auth: sign in to the student portal through sastrakit, keep the one
+//! app-wide sastrakit handle, redirect by session, sign out.
 //!
-//! - `state`: the login form's signals (`AuthState`), shared via context.
-//! - `service`: the async actions (fetch captcha, log in, log out).
-//! - `ui`: the login panel.
+//! - `logic`: pure rules (error → message, form validation, session redirect).
+//! - `service`: opening the vault + sastrakit, the on-device captcha solver,
+//!   sign-out, the remembered register number.
+//! - `state`: the `AuthState` context (handle, signed-in flag, hard-failure flag).
+//! - `ui`: Login, the hard-failure dialog, Settings' sign-out row, and the
+//!   sync-status debug screen.
 //!
-//! Design and planned changes (silent background re-login, "Log out" dialog on
-//! hard failure): [docs/features/auth.md](../../../docs/features/auth.md).
+//! Design: [docs/features/auth.md](../../../docs/features/auth.md).
 
+pub mod logic;
 pub mod service;
 pub mod state;
 pub mod ui;
 
-pub use state::{use_auth_provider, AuthState};
-pub use ui::LoginPanel;
+pub use state::{use_auth, use_auth_provider};
+pub use ui::{Login, SyncStatus};

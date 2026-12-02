@@ -85,7 +85,7 @@ DataTable, ...), implement it in its own PR against the spec in
   More → Settings).
 - New icons go in `IconName` (`src/ui/primitives/icon.rs`); don't paste SVGs
   into features.
-- Don't import from `src/app/` or `src/ui/legacy.rs`; both are being removed.
+- `src/app/` and `src/ui/legacy.rs` are gone; build on `ui` primitives and the `sastrakit` facade (see `src/features/auth/`: one app-wide handle via `use_auth()`).
 
 ## Data and the library
 

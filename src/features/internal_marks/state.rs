@@ -3,14 +3,14 @@
 use std::collections::{HashMap, HashSet};
 
 use dioxus::prelude::*;
-use sastrakit::PortalData;
+use sastrakit::Sastrakit;
 
 use super::model::{CourseMarks, WhatIf};
 
 /// Handles the marks UI reads; `Copy` so sections can take it by value.
 #[derive(Clone, Copy)]
 pub struct MarksState {
-    pub courses: Memo<Vec<CourseMarks>>, // recomputed when sastrakit updates `PortalData`
+    pub courses: Memo<Vec<CourseMarks>>, // recomputed when sastrakit syncs
     pub expanded: Signal<Option<String>>, // course code with its calculators open
     pub what_if: Signal<HashMap<String, WhatIf>>,
     pub cia_target: Signal<HashMap<String, u8>>, // per-course target internal for the planner
@@ -18,7 +18,7 @@ pub struct MarksState {
 }
 
 /// Create screen state from the shared portal signal.
-pub fn use_marks_state(_portal: ReadSignal<PortalData>) -> MarksState {
+pub fn use_marks_state(_portal: Sastrakit) -> MarksState {
     todo!()
 }
 

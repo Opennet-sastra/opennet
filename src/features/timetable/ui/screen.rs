@@ -7,7 +7,7 @@ use dioxus::prelude::*;
 /// day note, then `DayView` or `WeekView`; sheets render on top.
 #[component]
 pub fn TimetableScreen() -> Element {
-    // Gets `SyncService` from context, builds `TimetableService`,
+    // Gets `Sastrakit` from context, builds `TimetableService`,
     // calls `use_timetable_provider`, then renders per `LoadState`.
     todo!()
 }

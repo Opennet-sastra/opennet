@@ -31,7 +31,7 @@ pub fn classify(code: &str, portal_status: &str, lab_codes: &[String]) -> ExamKi
 
 /// Builds normalised exams from sastrakit rows: trims, parses, drops exact
 /// duplicates and rows without a course code.
-pub fn normalize(raw: &[sastrakit::ExamScheduleItem], lab_codes: &[String]) -> Vec<Exam> {
+pub fn normalize(raw: &[sastrakit::ExamView], lab_codes: &[String]) -> Vec<Exam> {
     todo!()
 }
 

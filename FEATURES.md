@@ -23,7 +23,8 @@ whenever a feature is added, planned, changed or dropped.
 | 4 | Offline campus map + "which building am I in" | 🧪 | [campus-map.md](docs/campus-map.md) |
 | 5 | Friends on the map (live presence) | 📋 (demo data only) | [campus-map.md](docs/campus-map.md#limitations-and-next-steps) |
 | 6 | Friends' timetables | 📋 | [friends-timetable.md](docs/friends-timetable.md) |
-| 7 | Data kept between launches | 📋 (needs sastrakit) | — |
+| 7 | Data kept between launches | 🔨 (sastrakit store opened at startup; features read it as they land) | [auth.md](docs/features/auth.md) |
+| 7a | Sign in, session redirect, sign out | 🧪 (untested against the live portal) | [auth.md](docs/features/auth.md) |
 | 8 | Privacy controls (ghost mode, hide, requests) | 📋 later | — |
 | 9 | Release builds (Android + desktop) | 📋 | — |
 | 10 | Code cleanup: feature-folder layout | ✅ | [README](README.md#project-layout) |
@@ -103,15 +104,13 @@ Runtime bundled first: see the caveat in the captcha doc.
 
 ## 10. Code cleanup ✅
 
-The code is organised as `app/` (root), `core/` (captcha, logging), `ui/`
-(design system) and `features/<name>/` (one folder per feature). The old
-1,100-line `App` component is split into app state, navigation, header and
-one content switch, with the login flow in `features/auth/`. See
+The code is organised as `core/` (logging), `ui/` (design system) and
+`features/<name>/` (one folder per feature). See
 [Project layout](README.md#project-layout).
 The app now launches the `ui` shell (`AppRoot`: router, bottom tabs, top
 bar, Light/Dark/Auto theme) with placeholder screens in `src/screens.rs`.
-The old `App` in `src/app/` is no longer launched; it stays until login and
-sync move into features. Next: build each feature screen on the shell.
+The old single-page `App` (`src/app/`) and its raw portal views have been
+removed, and the app depends on a single sastrakit version. Next: build each feature screen on the shell.
 
 ## 11. Final app name 📋
 

@@ -1,8 +1,8 @@
-//! Reactive CGPA state. Derived from the app-wide `PortalData` signal, so a sastrakit
+//! Reactive CGPA state. Derived from the app-wide `Sastrakit` handle, so a sastrakit
 //! sync that updates grades re-renders the screen and the Home tile automatically.
 
 use dioxus::prelude::*;
-use sastrakit::PortalData;
+use sastrakit::Sastrakit;
 
 use super::model::{CalcRow, CgpaSnapshot, GradeCombination, RequiredSgpa};
 
@@ -37,7 +37,7 @@ pub struct CgpaState {
 }
 
 /// Create state from the shared portal signal; loads the draft once, saves it on change.
-pub fn use_cgpa_state(_portal: ReadSignal<PortalData>) -> CgpaState {
+pub fn use_cgpa_state(_portal: Sastrakit) -> CgpaState {
     todo!()
 }
 

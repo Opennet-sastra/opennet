@@ -2,29 +2,29 @@
 //! itself (per user spec, sastrakit's sync engine owns that). The only thing stored by
 //! the app is the user's calculator draft (a local edit).
 
-use sastrakit::PortalData;
+use sastrakit::Sastrakit;
 
 use super::model::{CalcRow, CgpaSnapshot};
 
 /// Build the CGPA snapshot from cached portal data (`grades` + `gpa`). Cheap; call from a memo.
-pub fn snapshot(_portal: &PortalData) -> CgpaSnapshot {
+pub fn snapshot(_portal: &Sastrakit) -> CgpaSnapshot {
     todo!()
 }
 
 /// Home stat tile value: portal CGPA string as published, else the computed CGPA to 2 dp;
 /// `None` before the first grades sync. Home's `stat_tiles` calls this.
-pub fn home_tile_cgpa(_portal: &PortalData) -> Option<String> {
+pub fn home_tile_cgpa(_portal: &Sastrakit) -> Option<String> {
     todo!()
 }
 
 /// Current-semester courses as calculator rows, credits from `course_history`
 /// (matched by normalised code, never by name). Rows without credits are editable.
-pub fn registered_rows(_portal: &PortalData, _current_semester: u32) -> Vec<CalcRow> {
+pub fn registered_rows(_portal: &Sastrakit, _current_semester: u32) -> Vec<CalcRow> {
     todo!()
 }
 
 /// Current semester number from `profile.semester`; None if unparsable.
-pub fn current_semester(_portal: &PortalData) -> Option<u32> {
+pub fn current_semester(_portal: &Sastrakit) -> Option<u32> {
     todo!()
 }
 

@@ -8,5 +8,3 @@ pub mod screen; // HostelAttendanceScreen
 pub use screen::HostelAttendanceScreen;
 
 // Current working views (raw portal data), used until `screen` is implemented.
-pub mod portal_view;
-pub use portal_view::HostelView;

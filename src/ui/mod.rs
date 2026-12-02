@@ -7,10 +7,6 @@
 //!   the matching primitive from `primitives`.
 //! - Screens are wrapped in `layout::Screen`, never a bare `div`.
 
-// Inline-styled helpers used by today's working views. Superseded by
-// `primitives` as those get implemented; delete when nothing uses it.
-pub mod legacy;
-
 // Design system skeleton (`todo!()` bodies); lints relaxed until implemented.
 #[allow(unused, clippy::all, clippy::pedantic)]
 pub mod layout;

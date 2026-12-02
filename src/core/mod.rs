@@ -1,6 +1,4 @@
-//! App-wide platform services that are not a feature: captcha OCR and logging.
-
-pub mod captcha;
+//! App-wide platform services that are not a feature: logging.
 
 /// sastrakit logs through the `log` facade; install a platform logger so its
 /// output shows up (`RUST_LOG=debug` on desktop, logcat on Android).

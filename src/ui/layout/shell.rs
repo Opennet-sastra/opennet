@@ -7,6 +7,9 @@ use super::offline_banner::{use_online, OfflineBanner};
 use super::route::Route;
 use super::tab_bar::TabBar;
 use super::toast_host::ToastHost;
+use crate::features::auth::logic::session_redirect;
+use crate::features::auth::ui::{CredentialsDialog, RedirectTo};
+use crate::features::auth::use_auth;
 
 /// Smoothly scrolls the visible screen body back to the top.
 fn scroll_to_top() {
@@ -21,12 +24,15 @@ fn scroll_to_top() {
 /// - `TabBar` at the bottom, shown only on tab-root routes.
 /// - `ToastHost` overlay.
 ///
-/// Not wired yet (each lands with the feature that needs it): the redirect to
-/// `Route::Login` when no session exists, Android back via
+/// - the session redirect to `Route::Login` (`auth::logic::session_redirect`)
+///   and the hard-failure `CredentialsDialog`.
+///
+/// Not wired yet (each lands with the feature that needs it): Android back via
 /// `back_nav::resolve_back`, and foreground `RefreshRegistry::refresh_all`.
 #[component]
 pub fn AppShell() -> Element {
     let route = use_route::<Route>();
+    let auth = use_auth();
     let online = use_online();
     // Until portal data is wired in, every tab is shown.
     let visibility = TabVisibility {
@@ -56,12 +62,18 @@ pub fn AppShell() -> Element {
         class.push_str(" ui-shell--offline");
     }
 
+    // Signed out: nothing of the shell renders, the user goes to Login.
+    if let Some(to) = session_redirect(&route, auth.logged_in()) {
+        return rsx! { RedirectTo { to } };
+    }
+
     rsx! {
         div { class,
             OfflineBanner {}
             main { class: "ui-shell__main",
                 Outlet::<Route> {}
                 ToastHost {}
+                CredentialsDialog {}
             }
             if is_root {
                 TabBar { tabs: visibility.visible_tabs(), active, onselect }
