@@ -12,5 +12,3 @@ pub mod toolbar; // group-by tabs + "Show past (n)" toggle
 pub use screen::ExamScheduleScreen;
 
 // Current working views (raw portal data), used until `screen` is implemented.
-pub mod portal_view;
-pub use portal_view::ExamsView;

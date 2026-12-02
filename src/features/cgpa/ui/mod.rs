@@ -15,7 +15,3 @@ mod sgpa_trend;
 pub use screen::CgpaScreen;
 
 // Current working views (raw portal data), used until `screen` is implemented.
-mod courses_view;
-mod portal_view;
-pub use courses_view::CoursesView;
-pub use portal_view::GradesView;

@@ -4,15 +4,9 @@
 //! Design docs: docs/features/<name>.md.
 
 // Working features (wired into the app today).
-pub mod auth;
 pub mod campus_map;
-pub mod curriculum;
-pub mod faculty;
-pub mod news;
-pub mod profile;
 
-// Designed features: skeletons (`todo!()` bodies) plus, where one exists, the
-// current working view of the raw portal data. Lints for unfinished code are
+// Designed features: skeletons (`todo!()` bodies). Lints for unfinished code are
 // relaxed until each feature is implemented; remove the allow then.
 #[allow(unused, clippy::all, clippy::pedantic)]
 pub mod academic_calendar;
