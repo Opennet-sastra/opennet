@@ -9,18 +9,19 @@ publish = false
 build = "build.rs"
 
 [dependencies]
-# Pinned to a commit until sastrakit tags v0.1.0; then switch to `tag = "v0.1.0"`.
-sastrakit = { git = "https://github.com/Opennet-sastra/sastrakit", rev = "e3d2d35f2db3736a37a9ee380159765b6153a1c9" }
-# On-device captcha OCR for the sastrakit test screen.
-sastrakit-captcha = { git = "https://github.com/Opennet-sastra/sastrakit", rev = "e3d2d35f2db3736a37a9ee380159765b6153a1c9" }
+# TEMPORARY fork pin until the PR lands in Opennet-sastra/sastrakit; then switch back to
+# `git = "https://github.com/Opennet-sastra/sastrakit"` (and a `tag = "v0.1.0"` once tagged).
+sastrakit = { git = "https://github.com/ShrikrishnaKumaran/project-opensource", rev = "1a20ce024eae8aef14a97fc235b3b21cb423fc53", features = ["os-vault"] }
+# On-device captcha OCR used as the sign-in captcha solver (same TEMPORARY fork pin).
+sastrakit-captcha = { git = "https://github.com/ShrikrishnaKumaran/project-opensource", rev = "1a20ce024eae8aef14a97fc235b3b21cb423fc53" }
 async-trait = "0.1"
 dioxus = { version = "=0.7.10", features = ["mobile", "router"] }
 base64 = "0.22"
 log = "0.4"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-# Timer for the map's route replay; already in the tree via dioxus-desktop's runtime.
-tokio = { version = "1", default-features = false, features = ["time"] }
+# Timer for the map's route replay and the sastrakit event channel; already in the tree via dioxus-desktop's runtime.
+tokio = { version = "1", default-features = false, features = ["time", "sync"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
 android_logger = "0.14"
@@ -30,7 +31,7 @@ env_logger = "0.11"
 
 # To work on sastrakit and the app at the same time, uncomment this and point
 # it at your local checkout of the library:
-# [patch."https://github.com/Opennet-sastra/sastrakit"]
+# [patch."https://github.com/ShrikrishnaKumaran/project-opensource"]
 # sastrakit = { path = "../sastrakit/crates/sync" }
 
 [lints.rust]
