@@ -7,6 +7,7 @@
 | [friends-timetable.md](friends-timetable.md) | Friends' timetables via the parent portal: design and build plan. |
 | [materialhub.md](materialhub.md) | MaterialHub as an in-app tab with an on-device cache: plan only. |
 | [captcha-onnx-android.md](captcha-onnx-android.md) | How ONNX Runtime is bundled into the APK so captcha auto-solve works on phones. |
+| [releasing.md](releasing.md) | How releases are built and published by GitHub Actions, and Android signing setup. |
 
 **Conventions**
 
