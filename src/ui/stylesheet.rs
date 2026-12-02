@@ -11,8 +11,8 @@ use dioxus::prelude::*;
 use super::layout::{crash_screen, offline_banner, screen, shell, tab_bar, toast_host, top_bar};
 use super::patterns::theme_mode_picker;
 use super::primitives::{
-    banner, button, card, empty_state, grid, icon, list_row, section, section_header, spinner,
-    stack, text, toast,
+    banner, button, card, confirm_dialog, empty_state, grid, icon, list_row, section,
+    section_header, sheet, spinner, stack, text, text_field, toast,
 };
 use super::theme::css::theme_css;
 
@@ -55,6 +55,9 @@ const PARTS: &[&str] = &[
     empty_state::CSS,
     banner::CSS,
     toast::CSS,
+    text_field::CSS,
+    sheet::CSS,
+    confirm_dialog::CSS,
     // patterns
     theme_mode_picker::CSS,
     // layout
