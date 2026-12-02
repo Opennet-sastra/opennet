@@ -23,7 +23,8 @@ whenever a feature is added, planned, changed or dropped.
 | 4 | Offline campus map + "which building am I in" | 🧪 | [campus-map.md](docs/campus-map.md) |
 | 5 | Friends on the map (live presence) | 📋 (demo data only) | [campus-map.md](docs/campus-map.md#limitations-and-next-steps) |
 | 6 | Friends' timetables | 📋 | [friends-timetable.md](docs/friends-timetable.md) |
-| 7 | Data kept between launches | 📋 (needs sastrakit) | — |
+| 7 | Data kept between launches | 🔨 (sastrakit store opened at startup; features read it as they land) | [auth.md](docs/features/auth.md) |
+| 7a | Sign in, session redirect, sign out | 🧪 (untested against the live portal) | [auth.md](docs/features/auth.md) |
 | 8 | Privacy controls (ghost mode, hide, requests) | 📋 later | — |
 | 9 | Release builds (Android + desktop) | 📋 | — |
 | 10 | Code cleanup: feature-folder layout | ✅ | [README](README.md#project-layout) |

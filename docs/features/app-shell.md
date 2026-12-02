@@ -1,7 +1,7 @@
 # App shell + design system
 
 Status: shell live. `main.rs` launches `AppRoot`. Done: theme (palettes, tokens, Light/Dark/Auto saved to a file), router + `AppShell`, `TabBar`, `TopBar`, `Screen`, toasts, `OfflineBanner`, `CrashScreen`, `back_nav`, and the primitives Text, Icon, Stack, Grid, Card, Section, SectionHeader, ListRow, Button, Spinner, EmptyState, Banner, Toast, plus `ThemeModePicker`. Every route renders a placeholder from `src/screens.rs` until its feature lands.
-Not yet: auth redirect, Android back wiring, foreground refresh, `PullRefresh`, and the remaining primitives/patterns (still `todo!()`).
+Auth redirect is wired (`auth::logic::session_redirect` in `AppShell`); TextField, Sheet and ConfirmDialog are implemented (no focus trap or scroll lock yet). Not yet: Android back wiring, foreground refresh, `PullRefresh`, and the remaining primitives/patterns (still `todo!()`).
 Deviation: the TabBar sits in flow under the screen (flex column) instead of `position: fixed`, so content never needs tab-bar bottom padding.
 
 ## Purpose

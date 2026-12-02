@@ -3,10 +3,11 @@
 How a student signs in to the student portal, how the session is kept alive
 and re-established, and what the app does when that fails.
 
-> Status: **reference notes plus decisions.** This records the agreed
-> behaviour (per user spec) and behaviour worth matching from a reference
-> implementation, and compares both with what opennet does today. No code
-> here. opennet already has a working login.
+> Status: **sign-in built, awaiting live-portal testing.** This records the
+> agreed behaviour (per user spec) and behaviour worth matching from a
+> reference implementation, and compares both with what opennet does today.
+> Code: `src/features/auth/` (login screen, session redirect, hard-failure
+> dialog, sign out). Not yet: pull-to-refresh, parent DOB entry, deep links.
 
 ---
 
@@ -229,29 +230,40 @@ in the auth flow.
 
 ## Gap vs our current implementation
 
-What opennet had before the migration: `src/features/auth/` (form state and
-actions, now removed) called `SyncService::login_and_sync` and
-`Storage::clear_session`. The working example of the new API is `src/kit_test.rs`. sastrakit `Storage` lives **only in memory**.
+What opennet does now (`src/features/auth/`):
+
+- `AppRoot` opens one `Sastrakit` at startup (`OsVault` + on-device OCR solver)
+  and provides it as `AuthState` context. If opening fails, a full-screen
+  error replaces the router.
+- Signed out, every route inside the shell redirects to Login; signed in,
+  Login redirects to Home (both `replace`).
+- Login: register number (last one prefilled, stored in plain app storage),
+  password with show/hide, Sign in with busy state. No captcha field. Errors
+  come from typed variants (`logic::LoginFailure`).
+- After sign-in a background sync runs (`spawn_forever`, not tied to the screen).
+  `Event::CredentialsInvalid` shows the mandatory dialog with **Log out**.
+- Settings → Sign out calls `kit.logout()`, `OsVault::forget()`, then opens a
+  fresh vault and kit. Settings → Developer → Sync status is a debug view.
 
 | Idea | We have it? | Worth adding? |
 |---|---|---|
-| Captcha fetch + OCR prefill | **Yes** (on-device ONNX, manual fallback) | n/a |
-| New captcha after a failed login | **Yes** | n/a |
-| Clear login error messages | **Yes** (sastrakit `DomainError::Auth` texts) | Make them show inline instead of only in the status line |
-| Double-submit guard | **Yes** (`is_loading`) | n/a |
+| Captcha fetch + OCR | **Yes** (on-device, no UI) | n/a |
+| New captcha after a failed login | **Yes** (sastrakit retries internally) | n/a |
+| Clear login error messages | **Yes** (typed variants, inline banner) | Done |
+| Double-submit guard | **Yes** (busy state) | n/a |
 | Password redacted in `Debug` | **Yes** (sastrakit) | n/a |
-| Typed errors (expired / hard auth failure / transient) | No. `DomainError` has no expiry variant | **Yes, in progress in sastrakit** (per user spec) |
-| Expiry detection | No. `fetch_portal_data` swallows every per-page error (`unwrap_or_default` / `.ok()`), so an expired session gives **empty data that overwrites good data** | **Yes, critical.** Covered by the sastrakit typed-error work |
-| Silent background re-login | No | **Yes, in sastrakit** (per user spec) |
-| Session + credential persistence across restarts | No (`Storage` is in-memory) | **Yes, in sastrakit** (per user spec) |
-| Offline-first cached portal data | No | **Yes, in sastrakit** (per user spec) |
-| Fetch priority order / background refresh | No (`login_and_sync` waits for every page) | **Yes, in sastrakit** (per user spec) |
-| Hard-failure dialog with "Log out" | No | **Yes, app side.** The only re-auth UI |
+| Typed errors (expired / hard auth failure / transient) | **Yes** (`Error::Portal(..)`, `ErrorKind`, `Event::CredentialsInvalid`) | Done in sastrakit |
+| Expiry detection | **Yes** (sastrakit reports per-resource failures; stored data is kept) | Done in sastrakit |
+| Silent background re-login | **Yes** (inside `sync`) | Done in sastrakit |
+| Session + credential persistence across restarts | **Yes** (SQLite + `OsVault`) | Done in sastrakit |
+| Offline-first cached portal data | **Yes** (store opened at startup) | Features read it as they land |
+| Fetch priority order / background refresh | **Yes** (`SYNC_PRIORITY`) | Done in sastrakit |
+| Hard-failure dialog with "Log out" | **Yes** (`CredentialsDialog`, in the shell) | Done; test with a changed password |
 | Pull-to-refresh calling sastrakit refresh | No (no private-data refresh in `app.rs`) | **Yes, app side** |
-| Logout tells sastrakit to wipe persisted secrets and cache | n/a (nothing persisted yet) | **Required** once persistence lands |
-| Captcha fetch dedupe / timeout / retry (login form) | Partial | Yes, cheap |
-| Inline "Retry" when the captcha fails | Partial (status text only) | Yes |
-| Password show/hide toggle | No | Yes, cheap |
+| Logout tells sastrakit to wipe persisted secrets and cache | **Yes** (`logout()` then `OsVault::forget()`) | Done |
+| Captcha fetch dedupe / timeout / retry (login form) | n/a (no captcha UI) | No |
+| Inline "Retry" when the captcha fails | n/a (Sign in again retries) | No |
+| Password show/hide toggle | **Yes** | Done |
 | 5-box segmented captcha input | No (single field) | Optional. A single field is fine because OCR fills it |
 | Password 8-character limit | No | Only after checking the portal's real limit |
 | Degree / programme picker | No | Only when a feature needs it |
