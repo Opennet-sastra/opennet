@@ -12,10 +12,10 @@ pub enum AttendanceError {
     NotAvailable,    // portal says "details not found" (start of semester)
 }
 
-/// Builds a snapshot from an already-fetched `sastrakit_legacy::PortalData`
+/// Builds a snapshot from an already-fetched `sastrakit::Sastrakit`
 /// (attendance + absent_hours); `days`/`cumulative` stay empty until sastrakit grows them.
 pub fn snapshot_from_portal(
-    data: &sastrakit_legacy::PortalData,
+    data: &sastrakit::Sastrakit,
     fetched_at_unix: i64,
 ) -> AttendanceSnapshot {
     todo!()
@@ -24,14 +24,14 @@ pub fn snapshot_from_portal(
 /// Fetches the hour-wise day grid. MISSING FROM SASTRAKIT: needs a
 /// `scrape_hourwise_attendance` in sastrakit; until then returns Ok(vec![]).
 pub async fn fetch_hourwise(
-    session: &sastrakit_legacy::Session,
+    session: &sastrakit::Sastrakit,
 ) -> Result<Vec<DayRecord>, AttendanceError> {
     todo!()
 }
 
 /// Fetches the monthly cumulative table. MISSING FROM SASTRAKIT.
 pub async fn fetch_cumulative(
-    session: &sastrakit_legacy::Session,
+    session: &sastrakit::Sastrakit,
 ) -> Result<Vec<CumulativeMonth>, AttendanceError> {
     todo!()
 }

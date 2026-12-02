@@ -15,7 +15,7 @@ pub struct CourseAttempt {
     pub code: String, // normalised: uppercase, no spaces
     pub name: String,
     pub semester: u32, // semester the course belongs to (not the exam session)
-    pub exam: Option<ExamMonth>, // parsed from `GradeRecord.month_year`; None if unparsable
+    pub exam: Option<ExamMonth>, // parsed from `GradeView.exam_session`; None if unparsable
     pub credits: u32,  // 0 = non-credit course (excluded from GPA)
     pub grade: Grade,
     pub cia: Option<u32>, // internal mark printed next to the grade, if numeric
@@ -26,7 +26,7 @@ pub struct CourseAttempt {
 pub struct SemesterResult {
     pub semester: u32,
     pub attempts: Vec<CourseAttempt>, // every attempt belonging to this semester
-    pub portal_sgpa: Option<f32>,     // as published (`GpaSummary.sgpa_list`)
+    pub portal_sgpa: Option<f32>,     // as published (`SemesterResultView.sgpa`)
     pub computed_sgpa: Option<f32>,   // `logic::gpa::sgpa` over this semester
     pub credits_registered: u32,      // sum of credits of counted courses (latest attempt each)
     pub credits_earned: u32,          // same, passed courses only
@@ -42,7 +42,7 @@ impl SemesterResult {
 /// Where the headline CGPA came from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CgpaSource {
-    Portal,   // `GpaSummary.cgpa` parsed successfully
+    Portal,   // `SemesterResultView.cgpa` parsed successfully
     Computed, // fallback from grade records
 }
 
@@ -61,7 +61,7 @@ pub struct GradeDistribution {
     pub max_count: u32, // for bar scaling; >= 1
 }
 
-/// Everything the CGPA screen and the Home tile need, derived from `PortalData`.
+/// Everything the CGPA screen and the Home tile need, derived from sastrakit reads.
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct CgpaSnapshot {
     pub semesters: Vec<SemesterResult>, // ascending semester

@@ -7,7 +7,6 @@
 //!   the matching primitive from `primitives`.
 //! - Screens are wrapped in `layout::Screen`, never a bare `div`.
 
-
 // Design system skeleton (`todo!()` bodies); lints relaxed until implemented.
 #[allow(unused, clippy::all, clippy::pedantic)]
 pub mod layout;

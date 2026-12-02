@@ -1,6 +1,6 @@
 //! Normalise portal grade rows into attempts and resolve re-attempts.
 
-use sastrakit_legacy::GradeRecord;
+use sastrakit::GradeView;
 
 use crate::features::cgpa::model::{CourseAttempt, ExamMonth};
 
@@ -15,7 +15,7 @@ pub fn normalize_code(_raw: &str) -> String {
 }
 
 /// Convert one portal row; cia is kept only if numeric.
-pub fn from_record(_r: &GradeRecord) -> CourseAttempt {
+pub fn from_record(_r: &GradeView) -> CourseAttempt {
     todo!()
 }
 

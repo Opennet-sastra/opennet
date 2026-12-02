@@ -2,12 +2,12 @@
 //! Per user spec the app never fetches, retries, persists or diffs portal data;
 //! sastrakit's sync engine does, and reports what changed (see "Needs from sastrakit").
 
-use sastrakit_legacy::PortalData;
+use sastrakit::Sastrakit;
 
 use super::model::{CourseMarks, MarksChange};
 
-/// Courses from cached `PortalData.marks` (`logic::parse::group`). Cheap; call from a memo.
-pub fn courses(_portal: &PortalData) -> Vec<CourseMarks> {
+/// Courses from cached `Sastrakit::internal_marks` (`logic::parse::group`). Cheap; call from a memo.
+pub fn courses(_portal: &Sastrakit) -> Vec<CourseMarks> {
     todo!()
 }
 

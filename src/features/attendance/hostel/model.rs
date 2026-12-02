@@ -1,6 +1,6 @@
-//! Hostel attendance types. Hostel details reuse `sastrakit_legacy::HostelDetails`.
+//! Hostel attendance types. Hostel details reuse `sastrakit::HostelView`.
 
-pub use sastrakit_legacy::HostelDetails;
+pub use sastrakit::HostelView as HostelDetails;
 
 use crate::features::attendance::model::LocalDate;
 

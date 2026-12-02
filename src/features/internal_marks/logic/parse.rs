@@ -1,6 +1,6 @@
-//! Turn sastrakit `InternalMark` rows into per-course marks.
+//! Turn sastrakit `InternalMarkView` rows into per-course marks.
 
-use sastrakit_legacy::InternalMark;
+use sastrakit::InternalMarkView;
 
 use crate::features::internal_marks::model::{ComponentKind, CourseKind, CourseMarks, MarkValue};
 
@@ -33,11 +33,11 @@ pub fn course_kind(_name: &str, _kinds: &[ComponentKind]) -> CourseKind {
 }
 
 /// True for table header rows leaking from the portal ("Sub Code", "Component").
-pub fn is_header_row(_row: &InternalMark) -> bool {
+pub fn is_header_row(_row: &InternalMarkView) -> bool {
     todo!()
 }
 
 /// Group rows by normalised course code, skip headers/blank codes, compute totals.
-pub fn group(_rows: &[InternalMark]) -> Vec<CourseMarks> {
+pub fn group(_rows: &[InternalMarkView]) -> Vec<CourseMarks> {
     todo!()
 }

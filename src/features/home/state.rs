@@ -1,7 +1,7 @@
 //! Reactive home state: one memo over the shared portal/public signals, plus small async bits.
 
 use dioxus::prelude::*;
-use sastrakit_legacy::{PortalData, PublicData};
+use sastrakit::Sastrakit;
 
 use super::model::{HomePrefs, HomeSummary};
 
@@ -18,11 +18,8 @@ pub struct HomeState {
     pub refreshing: Signal<bool>,
 }
 
-/// Create home state from the app-wide data signals (cache-first, no blocking fetch).
-pub fn use_home_state(
-    _portal: ReadSignal<PortalData>,
-    _public: ReadSignal<PublicData>,
-) -> HomeState {
+/// Create home state from the app-wide `Sastrakit` handle (cache-first, no blocking fetch).
+pub fn use_home_state(_kit: Sastrakit) -> HomeState {
     todo!()
 }
 

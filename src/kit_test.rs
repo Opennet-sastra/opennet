@@ -50,11 +50,16 @@ fn open_kit() -> Result<Sastrakit, String> {
     let dir = crate::ui::theme::prefs::data_dir()
         .ok_or("no app data dir")?
         .join("sastrakit");
-    Sastrakit::open(KitConfig::new(dir), Arc::new(TestVault), Arc::new(OcrSolver))
-        .map_err(|e| e.to_string())
+    Sastrakit::open(
+        KitConfig::new(dir),
+        Arc::new(TestVault),
+        Arc::new(OcrSolver),
+    )
+    .map_err(|e| e.to_string())
 }
 
 /// One line per resource: name, status, rows.
+#[allow(clippy::map_unwrap_or)] // pre-existing; newer clippy flags it
 fn status_lines(kit: &Sastrakit) -> Vec<(String, String, String)> {
     kit.sync_status()
         .map(|rows| {

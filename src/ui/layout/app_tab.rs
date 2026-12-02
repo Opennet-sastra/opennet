@@ -56,7 +56,7 @@ impl AppTab {
 }
 
 /// Facts about the signed-in student that change which tabs exist
-/// (derived from sastrakit `PortalData`, e.g. first-years without attendance yet).
+/// (derived from sastrakit reads, e.g. first-years without attendance yet).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct TabVisibility {
     /// Attendance data exists for this student.

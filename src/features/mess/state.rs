@@ -2,7 +2,7 @@
 //! sheet share one snapshot. Cache-first: first paint never waits on IO.
 
 use dioxus::prelude::*;
-use sastrakit_legacy::PortalData;
+use sastrakit::Sastrakit;
 
 use super::model::{
     LocalDate, LocalDateTime, MessCardState, MessId, MessInfo, MessMenu, MessPrefs, WeekParity,
@@ -32,7 +32,7 @@ pub struct MessState {
 
 /// Creates and provides the state; loads cache, then refreshes in the
 /// background when the mess is known. Call once near the app root.
-pub fn use_mess_provider(service: MessService, portal: ReadSignal<PortalData>) -> MessState {
+pub fn use_mess_provider(service: MessService, portal: Sastrakit) -> MessState {
     todo!()
 }
 
