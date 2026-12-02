@@ -40,6 +40,8 @@ Excluded: the club/event feed and fee-due merging. Fee dates belong to the fees 
 
 ## Supabase schema (proposal)
 
+> Applied version: [`supabase/migrations/20261202000000_academic_calendar.sql`](../../supabase/migrations/20261202000000_academic_calendar.sql). It differs from the proposal below in three ways: `updated_at` is set by triggers, every child insert/update/delete bumps `calendars.updated_at` (so `calendar_revisions` reads that one column), and RLS allows `select` only, with writes revoked from `anon`/`authenticated`.
+
 Rules:
 
 - Anon access is read-only through RLS (`select` only). Writes go through the dashboard or the service role.
