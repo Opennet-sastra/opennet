@@ -98,7 +98,7 @@ requests, and how often location is polled or shared.
 ## 9. Release builds ✅
 
 Bumping `version` in `Cargo.toml` on `main` builds the Android APK, the
-Windows zip and the Linux tarball (ONNX Runtime included) and publishes them
+Windows zip and the Linux tarball and publishes them
 as a GitHub Release. See [releasing.md](docs/releasing.md).
 - Next: add the Android signing key so updates install over old versions,
   and set the Supabase variables so calendar and mess data load.
