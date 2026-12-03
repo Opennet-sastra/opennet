@@ -35,6 +35,7 @@ pub enum IconName {
     Moon,
     Contrast,
     Compass,
+    Plus,
 }
 
 /// Full circle of radius `r` at (cx, cy) as a path fragment.
@@ -86,6 +87,7 @@ impl IconName {
             Self::Moon => "M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z",
             Self::Contrast => concat!(circle!("12", "12", "10", "20"), "M12 2v20M12 7h5M12 12h7M12 17h5"),
             Self::Compass => concat!(circle!("12", "12", "10", "20"), "M16.24 7.76l-2.12 6.36-6.36 2.12 2.12-6.36z"),
+            Self::Plus => "M12 5v14M5 12h14",
         }
     }
 }

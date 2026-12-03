@@ -32,44 +32,49 @@ pub struct Palette {
 }
 
 impl Palette {
-    /// Light-mode palette.
+    /// Light-mode palette: Sage (handoff `UI/UI-HANDOFF.md`).
+    /// Blue alternative: bg #F3F8FD, surface #FFFFFF, surface_alt #E4EEF8,
+    /// primary #355982, on_primary #FFFFFF, text #223A5E, text_secondary
+    /// #355982, text_muted #506887, border #D0E1F2.
     pub const fn light() -> Self {
         Self {
-            bg: "#f3f4f9",
-            surface: "#fdfdff",
-            surface_alt: "#e9ebf3",
-            primary: "#0f7a66",
-            on_primary: "#f4fffc",
-            text: "#161a2e",
-            text_secondary: "#4d5370",
-            text_muted: "#80869f",
-            border: "#dfe2ec",
-            success: "#15803d",
-            warning: "#a35a06",
-            danger: "#c92a2a",
-            info: "#2459d6",
-            scrim: "rgba(14, 17, 36, 0.45)",
+            bg: "#E3EED4",
+            surface: "#F8FBF2",
+            surface_alt: "#D3E1CC",
+            primary: "#375534",
+            on_primary: "#F8FBF2",
+            text: "#0F2A1D",
+            text_secondary: "#375534",
+            text_muted: "#4A6650",
+            border: "#AEC3B0",
+            success: "#146C35",
+            warning: "#875000",
+            danger: "#B42323",
+            info: "#1F4FC0",
+            scrim: "rgba(15, 42, 29, 0.45)",
         }
     }
 
-    /// Dark-mode palette (default): deep navy with a mint accent, the
-    /// SASTRAnet look.
+    /// Dark-mode palette (default): Sage dark.
+    /// Blue alternative: bg #06141B, surface #11212D, surface_alt #253745,
+    /// primary #CCD0CF, on_primary #06141B, text #E8ECEB, text_secondary
+    /// #B6C1C3, text_muted #9BA8AB, border #253745.
     pub const fn dark() -> Self {
         Self {
-            bg: "#191a2f",
-            surface: "#20243d",
-            surface_alt: "#2a2f4e",
-            primary: "#93e8d3",
-            on_primary: "#0d2a24",
-            text: "#f3f4fa",
-            text_secondary: "#a6abc6",
-            text_muted: "#7177a0",
-            border: "#2f3456",
-            success: "#4ade9b",
-            warning: "#fcd34d",
-            danger: "#f87171",
-            info: "#7db4ff",
-            scrim: "rgba(6, 7, 18, 0.62)",
+            bg: "#051F20",
+            surface: "#0B2B26",
+            surface_alt: "#163832",
+            primary: "#8EB69B",
+            on_primary: "#051F20",
+            text: "#DAF1DE",
+            text_secondary: "#A9CBB3",
+            text_muted: "#86A892",
+            border: "#235347",
+            success: "#4ADE9B",
+            warning: "#FCD34D",
+            danger: "#FF8A8A",
+            info: "#7DB4FF",
+            scrim: "rgba(2, 12, 12, 0.62)",
         }
     }
 }

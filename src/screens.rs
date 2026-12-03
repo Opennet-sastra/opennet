@@ -11,7 +11,7 @@ use crate::features::auth::ui::SignOutSection;
 use crate::features::campus_map;
 use crate::features::student_details::ui::DetailsSection;
 use crate::ui::layout::{Route, Screen, TopBar};
-use crate::ui::primitives::{Button, ButtonVariant, Card, EmptyState, IconName, ListRow, Section};
+use crate::ui::primitives::{Card, EmptyState, IconName, ListRow, Section};
 use crate::ui::ThemeModePicker;
 
 /// Placeholder body for a screen whose feature is not built yet.
@@ -71,65 +71,28 @@ pub fn NotFound(segments: Vec<String>) -> Element {
 #[component]
 pub fn Home() -> Element {
     rsx! {
-        TabRoot {
-            title: "Home",
-            icon: IconName::Home,
-            blurb: "Today's classes, attendance and quick links will live here.",
-            actions: rsx! {
-                Button {
-                    icon: IconName::Bell,
-                    aria_label: "Updates",
-                    variant: ButtonVariant::Ghost,
-                    onclick: move |_| { navigator().push(Route::Updates {}); },
-                }
-                Button {
-                    icon: IconName::User,
-                    aria_label: "Profile",
-                    variant: ButtonVariant::Ghost,
-                    onclick: move |_| { navigator().push(Route::Profile {}); },
-                }
-            },
-        }
+        crate::features::home::HomeScreen {}
     }
 }
 
 #[component]
 pub fn Timetable() -> Element {
     rsx! {
-        TabRoot { title: "Timetable", icon: IconName::Clock, blurb: "Your weekly class schedule, day by day." }
+        crate::features::timetable::TimetableScreen {}
     }
 }
 
 #[component]
 pub fn Attendance() -> Element {
     rsx! {
-        TabRoot {
-            title: "Attendance",
-            icon: IconName::Chart,
-            blurb: "Course-wise attendance, bunk planner and hostel logs.",
-        }
+        crate::features::attendance::ui::AttendanceScreen {}
     }
 }
 
 #[component]
 pub fn CampusMap() -> Element {
-    let mut open = use_signal(|| false);
-    if open() {
-        return rsx! {
-            campus_map::CampusMap { on_close: move |()| open.set(false) }
-        };
-    }
     rsx! {
-        Screen {
-            header: rsx! { TopBar { title: "Campus map" } },
-            EmptyState {
-                icon: IconName::Map,
-                title: "Find your way around campus",
-                message: "Offline map with live building detection.",
-                action_label: "Open map",
-                on_action: move |()| open.set(true),
-            }
-        }
+        campus_map::CampusMap {}
     }
 }
 

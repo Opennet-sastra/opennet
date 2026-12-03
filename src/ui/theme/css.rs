@@ -125,7 +125,7 @@ mod tests {
     #[test]
     fn theme_css_has_every_mode() {
         let css = theme_css();
-        assert!(css.contains("--c-bg:#191a2f"));
+        assert!(css.contains("--c-bg:#051F20"));
         assert!(css.contains("[data-theme=\"light\"]"));
         assert!(css.contains("prefers-color-scheme: light"));
         assert!(css.contains("--space-lg:16px"));

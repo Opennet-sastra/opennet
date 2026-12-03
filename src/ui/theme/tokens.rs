@@ -24,10 +24,10 @@ pub enum Space {
 pub enum Radius {
     /// 6px — inputs, small chips.
     Sm,
-    /// 12px — cards, list groups.
+    /// 20px — cards, list groups.
     #[default]
     Md,
-    /// 20px — sheets, large cards.
+    /// 28px — sheets.
     Lg,
     /// fully rounded — pills, avatars.
     Full,
@@ -45,9 +45,9 @@ pub enum FontSize {
     Md,
     /// 18px — section headings.
     Lg,
-    /// 22px — screen titles.
+    /// 32px — screen titles.
     Xl,
-    /// 32px — big numbers (stat tiles, CGPA).
+    /// 40px — big numbers (stat tiles, CGPA).
     Display,
 }
 
@@ -116,8 +116,8 @@ impl Radius {
     pub const fn css(self) -> &'static str {
         match self {
             Self::Sm => "6px",
-            Self::Md => "12px",
-            Self::Lg => "20px",
+            Self::Md => "20px",
+            Self::Lg => "28px",
             Self::Full => "9999px",
         }
     }
@@ -143,8 +143,8 @@ impl FontSize {
             Self::Sm => 13,
             Self::Md => 15,
             Self::Lg => 18,
-            Self::Xl => 22,
-            Self::Display => 32,
+            Self::Xl => 32,
+            Self::Display => 40,
         }
     }
 

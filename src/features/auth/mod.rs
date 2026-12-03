@@ -10,6 +10,7 @@
 //!
 //! Design: [docs/features/auth.md](../../../docs/features/auth.md).
 
+pub mod accounts;
 pub mod logic;
 pub mod service;
 pub mod state;

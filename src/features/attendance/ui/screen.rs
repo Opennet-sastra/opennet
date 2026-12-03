@@ -2,11 +2,149 @@
 
 use dioxus::prelude::*;
 
-/// Layout: banners -> SummaryCard -> BunkCard -> ViewModeToggle ->
-/// CourseList | DayList; ActionMenu floating; sheets mounted on demand.
-/// States: Loading (Skeleton cards), Ready, Refreshing (content + spinner),
-/// Failed with no cache (EmptyState + Retry), empty portal list (EmptyState).
+use super::banners::AttendanceBanners;
+use super::bunk_card::BunkCard;
+use super::course_list::CourseList;
+use super::summary_card::SummaryCard;
+use super::view_mode_toggle::ViewModeToggle;
+use crate::features::attendance::logic;
+use crate::features::attendance::model::{AttendanceRecord, ViewMode};
+use crate::features::attendance::service::{self, AttendanceError};
+use crate::features::auth::use_auth;
+use crate::ui::layout::{Screen, TopBar};
+use crate::ui::primitives::{Card, EmptyState, IconName, Skeleton, Stack};
+use crate::ui::theme::{Space, Tone};
+
+/// "03 Dec, 14:05" in local time.
+fn when(unix: i64) -> String {
+    chrono::DateTime::from_timestamp(unix, 0).map_or_else(
+        || "an earlier sync".to_string(),
+        |t| {
+            t.with_timezone(&chrono::Local)
+                .format("%d %b, %H:%M")
+                .to_string()
+        },
+    )
+}
+
+/// Layout: stale Banner -> SummaryCard -> BunkCard -> ViewModeToggle ->
+/// CourseList | Hour-wise EmptyState.
+/// States: Loading (Skeleton), Ready, stale (content + warning Banner),
+/// Failed with no cache (EmptyState + Retry), no rows (EmptyState).
 #[component]
 pub fn AttendanceScreen() -> Element {
-    todo!()
+    let auth = use_auth();
+    let mut courses = use_signal(Vec::<AttendanceRecord>::new);
+    let mut syncing = use_signal(|| true);
+    let mut error = use_signal(|| None::<AttendanceError>);
+    let mut stale_since = use_signal(|| None::<String>);
+    let mut mode = use_signal(ViewMode::default);
+
+    let mut load = move |force: bool| {
+        let Some(kit) = auth.kit() else {
+            error.set(Some(AttendanceError::NoSession));
+            syncing.set(false);
+            return;
+        };
+        if let Ok(rows) = service::read_courses(&kit) {
+            courses.set(rows);
+        }
+        syncing.set(true);
+        spawn(async move {
+            let result = service::sync(&kit, force).await;
+            match service::read_courses(&kit) {
+                Ok(rows) => courses.set(rows),
+                Err(e) => error.set(Some(e)),
+            }
+            let status = service::portal_status(&kit);
+            let failed = result.is_err() || status.failed;
+            if let Err(e) = result {
+                error.set(Some(e));
+            } else if !failed {
+                error.set(None);
+            }
+            stale_since.set(failed.then(|| {
+                status
+                    .last_success_at
+                    .map_or_else(|| "an earlier sync".to_string(), when)
+            }));
+            syncing.set(false);
+        });
+    };
+    use_hook(move || load(false));
+
+    let target = logic::DEFAULT_TARGET; // TODO(attendance): user-settable target.
+    let views = logic::unadjusted_courses(&courses.read());
+    let summary = logic::summarize_courses(&views);
+    let has_rows = !views.is_empty();
+
+    let body = if !has_rows && syncing() {
+        rsx! {
+            Stack { gap: Space::Md,
+                Card { Skeleton { height: 96, lines: 2 } }
+                Card { Skeleton { height: 20, lines: 4 } }
+                Card { Skeleton { height: 20, lines: 6 } }
+            }
+        }
+    } else if !has_rows {
+        let (title, message) = match error() {
+            Some(AttendanceError::NoSession) => (
+                "Sign in to see attendance",
+                "Your portal session isn't available.".to_string(),
+            ),
+            Some(e) => (
+                "Couldn't load attendance",
+                format!("Check your connection and try again. ({e:?})"),
+            ),
+            None => (
+                "No attendance yet",
+                "Nothing has been posted for this semester.".to_string(),
+            ),
+        };
+        let tone = if error().is_some() {
+            Tone::Danger
+        } else {
+            Tone::Neutral
+        };
+        rsx! {
+            EmptyState {
+                icon: IconName::Chart,
+                title,
+                message,
+                tone,
+                action_label: "Retry",
+                on_action: move |()| load(true),
+            }
+        }
+    } else {
+        rsx! {
+            Stack { gap: Space::Md,
+                AttendanceBanners { stale_since: stale_since(), on_retry: move |()| load(true) }
+                SummaryCard { summary, target }
+                BunkCard { summary, target }
+                ViewModeToggle { mode: mode(), onchange: move |m| mode.set(m) }
+                if mode() == ViewMode::Coursewise {
+                    CourseList { courses: views.clone(), target }
+                } else {
+                    EmptyState {
+                        icon: IconName::Clock,
+                        title: "Hour-wise attendance isn't available yet",
+                    }
+                }
+            }
+        }
+    };
+
+    rsx! {
+        Screen {
+            header: rsx! { TopBar { title: "Attendance" } },
+            refreshing: syncing() && has_rows,
+            on_refresh: move |()| {
+                if !*syncing.peek() {
+                    load(true);
+                }
+            },
+            {body}
+        }
+    }
 }
