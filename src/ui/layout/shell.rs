@@ -10,6 +10,7 @@ use super::toast_host::ToastHost;
 use crate::features::auth::logic::session_redirect;
 use crate::features::auth::ui::{CredentialsDialog, RedirectTo};
 use crate::features::auth::use_auth;
+use crate::features::student_details::ui::DetailsPrompt;
 
 /// Smoothly scrolls the visible screen body back to the top.
 fn scroll_to_top() {
@@ -26,6 +27,8 @@ fn scroll_to_top() {
 ///
 /// - the session redirect to `Route::Login` (`auth::logic::session_redirect`)
 ///   and the hard-failure `CredentialsDialog`.
+/// - the student-details sheet (`DetailsPrompt`), shown once after sign-in
+///   and whenever Settings opens it.
 ///
 /// Not wired yet (each lands with the feature that needs it): Android back via
 /// `back_nav::resolve_back`, and foreground `RefreshRegistry::refresh_all`.
@@ -74,6 +77,7 @@ pub fn AppShell() -> Element {
                 Outlet::<Route> {}
                 ToastHost {}
                 CredentialsDialog {}
+                DetailsPrompt {}
             }
             if is_root {
                 TabBar { tabs: visibility.visible_tabs(), active, onselect }

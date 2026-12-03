@@ -6,6 +6,7 @@
 // Working features (wired into the app today).
 pub mod auth;
 pub mod campus_map;
+pub mod student_details;
 
 // Designed features: skeletons (`todo!()` bodies). Lints for unfinished code are
 // relaxed until each feature is implemented; remove the allow then.

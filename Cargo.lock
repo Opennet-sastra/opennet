@@ -3890,6 +3890,7 @@ dependencies = [
  "android_logger",
  "async-trait",
  "base64 0.22.1",
+ "chrono",
  "dioxus",
  "env_logger",
  "log",
