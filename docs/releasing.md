@@ -46,6 +46,7 @@ The calendar and mess screens read data from Supabase. The project URL and
 anon key are compiled into the app (`option_env!("SUPABASE_URL")`,
 `option_env!("SUPABASE_ANON_KEY")`), so the workflow needs them at build time.
 Builds without them fail in the "Decide whether to release" job.
+Local builds get both from `.cargo/config.toml`; variables set in the environment override it.
 
 Both values are public: every table has row-level security with a
 select-only policy, so the anon key can read but never write. Store them as

@@ -1,0 +1,9 @@
+# Build-time settings for every `cargo build` / `cargo run` / `dx` in this repo.
+#
+# The Supabase project the app talks to (calendar, mess menu, Google sign-in,
+# friends). Both values are public by design: the anon key ships inside every
+# app build, and row level security protects the data. Variables already set in
+# the environment win (CI, or pointing a build at another project).
+[env]
+SUPABASE_URL = "https://bxvjxstnsjuizsieqeuu.supabase.co"
+SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ4dmp4c3Ruc2p1aXpzaWVxZXV1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyMDMxMjEsImV4cCI6MjExMTc3OTEyMX0.UJNCRYQHeY82ZjTzC5XzOnW6pfn9bg_Gw6xnBZob_94"

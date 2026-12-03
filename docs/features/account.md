@@ -35,9 +35,10 @@ rejected refresh token signs out; offline keeps the session.
   audience published (basic scopes only, no verification needed).
 - Supabase: Google provider enabled; redirect URLs `opennet://auth-callback`,
   `http://127.0.0.1:*/auth-callback`.
-- Builds need `SUPABASE_URL` and `SUPABASE_ANON_KEY` **at compile time**
-  (docs/releasing.md). Without them Welcome shows "This build has no Supabase
-  project".
+- `SUPABASE_URL` and `SUPABASE_ANON_KEY` are compiled in. `.cargo/config.toml`
+  sets them for every local build (both are public; real environment variables
+  override, e.g. in CI, see docs/releasing.md). Without them Welcome shows "This
+  build has no Supabase project".
 
 ## Later
 
