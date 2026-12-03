@@ -156,7 +156,19 @@ window.opennetMap = (() => {
   function treePoints(geo) {
     const out = [];
     const edge = geo.features.find((f) => f.properties.kind === "boundary");
-    const shown = (x, y) => !edge || insideRing(x, y, edge.geometry.coordinates[0]);
+    // No trees on buildings or on open ground (pitches, yards, parking, sites).
+    const OPEN = ["pitch", "sports", "bare", "parking", "construction", "water"];
+    const blockers = geo.features
+      .filter((f) => f.geometry.type === "Polygon" &&
+        (f.properties.kind === "building" || (f.properties.kind === "area" && OPEN.includes(f.properties.class))))
+      .map((f) => {
+        const r = f.geometry.coordinates[0];
+        return [r, Math.min(...r.map((c) => c[0])), Math.min(...r.map((c) => c[1])),
+                Math.max(...r.map((c) => c[0])), Math.max(...r.map((c) => c[1]))];
+      });
+    const blocked = (x, y) => blockers.some(([r, x0, y0, x1, y1]) =>
+      x >= x0 && x <= x1 && y >= y0 && y <= y1 && insideRing(x, y, r));
+    const shown = (x, y) => (!edge || insideRing(x, y, edge.geometry.coordinates[0])) && !blocked(x, y);
     const dLat = 10 / 110574, dLon = 10 / (111320 * Math.cos((10.73 * Math.PI) / 180));
     const rnd = (a, b) => { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return v - Math.floor(v); };
     for (const f of geo.features) {
