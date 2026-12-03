@@ -157,7 +157,7 @@ window.opennetMap = (() => {
     const out = [];
     const edge = geo.features.find((f) => f.properties.kind === "boundary");
     // No trees on buildings or on open ground (pitches, yards, parking, sites).
-    const OPEN = ["pitch", "sports", "bare", "parking", "construction", "water"];
+    const OPEN = ["pitch", "sports", "bare", "parking", "construction", "water", "paved", "farm"];
     const blockers = geo.features
       .filter((f) => f.geometry.type === "Polygon" &&
         (f.properties.kind === "building" || (f.properties.kind === "area" && OPEN.includes(f.properties.class))))
@@ -252,7 +252,7 @@ window.opennetMap = (() => {
         // Areas: textured by class; courts get a flat clay colour and a white edge.
         { id: "area-other", type: "fill", source: "campus",
           filter: ["all", ["==", ["get", "kind"], "area"], ["!", ["in", ["get", "class"],
-            ["literal", ["park", "trees", "pitch", "water", "farm", "parking", "bare", "construction"]]]]],
+            ["literal", ["park", "trees", "pitch", "water", "farm", "parking", "bare", "construction", "paved"]]]]],
           paint: { "fill-color": "#dfe7d2", "fill-outline-color": "#c5d1b4" } },
         // Canopy casts a soft shadow down-right, so tree cover reads as raised.
         { id: "area-trees-shadow", type: "fill", source: "campus", filter: area("trees"),
@@ -260,6 +260,9 @@ window.opennetMap = (() => {
         ...[["park", "p-grass"], ["trees", "p-trees"], ["farm", "p-farm"], ["parking", "p-parking"],
             ["bare", "p-bare"], ["water", "p-water"], ["construction", "p-construction"]].map(([cls, img]) => (
           { id: `area-${cls}`, type: "fill", source: "campus", filter: area(cls), paint: { "fill-pattern": img } })),
+        // Cement/concrete aprons (hostel courtyards): flat pale grey with a thin edge.
+        { id: "area-paved", type: "fill", source: "campus", filter: area("paved"),
+          paint: { "fill-color": "#e4e2dd", "fill-outline-color": "#cfccc4" } },
         { id: "area-pitch", type: "fill", source: "campus", filter: ["all", area("pitch"), ["!", court]],
           paint: { "fill-pattern": "p-pitch" } },
         { id: "area-court", type: "fill", source: "campus", filter: court,
