@@ -1,0 +1,7 @@
+{
+  "name": "opennet-map-style-check",
+  "private": true,
+  "type": "module",
+  "scripts": { "check": "node validate.mjs" },
+  "devDependencies": { "@maplibre/maplibre-gl-style-spec": "^24.0.0" }
+}

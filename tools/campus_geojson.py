@@ -26,7 +26,11 @@ buildings that neither layer has: unnamed, class "other", ids "o-<overture id>"
 (stable across rebuilds, so campus-extra can patch them too). One is skipped
 when it overlaps an existing building or is under MIN_DETECTED_M2.
 
-Order: OSM -> new campus-extra features -> detected footprints -> campus-extra
+Tree canopy (tools/data/tree-canopy.geojson, see tools/tree_canopy.py) is added
+as areas of class "trees" (ids "t-<n>", never zones), drawn with a crown texture
+and individual tree icons.
+
+Order: OSM -> new campus-extra features -> detected footprints -> tree canopy -> campus-extra
 patches/replaces (which may target OSM, "x-" or "o-" features).
 
 Map data (c) OpenStreetMap contributors, ODbL 1.0.
@@ -47,6 +51,7 @@ OUT = Path(__file__).resolve().parent.parent / "assets" / "map" / "campus.geojso
 AREA_TAGS = ("leisure", "landuse", "amenity", "sport", "natural", "water")
 EXTRA = OUT.with_name("campus-extra.geojson")
 DETECTED = Path(__file__).resolve().parent / "data" / "overture-buildings.geojson"
+TREES = Path(__file__).resolve().parent / "data" / "tree-canopy.geojson"
 MIN_DETECTED_M2 = 20
 ROUND = 6  # ~0.1 m
 
@@ -326,6 +331,7 @@ def main():
     ap.add_argument("--input", type=Path, help="read this .osm file instead of downloading")
     ap.add_argument("--output", type=Path, default=OUT)
     ap.add_argument("--extra", type=Path, default=EXTRA, help="hand-curated layer merged on top")
+    ap.add_argument("--trees", type=Path, default=TREES, help="tree canopy areas (pass '' to skip)")
     ap.add_argument("--detected", type=Path, default=DETECTED,
                     help="detected building footprints that fill gaps (pass '' to skip)")
     args = ap.parse_args()
@@ -337,6 +343,12 @@ def main():
         fc = add_extra(fc, extra)
     if args.detected and args.detected.is_file():
         fc = add_detected(fc, json.loads(args.detected.read_text()))
+    if args.trees and args.trees.is_file():
+        trees = json.loads(args.trees.read_text())
+        for f in trees["features"]:
+            fc["features"].append({"type": "Feature", "geometry": f["geometry"], "properties": {
+                "id": f["properties"]["id"], "name": "", "kind": "area", "class": "trees", "zone": False}})
+        fc["attribution"] += " · " + trees.get("attribution", "Copernicus Sentinel-2")
     if extra:
         fc = apply_patches(fc, extra)
     args.output.parent.mkdir(parents=True, exist_ok=True)

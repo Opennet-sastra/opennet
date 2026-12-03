@@ -107,6 +107,9 @@ All assets are compiled into the binary with `include_str!` /
 | `assets/map/vendor/fonts/Noto-Sans-Medium-0-255.pbf` | SDF glyphs for labels (Latin range only). |
 | `tools/campus_geojson.py` | Builds `campus.geojson`: OSM + `campus-extra` + detected footprints. |
 | `tools/fetch_overture_buildings.py` | Refreshes the footprint snapshot (needs `duckdb`, slow). |
+| `tools/data/campus.osm` | Frozen OSM snapshot the build uses (`--input`), so rebuilds don't drift with live OSM. |
+| `tools/tree_canopy.py` → `tools/data/tree-canopy.geojson` | Tree canopy from Sentinel-2 NDVI, minus buildings, roads and pitches. |
+| `tools/map-style/` | `npm run check`: validates the style `map.js` builds. **Run it after touching `style()`**: one bad expression blanks the whole map. |
 | `Dioxus.toml` → `[permissions] location` | Android fine-location permission for the WebView. |
 | `src/screens.rs` | the map route renders `CampusMap { on_close }`. |
 | `Cargo.toml` → `tokio` (`time`) | 1 s replay clock. Already in the tree through Dioxus' desktop/mobile runtime. |
@@ -261,11 +264,18 @@ own header and tab bar. It also respects `env(safe-area-inset-*)` for notches.
 GPS options: `enableHighAccuracy: true, maximumAge: 5000, timeout: 30000`.
 
 **Map style layers**, bottom to top: background → campus fill + dashed edge →
-areas (textured by `class`: grass, trees, striped pitches, clay courts, water,
-farm, hatched parking) → walkway glow → road casing + fill (major roads wider
-and amber; width grows with zoom) → tracks and footpaths (dashed) → foot
-bridge → buildings (`fill-extrusion`, coloured by `class`) → highlight →
-accuracy circle → position dot → POI dots → road names → labels (food first).
+areas (textured by `class`; tree canopy has a crown texture and a soft shadow)
+→ walkway glow → roads and paths (casing + fill at **real widths in metres**,
+`ROAD_M`: major 12 m, minor 6 m, track 4 m, path 2.5 m) → foot bridge →
+individual trees (from zoom 16.5) → buildings (`fill-extrusion`, coloured by
+`class`) → highlight → accuracy circle → position dot → POI dots → road names
+→ labels.
+
+Three sources are derived in `map.js` from `campus.geojson` at start-up:
+`trees` (one point per ~10 m inside canopy, deterministic jitter, ~14k),
+`labels` (one point per named place, so big polygons aren't labelled twice)
+and `me`. Label priority: `important: true` places (set in campus-extra),
+then food buildings, other buildings, food pins, areas, other pins.
 
 Textures are tiny canvases drawn in `map.js` (`PATTERNS`) and handed to
 MapLibre on its `styleimagemissing` event, so there are no image files to ship.
@@ -461,6 +471,8 @@ closed way.
 
 - Map data © OpenStreetMap contributors, **ODbL 1.0**. The attribution is
   shown in the map's (compact) attribution control.
+- Tree canopy: derived from Copernicus Sentinel-2 imagery ("contains modified
+  Copernicus Sentinel data"), credited in the attribution string.
 - Detected building footprints: Overture Maps Foundation (**ODbL**), derived
   from Google Open Buildings and Microsoft ML Building Footprints. Credited in
   the same attribution string.

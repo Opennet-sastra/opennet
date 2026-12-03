@@ -74,9 +74,13 @@ window.opennetMap = (() => {
     "p-grass": { bg: "#cfe6b3", draw: (g) => { g.strokeStyle = "#b2d48f"; g.lineWidth = 1.2;
       for (const [x, y] of [[4, 6], [14, 20], [24, 9], [8, 26], [22, 28]]) {
         g.beginPath(); g.moveTo(x, y + 3); g.lineTo(x + 1.5, y); g.moveTo(x + 3, y + 3); g.lineTo(x + 2, y - 0.5); g.stroke(); } } },
-    "p-trees": { bg: "#b4d69a", draw: (g) => { g.fillStyle = "#93c178";
-      for (const [x, y, r] of [[8, 8, 5], [24, 14, 6], [12, 26, 5], [28, 29, 4]]) {
-        g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } } },
+    // Canopy seen from above: overlapping crowns, each shaded dark bottom-right, lit top-left.
+    "p-trees": { bg: "#8fc06e", draw: (g) => {
+      for (const [x, y, r] of [[7, 7, 7], [23, 5, 6], [16, 18, 7.5], [3, 25, 6], [28, 24, 6.5], [-4, 7, 7], [16, -3, 5], [16, 34, 5]]) {
+        g.fillStyle = "#79ad5a"; g.beginPath(); g.arc(x + 1, y + 1.2, r, 0, 7); g.fill();
+        g.fillStyle = "#97c776"; g.beginPath(); g.arc(x, y, r - 0.8, 0, 7); g.fill();
+        g.fillStyle = "#b0d791"; g.beginPath(); g.arc(x - r * 0.3, y - r * 0.3, r * 0.42, 0, 7); g.fill();
+      } } },
     "p-pitch": { bg: "#a7d68f", draw: (g) => { g.fillStyle = "#99cc80"; g.fillRect(0, 0, 16, 32); } },
     "p-water": { bg: "#a9d5f1", draw: (g) => { g.strokeStyle = "#8ec5ea"; g.lineWidth = 1.2;
       for (const y of [8, 24]) { g.beginPath(); g.moveTo(2, y);
@@ -111,15 +115,96 @@ window.opennetMap = (() => {
     "worship", "#b45309", "#64748b"];
   const roadIs = (...c) => ["all", ["==", ["get", "kind"], "road"], ["in", ["get", "class"], ["literal", c]]];
   const zw = (a, b) => ["interpolate", ["exponential", 1.6], ["zoom"], 15, a, 19, b];
-  // Zoom must be the outermost expression, so a per-class width goes inside each stop:
-  // zwBy("major", [a, b], [c, d]) is `major` a→b, everything else c→d.
-  const zwBy = (cls, [a, b], [c, d]) => {
-    const pick = (x, y) => ["match", ["get", "class"], cls, x, y];
-    return ["interpolate", ["exponential", 1.6], ["zoom"], 15, pick(a, c), 19, pick(b, d)];
+  // Widths in real metres: MapLibre's line-width is pixels, and a pixel is
+  // MPP15 m at zoom 15 here (lat 10.73, 512-px tiles), halving per zoom level.
+  const MPP15 = 2.347;
+  const ROAD_M = { major: 12, minor: 6, track: 4, path: 2.5, bridge: 3.5 };
+  const px = (m, z, minPx) => Math.max(minPx, (m / MPP15) * 2 ** (z - 15));
+  // Per-class metre width; zoom stays the outermost expression (MapLibre rule).
+  const metresBy = (extra = 0, minPx = 0.8) => {
+    const at = (z) => ["match", ["get", "class"],
+      ...Object.entries(ROAD_M).flatMap(([c, m]) => [c, px(m + extra, z, minPx)]), px(5 + extra, z, minPx)];
+    return ["interpolate", ["exponential", 2], ["zoom"], 15, at(15), 22, at(22)];
   };
+  const ROAD_SORT = ["match", ["get", "class"], "major", 3, "minor", 2, "track", 1, 0];
+
+  // One tree crown, drawn once and placed by the "trees" layer (top view: shadow, crown, highlight).
+  function addTreeIcon(m) {
+    if (m.hasImage("tree")) return;
+    const c = document.createElement("canvas"); c.width = c.height = 64;
+    const g = c.getContext("2d");
+    g.fillStyle = "rgba(40,70,30,0.28)"; g.beginPath(); g.ellipse(35, 37, 26, 24, 0, 0, 7); g.fill();
+    g.fillStyle = "#5f9a43"; g.beginPath(); g.arc(31, 31, 26, 0, 7); g.fill();
+    g.fillStyle = "#79b45a"; g.beginPath(); g.arc(28, 28, 21, 0, 7); g.fill();
+    g.fillStyle = "#9bcf78"; g.beginPath(); g.arc(22, 21, 10, 0, 7); g.fill();
+    m.addImage("tree", g.getImageData(0, 0, 64, 64), { pixelRatio: 2 });
+  }
+
+  function insideRing(x, y, ring) {
+    let hit = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [xi, yi] = ring[i], [xj, yj] = ring[j];
+      if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) hit = !hit;
+    }
+    return hit;
+  }
+
+  // Individual trees scattered (deterministically) inside the canopy areas,
+  // about one per 10 m, so close-up views show trees rather than a flat fill.
+  function treePoints(geo) {
+    const out = [];
+    const dLat = 10 / 110574, dLon = 10 / (111320 * Math.cos((10.73 * Math.PI) / 180));
+    const rnd = (a, b) => { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return v - Math.floor(v); };
+    for (const f of geo.features) {
+      const p = f.properties;
+      if (p.kind !== "area" || p.class !== "trees") continue;
+      const polys = f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates;
+      for (const poly of polys) {
+        let x0 = 180, y0 = 90, x1 = -180, y1 = -90;
+        for (const [x, y] of poly[0]) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+        for (let i = Math.floor(y0 / dLat); i * dLat <= y1; i++) {
+          for (let j = Math.floor(x0 / dLon); j * dLon <= x1; j++) {
+            const y = (i + 0.15 + rnd(i, j) * 0.7) * dLat, x = (j + 0.15 + rnd(j, i) * 0.7) * dLon;
+            if (insideRing(x, y, poly[0]) && !poly.slice(1).some((h) => insideRing(x, y, h))) {
+              out.push({ type: "Feature", properties: { s: 0.75 + rnd(i + 7, j) * 0.5 },
+                         geometry: { type: "Point", coordinates: [x, y] } });
+            }
+          }
+        }
+      }
+    }
+    return { type: "FeatureCollection", features: out };
+  }
+
+  // One label point per named place (area centroid of its largest ring). Labelling
+  // the polygons directly repeats big ones (football ground) across tile edges.
+  function labelPoints(geo) {
+    const ringCentroid = (r) => {
+      let a = 0, x = 0, y = 0;
+      for (let i = 0; i < r.length - 1; i++) {
+        const k = r[i][0] * r[i + 1][1] - r[i + 1][0] * r[i][1];
+        a += k; x += (r[i][0] + r[i + 1][0]) * k; y += (r[i][1] + r[i + 1][1]) * k;
+      }
+      return a ? [[x / (3 * a), y / (3 * a)], Math.abs(a)] : [r[0], 0];
+    };
+    const out = [];
+    for (const f of geo.features) {
+      const p = f.properties, g = f.geometry;
+      if (!p.name || p.kind === "campus" || p.kind === "road" || !(p.zone || p.kind === "poi")) continue;
+      let at;
+      if (g.type === "Point") at = g.coordinates;
+      else {
+        const rings = g.type === "Polygon" ? [g.coordinates[0]] : g.coordinates.map((q) => q[0]);
+        const [c] = rings.map(ringCentroid).sort((u, v) => v[1] - u[1])[0];
+        // concave shapes: fall back to the vertex average if the centroid lands outside
+        at = rings.some((r) => insideRing(c[0], c[1], r)) ? c : centroid(g);
+      }
+      out.push({ type: "Feature", properties: p, geometry: { type: "Point", coordinates: at } });
+    }
+    return { type: "FeatureCollection", features: out };
+  }
 
   function style(geo) {
-    const isZoneLabel = ["all", ["get", "zone"], ["!=", ["get", "kind"], "campus"], ["!=", ["get", "name"], ""]];
     const area = (cls) => ["all", ["==", ["get", "kind"], "area"], ["==", ["get", "class"], cls]];
     const court = ["all", area("pitch"), ["in", ["get", "sport"], ["literal", COURT]]];
     return {
@@ -128,6 +213,8 @@ window.opennetMap = (() => {
       sources: {
         campus: { type: "geojson", data: geo, attribution: geo.attribution },
         me: { type: "geojson", data: EMPTY },
+        trees: { type: "geojson", data: treePoints(geo) },
+        labels: { type: "geojson", data: labelPoints(geo) },
       },
       layers: [
         { id: "bg", type: "background", paint: { "background-color": "#f1efe8" } },
@@ -140,6 +227,9 @@ window.opennetMap = (() => {
           filter: ["all", ["==", ["get", "kind"], "area"], ["!", ["in", ["get", "class"],
             ["literal", ["park", "trees", "pitch", "water", "farm", "parking", "bare", "construction"]]]]],
           paint: { "fill-color": "#dfe7d2", "fill-outline-color": "#c5d1b4" } },
+        // Canopy casts a soft shadow down-right, so tree cover reads as raised.
+        { id: "area-trees-shadow", type: "fill", source: "campus", filter: area("trees"),
+          paint: { "fill-color": "#5d8a45", "fill-opacity": 0.35, "fill-translate": [2, 3] } },
         ...[["park", "p-grass"], ["trees", "p-trees"], ["farm", "p-farm"], ["parking", "p-parking"],
             ["bare", "p-bare"], ["water", "p-water"], ["construction", "p-construction"]].map(([cls, img]) => (
           { id: `area-${cls}`, type: "fill", source: "campus", filter: area(cls), paint: { "fill-pattern": img } })),
@@ -151,28 +241,35 @@ window.opennetMap = (() => {
           paint: { "line-color": "rgba(255,255,255,0.85)", "line-width": zw(0.5, 2) } },
         { id: "area-sports-edge", type: "line", source: "campus", filter: area("sports"),
           paint: { "line-color": "#9ab67c", "line-width": 1 } },
-        // Roads: casing under fill; paths dashed; the student walkways glow amber underneath.
+        // Roads and paths at their real width (ROAD_M): a casing under a clean fill.
+        // Footpaths are pale paving, tracks packed earth. Student walkways glow amber.
         { id: "walkway-glow", type: "line", source: "campus", filter: ["==", ["get", "walkway"], true],
           layout: { "line-cap": "round", "line-join": "round" },
-          paint: { "line-color": "#fbbf24", "line-opacity": 0.55, "line-width": zw(4, 18), "line-blur": 1 } },
-        { id: "road-case", type: "line", source: "campus", filter: roadIs("major", "minor"),
-          layout: { "line-cap": "round", "line-join": "round" },
-          paint: { "line-color": ["match", ["get", "class"], "major", "#d9a54a", "#cfd3d9"],
-                   "line-width": zwBy("major", [3, 20], [1.6, 11]) } },
-        { id: "road", type: "line", source: "campus", filter: roadIs("major", "minor"),
-          layout: { "line-cap": "round", "line-join": "round" },
-          paint: { "line-color": ["match", ["get", "class"], "major", "#ffd98e", "#ffffff"],
-                   "line-width": zwBy("major", [2, 17], [1, 8.5]) } },
-        { id: "track", type: "line", source: "campus", filter: roadIs("track"),
-          layout: { "line-join": "round" },
-          paint: { "line-color": "#c4a77c", "line-width": zw(1, 5), "line-dasharray": [2, 1] } },
-        { id: "path", type: "line", source: "campus", filter: roadIs("path"),
-          layout: { "line-join": "round", "line-cap": "round" },
-          paint: { "line-color": "#8b7355", "line-width": zw(1, 3.5), "line-dasharray": [1.5, 1.2] } },
+          paint: { "line-color": "#fbbf24", "line-opacity": 0.45, "line-width": metresBy(5, 3), "line-blur": 2 } },
+        { id: "road-case", type: "line", source: "campus", filter: roadIs("major", "minor", "track", "path"),
+          layout: { "line-cap": "round", "line-join": "round", "line-sort-key": ROAD_SORT },
+          paint: { "line-color": ["match", ["get", "class"], "major", "#d6a24c", "track", "#d2bd99", "path", "#d5c9b3", "#cdd2d9"],
+                   "line-width": metresBy(1.6, 1.6) } },
+        { id: "road", type: "line", source: "campus", filter: roadIs("major", "minor", "track", "path"),
+          layout: { "line-cap": "round", "line-join": "round", "line-sort-key": ROAD_SORT },
+          paint: { "line-color": ["match", ["get", "class"], "major", "#ffdb94", "track", "#efe3cb", "path", "#f8f3ea", "#ffffff"],
+                   "line-width": metresBy(0, 0.8) } },
         { id: "bridge-case", type: "line", source: "campus", filter: roadIs("bridge"),
-          paint: { "line-color": "#1d4ed8", "line-width": zw(3, 12) } },
+          layout: { "line-cap": "round" },
+          paint: { "line-color": "#1d4ed8", "line-width": metresBy(1.6, 2.5) } },
         { id: "bridge", type: "line", source: "campus", filter: roadIs("bridge"),
-          paint: { "line-color": "#93c5fd", "line-width": zw(1.5, 8) } },
+          layout: { "line-cap": "round" },
+          paint: { "line-color": "#93c5fd", "line-width": metresBy(0, 1.5) } },
+        // Individual trees inside canopy areas, from zoom 16.5. Size follows the
+        // map (a ~7 m crown) with some variety per tree (property s).
+        { id: "trees", type: "symbol", source: "trees", minzoom: 16.5,
+          layout: {
+            "icon-image": "tree", "icon-allow-overlap": true, "icon-ignore-placement": true,
+            "icon-rotation-alignment": "map", "icon-pitch-alignment": "map",
+            "icon-size": ["interpolate", ["exponential", 2], ["zoom"],
+              16.5, ["*", ["get", "s"], 0.3], 20, ["*", ["get", "s"], 2.6]],
+          },
+          paint: { "icon-opacity": ["interpolate", ["linear"], ["zoom"], 16.5, 0, 17.2, 1] } },
         // Buildings: coloured by use, extruded by levels.
         { id: "buildings", type: "fill-extrusion", source: "campus",
           filter: ["==", ["get", "kind"], "building"],
@@ -210,18 +307,21 @@ window.opennetMap = (() => {
           paint: { "text-color": "#57534e", "text-halo-color": "#fff", "text-halo-width": 1.2 } },
         // GPU-rendered labels with collision detection: overlapping names are
         // dropped instead of piling up. Food wins, then buildings, then areas.
-        { id: "labels", type: "symbol", source: "campus", minzoom: 15.5,
-          filter: ["any", isZoneLabel, ["all", ["==", ["get", "kind"], "poi"], ["!=", ["get", "name"], ""]]],
+        { id: "labels", type: "symbol", source: "labels", minzoom: 15.5,
           layout: {
             "text-field": ["get", "name"],
             "text-font": [FONT],
             "text-size": ["interpolate", ["linear"], ["zoom"], 15.5, 10, 18, 13, 20, 15],
             "text-max-width": 8,
             "text-padding": 4,
-            "text-variable-anchor": ["center", "top", "bottom"],
+            "text-variable-anchor": ["center", "top", "bottom", "left", "right"],
             "text-radial-offset": ["case", ["==", ["get", "kind"], "poi"], 0.8, 0],
-            "symbol-sort-key": ["match", ["get", "class"], "food", 0,
-              ["case", ["==", ["get", "kind"], "building"], 1, 2]],
+            // Lower wins: places marked important in campus-extra, then food
+            // buildings, other buildings, food pins, areas, other pins.
+            "symbol-sort-key": ["case", ["to-boolean", ["get", "important"]], -1,
+              ["==", ["get", "kind"], "building"], ["match", ["get", "class"], "food", 0, 1],
+              ["==", ["get", "kind"], "poi"], ["match", ["get", "class"], "food", 2, 4],
+              3],
           },
           paint: {
             "text-color": ["match", ["get", "class"], "food", "#9a3412", "#1e293b"],
@@ -279,7 +379,7 @@ window.opennetMap = (() => {
       pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
       attributionControl: { compact: true },
     });
-    map.on("styleimagemissing", (e) => addPattern(map, e.id));
+    map.on("styleimagemissing", (e) => (e.id === "tree" ? addTreeIcon(map) : addPattern(map, e.id)));
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "top-right");
     map.on("error", (e) => send({ kind: "error", message: String(e.error && e.error.message) }));
     map.on("load", () => {
