@@ -78,7 +78,7 @@ At sastrakit rev `28f3083` (the one `Cargo.toml` pins):
 | Piece | Today | Needed |
 |---|---|---|
 | Captcha fetch + on-device solve | ✅ student portal (`fetch_captcha`, `try_solve_captcha_debug`) | Same for the parent portal (**TBD**: same captcha type?) |
-| Captcha solve on Android | ✅ once ONNX Runtime is bundled ([captcha doc](captcha-onnx-android.md)) | — |
+| Captcha solve on Android | ✅ model runs on `tract`, compiled into the app | — |
 | Student portal login + scraping | ✅ `scraper/src/portal/student.rs`, base `https://webstream.sastra.edu/sastrapwi` | — |
 | **Parent portal login** | ❌ | New |
 | **Timetable scraper** | ❌ (no timetable for students either) | New |

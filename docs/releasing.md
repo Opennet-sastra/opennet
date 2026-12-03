@@ -31,13 +31,10 @@ Versions starting with `0.` are marked as pre-releases.
 
 | File | Contents |
 |---|---|
-| `opennet-vX.Y.Z-android-arm64.apk` | Release build for ARM64 phones, with ONNX Runtime inside. |
-| `opennet-vX.Y.Z-windows-x86_64.zip` | `opennet.exe` plus `onnxruntime.dll` (and `WebView2Loader.dll` if needed). |
-| `opennet-vX.Y.Z-linux-x86_64.tar.gz` | `opennet` plus `libonnxruntime.so`. Needs `libwebkit2gtk-4.1` installed. |
+| `opennet-vX.Y.Z-android-arm64.apk` | Release build for ARM64 phones. |
+| `opennet-vX.Y.Z-windows-x86_64.zip` | `opennet.exe` (plus `WebView2Loader.dll` if needed). |
+| `opennet-vX.Y.Z-linux-x86_64.tar.gz` | `opennet`. Needs `libwebkit2gtk-4.1` installed. |
 | `SHA256SUMS.txt` | Checksums of the above. |
-
-The ONNX Runtime library has to stay next to the executable: that is where
-`sastrakit-captcha` looks for it.
 
 ## Supabase variables (required)
 
@@ -102,6 +99,5 @@ commit it.** If it is lost, no future release can update installed copies.
 ## Versions of the tools used
 
 The workflow pins the Dioxus CLI (`DX_VERSION`, must equal `dioxus` in
-`Cargo.toml`), the NDK (`NDK_VERSION`) and ONNX Runtime (`ORT_*`, with
-SHA-256 checksums). Update them at the top of the workflow, and keep the ONNX
-Runtime version in sync with the `justfile` and `tools/fetch-ort-android.ps1`.
+`Cargo.toml`) and the NDK (`NDK_VERSION`). Update them at the top of the
+workflow.

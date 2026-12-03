@@ -19,7 +19,7 @@ whenever a feature is added, planned, changed or dropped.
 |---|---|---|---|
 | 1 | Student portal data | ✅ | [README](README.md#what-it-does) |
 | 2 | Public website data | ✅ | [README](README.md#what-it-does) |
-| 3 | Captcha auto-solve | ✅ desktop · 🧪 Android | [captcha-onnx-android.md](docs/captcha-onnx-android.md) |
+| 3 | Captcha auto-solve | ✅ desktop · 🧪 Android | [README](README.md#building) |
 | 4 | Offline campus map + "which building am I in" | 🧪 | [campus-map.md](docs/campus-map.md) |
 | 5 | Friends on the map (live presence) | 🚧 backend written, app pending | [map-friends.md](docs/features/map-friends.md) |
 | 6 | Friends' timetables | 📋 | [friends-timetable.md](docs/friends-timetable.md) |
@@ -48,13 +48,9 @@ directory · Academic calendar**.
 
 ## 3. Captcha auto-solve ✅ / 🧪
 
-The captcha is read on the device with an ONNX model. There is no captcha
-field: if the model can't run, sign-in fails with an error.
-- Desktop (Linux): works with `just ort`.
-- Android: ONNX Runtime is bundled into the APK through `just ort-android`
-  (see the doc).
-- sastrakit returns an error instead of crashing when the runtime is
-  missing.
+The captcha is read on the device with an ONNX model, run by `tract` (pure
+Rust) inside sastrakit. There is no captcha field and nothing to install: the
+model and runtime are compiled into the app on every platform.
 - Next: confirm it on a phone.
 
 ## 4. Offline campus map 🧪
