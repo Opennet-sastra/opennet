@@ -23,11 +23,11 @@ whenever a feature is added, planned, changed or dropped.
 | 4 | Offline campus map + "which building am I in" | 🧪 | [campus-map.md](docs/campus-map.md) |
 | 5 | Friends on the map (live presence) | 📋 (demo data only) | [campus-map.md](docs/campus-map.md#limitations-and-next-steps) |
 | 6 | Friends' timetables | 📋 | [friends-timetable.md](docs/friends-timetable.md) |
-| 7 | Data kept between launches | 🔨 (sastrakit store opened at startup; features read it as they land) | [auth.md](docs/features/auth.md) |
+| 7 | Data kept between launches | ✅ store · 🔨 features (sastrakit store opened at startup; each feature reads it as it lands) | [auth.md](docs/features/auth.md) |
 | 7a | Sign in, session redirect, sign out | 🧪 (untested against the live portal) | [auth.md](docs/features/auth.md) |
 | 7b | Student details (hosteller, gender, DOB) | 🧪 (asked after sign-in, editable in Settings) | [student-details.md](docs/features/student-details.md) |
 | 8 | Privacy controls (ghost mode, hide, requests) | 📋 later | — |
-| 9 | Release builds (Android + desktop) | 📋 | — |
+| 9 | Release builds (Android + desktop) | ✅ (v0.1.0 out; APK signing key still to add) | [releasing.md](docs/releasing.md) |
 | 10 | Code cleanup: feature-folder layout | ✅ | [README](README.md#project-layout) |
 | 11 | Final app name | 📋 | — |
 
@@ -48,13 +48,14 @@ directory · Academic calendar**.
 
 ## 3. Captcha auto-solve ✅ / 🧪
 
-The captcha is read on the device with an ONNX model, and the field is
-pre-filled. If that fails, you type it in yourself.
+The captcha is read on the device with an ONNX model. There is no captcha
+field: if the model can't run, sign-in fails with an error.
 - Desktop (Linux): works with `just ort`.
 - Android: ONNX Runtime is bundled into the APK through `just ort-android`
   (see the doc).
-- Next: confirm it on a phone. Make sastrakit return an error instead of
-  crashing when the runtime is missing, which matters for release builds.
+- sastrakit returns an error instead of crashing when the runtime is
+  missing.
+- Next: confirm it on a phone.
 
 ## 4. Offline campus map 🧪
 
@@ -87,21 +88,24 @@ server.
 - Optional link with the map: current class room → building hint, without
   sharing location.
 
-## 7. Data kept between launches 📋
+## 7. Data kept between launches ✅ / 🔨
 
-Today everything is in memory and lost when the app closes. Needs sastrakit
-persistent storage (sastrakit task 05). This is also a prerequisite for
-feature 6 being usable.
+sastrakit's persistent store is opened at startup, so the session and portal
+data survive a restart. Each feature screen reads from it as it is built.
+This is also a prerequisite for feature 6 being usable.
 
 ## 8. Privacy controls 📋 (later, deliberately postponed)
 
 Ghost mode (hide from everyone), hide from specific friends, accepting friend
 requests, and how often location is polled or shared.
 
-## 9. Release builds 📋
+## 9. Release builds ✅
 
-Signed Android APK/AAB and a desktop release. A release build needs the ONNX
-Runtime bundled first: see the caveat in the captcha doc.
+Bumping `version` in `Cargo.toml` on `main` builds the Android APK, the
+Windows zip and the Linux tarball (ONNX Runtime included) and publishes them
+as a GitHub Release. See [releasing.md](docs/releasing.md).
+- Next: add the Android signing key so updates install over old versions,
+  and set the Supabase variables so calendar and mess data load.
 
 ## 10. Code cleanup ✅
 

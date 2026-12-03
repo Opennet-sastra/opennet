@@ -6,10 +6,9 @@ builds `ort` with **`load-dynamic`**. The model is compiled in, but the ONNX
 Runtime engine (`libonnxruntime.so` / `onnxruntime.dll`) is loaded **at run
 time** from the device.
 
-If the library can't be found, `ort` panics. `solve_captcha` in `src/core/captcha.rs`
-catches that panic, and the app falls back to manual entry. The status reads
-"Enter the captcha shown below." and logcat shows
-`captcha OCR unavailable: ONNX Runtime could not be loaded`.
+If the library can't be found, `ort` panics. sastrakit's `captcha` crate
+catches that panic and returns an error, so sign-in fails with a message
+instead of crashing. There is no manual captcha entry to fall back to.
 
 Before this change the APK never contained the library, so auto-solve could
 not work on phones.
@@ -65,8 +64,8 @@ dx build --android --target aarch64-linux-android
 ```
 
 If the library is missing, the Android build prints a cargo warning
-(`ONNX Runtime for Android not found at …`) and the APK still works with
-manual captcha entry.
+(`ONNX Runtime for Android not found at …`). The APK still installs and
+runs, but sign-in fails.
 
 To use your own build of the library, set `ORT_ANDROID_LIB=/path/to/libonnxruntime.so`
 before building.
@@ -91,7 +90,7 @@ before signing in."** and the captcha field is pre-filled.
 |---|---|
 | Build warning "ONNX Runtime for Android not found" | Run the fetch script, then rebuild. |
 | `Failed to symlink framework into bundle` (Windows, debug builds) | dx symlinks frameworks in debug builds, and Windows only allows that with **Developer Mode** on (Settings → System → For developers) or an admin shell. Release builds (`dx build --android --release …`) copy instead. |
-| Still manual entry, and logcat shows `Failed to load ONNX Runtime dylib` | The library isn't in the APK. Check with `aapt list` (above). Make sure you rebuilt after fetching. |
+| Sign-in fails, and logcat shows `ONNX Runtime failed to load` | The library isn't in the APK. Check with `aapt list` (above). Make sure you rebuilt after fetching. |
 | Text is recognised but often wrong | That's model accuracy, not packaging. Report it in sastrakit (task 03 tracks an accuracy test set). |
 | Building for another ABI | Add it to `$Abis` in the script (or `abis="arm64-v8a x86_64"` for the just recipe). `build.rs` maps the target arch to the folder. |
 

@@ -4,8 +4,10 @@ The Release workflow (`.github/workflows/release.yml`) builds the Android APK,
 the Windows zip and the Linux tarball on GitHub's machines and publishes them
 as a GitHub Release.
 
-**Status:** set up; the first release happens when the version in
-`Cargo.toml` changes on `main`.
+**Status:** working. `v0.1.0` was published on 2026-12-02 (all four jobs
+green). That build has no Supabase config and an unsigned (debug-key) APK,
+so set up the [Supabase variables](#supabase-variables-required) and
+[Android signing](#android-signing-one-time-setup) before the next release.
 
 ## Making a release
 
@@ -37,6 +39,34 @@ Versions starting with `0.` are marked as pre-releases.
 
 The ONNX Runtime library has to stay next to the executable: that is where
 `sastrakit-captcha` looks for it.
+
+## Supabase variables (required)
+
+The calendar and mess screens read data from Supabase. The project URL and
+anon key are compiled into the app (`option_env!("SUPABASE_URL")`,
+`option_env!("SUPABASE_ANON_KEY")`), so the workflow needs them at build time.
+Builds without them fail in the "Decide whether to release" job.
+
+Both values are public: every table has row-level security with a
+select-only policy, so the anon key can read but never write. Store them as
+plain **variables**, not secrets: **Settings → Secrets and variables →
+Actions → Variables → New repository variable**.
+
+| Variable | Value |
+|---|---|
+| `SUPABASE_URL` | `https://bxvjxstnsjuizsieqeuu.supabase.co` |
+| `SUPABASE_ANON_KEY` | Supabase dashboard → Project Settings → API Keys → `anon` (legacy) |
+
+Or with the GitHub CLI:
+
+```bash
+gh variable set SUPABASE_URL --repo Opennet-sastra/opennet --body https://bxvjxstnsjuizsieqeuu.supabase.co
+gh variable set SUPABASE_ANON_KEY --repo Opennet-sastra/opennet --body '<anon key>'
+```
+
+For local builds, export the same two variables in your shell before
+`just run` or `just apk`. Without them the app still builds, and the
+calendar and mess screens report that Supabase is not configured.
 
 ## Android signing (one-time setup)
 

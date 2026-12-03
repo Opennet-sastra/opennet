@@ -34,6 +34,12 @@ env:
   ORT_WINDOWS_SHA256: efe7456952c243a05a53d5b8732953625144642c2f3989094277f6217f0c0c40
   NDK_VERSION: "27.1.12297006"
   DX_VERSION: "0.7.10"
+  # Compiled into the app with option_env! (calendar and mess data). Both are
+  # public: the anon key can only read, because every table's RLS policy is
+  # select-only. Set them under Settings → Secrets and variables → Actions →
+  # Variables. If they are missing, the build fails (see the plan job).
+  SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+  SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
 
 jobs:
   plan:
@@ -71,6 +77,14 @@ jobs:
           echo "build=$build" >> "$GITHUB_OUTPUT"
           echo "publish=$publish" >> "$GITHUB_OUTPUT"
           echo "### $tag — build: $build, publish: $publish (tag already exists: $exists)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Check the Supabase variables
+        if: steps.v.outputs.build == 'true'
+        shell: bash
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "::error::Repository variables SUPABASE_URL and SUPABASE_ANON_KEY must be set (docs/releasing.md). Without them the calendar and mess screens cannot load data."
+            exit 1
+          fi
 
   linux:
     name: Linux x86_64
