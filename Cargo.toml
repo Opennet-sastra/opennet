@@ -18,6 +18,14 @@ async-trait = "0.1"
 chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
 dioxus = { version = "=0.7.10", features = ["mobile", "router"] }
 base64 = "0.22"
+# Supabase (Google sign-in, friends). Same reqwest build sastrakit already uses.
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls-webpki-roots"] }
+# PKCE for Google sign-in: random verifier + SHA-256 challenge. Both already in the tree.
+getrandom = "0.2"
+sha2 = "0.10"
+url = "2"
+# Opens the system browser for Google sign-in (desktop and Android).
+webbrowser = "1"
 log = "0.4"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

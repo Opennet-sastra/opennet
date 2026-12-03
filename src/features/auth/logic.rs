@@ -77,10 +77,22 @@ pub fn can_submit(reg_no: &str, password: &str, busy: bool) -> bool {
 
 /// Where the session state sends the user from `route`, if anywhere:
 /// signed out on a session route → `Login`; signed in on `Login` → `Home`.
-pub fn session_redirect(route: &Route, logged_in: bool) -> Option<Route> {
-    match (route, logged_in) {
-        (Route::Login {}, true) => Some(Route::Home {}),
-        (r, false) if r.requires_session() => Some(Route::Login {}),
+pub fn session_redirect(route: &Route, welcomed: bool, logged_in: bool) -> Option<Route> {
+    let portal_home = || {
+        if logged_in {
+            Route::Home {}
+        } else {
+            Route::Login {}
+        }
+    };
+    match route {
+        // Google first (or skipped), then the portal login, then the app.
+        Route::Welcome {} => welcomed.then(portal_home),
+        r if !welcomed && (r.requires_session() || *r == Route::Login {}) => {
+            Some(Route::Welcome {})
+        }
+        Route::Login {} if logged_in => Some(Route::Home {}),
+        r if !logged_in && r.requires_session() => Some(Route::Login {}),
         _ => None,
     }
 }
@@ -167,19 +179,33 @@ mod tests {
 
     #[test]
     fn redirects_follow_the_session() {
+        // Past Welcome: the portal session decides.
         assert_eq!(
-            session_redirect(&Route::Settings {}, false),
+            session_redirect(&Route::Settings {}, true, false),
             Some(Route::Login {})
         );
-        assert_eq!(session_redirect(&Route::Settings {}, true), None);
-        assert_eq!(session_redirect(&Route::Login {}, false), None);
+        assert_eq!(session_redirect(&Route::Settings {}, true, true), None);
+        assert_eq!(session_redirect(&Route::Login {}, true, false), None);
         assert_eq!(
-            session_redirect(&Route::Login {}, true),
+            session_redirect(&Route::Login {}, true, true),
             Some(Route::Home {})
         );
         assert_eq!(
-            session_redirect(&Route::NotFound { segments: vec![] }, false),
+            session_redirect(&Route::NotFound { segments: vec![] }, false, false),
             None
+        );
+        // No Google account yet: everything goes to Welcome first.
+        for r in [Route::Home {}, Route::Login {}, Route::Settings {}] {
+            assert_eq!(session_redirect(&r, false, true), Some(Route::Welcome {}));
+        }
+        assert_eq!(session_redirect(&Route::Welcome {}, false, false), None);
+        assert_eq!(
+            session_redirect(&Route::Welcome {}, true, false),
+            Some(Route::Login {})
+        );
+        assert_eq!(
+            session_redirect(&Route::Welcome {}, true, true),
+            Some(Route::Home {})
         );
     }
 }

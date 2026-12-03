@@ -7,6 +7,7 @@ use super::offline_banner::{use_online, OfflineBanner};
 use super::route::Route;
 use super::tab_bar::TabBar;
 use super::toast_host::ToastHost;
+use crate::features::account::use_account;
 use crate::features::auth::logic::session_redirect;
 use crate::features::auth::ui::{CredentialsDialog, RedirectTo};
 use crate::features::auth::use_auth;
@@ -36,6 +37,7 @@ fn scroll_to_top() {
 pub fn AppShell() -> Element {
     let route = use_route::<Route>();
     let auth = use_auth();
+    let account = use_account();
     let online = use_online();
     // Until portal data is wired in, every tab is shown.
     let visibility = TabVisibility {
@@ -66,7 +68,7 @@ pub fn AppShell() -> Element {
     }
 
     // Signed out: nothing of the shell renders, the user goes to Login.
-    if let Some(to) = session_redirect(&route, auth.logged_in()) {
+    if let Some(to) = session_redirect(&route, account.passed_welcome(), auth.logged_in()) {
         return rsx! { RedirectTo { to } };
     }
 

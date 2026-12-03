@@ -3893,12 +3893,17 @@ dependencies = [
  "chrono",
  "dioxus",
  "env_logger",
+ "getrandom 0.2.17",
  "log",
+ "reqwest",
  "sastrakit",
  "sastrakit-captcha",
  "serde",
  "serde_json",
+ "sha2",
  "tokio",
+ "url",
+ "webbrowser",
 ]
 
 [[package]]

@@ -16,6 +16,9 @@ use crate::screens::*;
 #[derive(Routable, Clone, Debug, PartialEq)]
 #[rustfmt::skip]
 pub enum Route {
+    /// Continue with Google (the app's own account). First screen; no tab bar.
+    #[route("/welcome")]
+    Welcome {},
     /// Portal login + captcha. Outside the shell (no tab bar).
     #[route("/login")]
     Login {},
@@ -70,14 +73,17 @@ impl Route {
     /// True for every route except `Login`/`NotFound`; the shell redirects to
     /// `Login` when no session exists.
     pub fn requires_session(&self) -> bool {
-        !matches!(self, Self::Login {} | Self::NotFound { .. })
+        !matches!(
+            self,
+            Self::Welcome {} | Self::Login {} | Self::NotFound { .. }
+        )
     }
 
     /// The bottom tab this route belongs to (detail screens map to their
     /// parent tab, e.g. `Marks` → `AppTab::More`), so the tab bar highlights it.
     pub fn tab(&self) -> Option<AppTab> {
         match self {
-            Self::Login {} | Self::NotFound { .. } => None,
+            Self::Welcome {} | Self::Login {} | Self::NotFound { .. } => None,
             Self::Home {} => Some(AppTab::Home),
             Self::Timetable {} => Some(AppTab::Timetable),
             Self::Attendance {} | Self::Hostel {} => Some(AppTab::Attendance),

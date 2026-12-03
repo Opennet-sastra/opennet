@@ -1,4 +1,6 @@
-//! App-wide platform services that are not a feature: logging.
+//! App-wide platform services that are not a feature: logging, the Supabase client.
+
+pub mod supabase;
 
 /// sastrakit logs through the `log` facade; install a platform logger so its
 /// output shows up (`RUST_LOG=debug` on desktop, logcat on Android).

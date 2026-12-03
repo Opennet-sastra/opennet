@@ -4,6 +4,7 @@
 //! Design docs: docs/features/<name>.md.
 
 // Working features (wired into the app today).
+pub mod account;
 pub mod auth;
 pub mod campus_map;
 pub mod student_details;

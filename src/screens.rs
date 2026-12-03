@@ -6,6 +6,7 @@
 
 use dioxus::prelude::*;
 
+use crate::features::account::ui::GoogleAccountSection;
 use crate::features::auth::ui::SignOutSection;
 use crate::features::campus_map;
 use crate::features::student_details::ui::DetailsSection;
@@ -45,6 +46,7 @@ fn Detail(title: String, icon: IconName, blurb: String) -> Element {
 
 // ── Outside the shell ──────────────────────────────────────────────────────
 
+pub use crate::features::account::Welcome;
 pub use crate::features::auth::{Login, SyncStatus};
 
 #[component]
@@ -291,6 +293,7 @@ pub fn Settings() -> Element {
             Section { title: "Appearance",
                 Card { ThemeModePicker {} }
             }
+            GoogleAccountSection {}
             DetailsSection {}
             SignOutSection {}
             Section { title: "Developer",

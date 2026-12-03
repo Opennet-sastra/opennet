@@ -6,6 +6,7 @@ use super::crash_screen::CrashScreen;
 use super::offline_banner::Connectivity;
 use super::route::Route;
 use super::toast_host::ToastHandle;
+use crate::features::account::use_account_provider;
 use crate::features::auth::ui::StartupError;
 use crate::features::auth::use_auth_provider;
 use crate::features::student_details::use_details_provider;
@@ -35,6 +36,7 @@ pub fn AppRoot() -> Element {
         online: Signal::new(true),
     });
     let auth = use_auth_provider();
+    use_account_provider();
     use_details_provider();
     rsx! {
         document::Meta { name: "viewport", content: VIEWPORT }

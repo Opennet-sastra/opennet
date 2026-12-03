@@ -4,6 +4,7 @@
 use dioxus::prelude::*;
 
 use super::redirect::RedirectTo;
+use crate::features::account::use_account;
 use crate::features::auth::logic::{can_submit, session_redirect, SIGNING_IN_STATUS};
 use crate::features::auth::{service, use_auth};
 use crate::ui::layout::{Route, Screen};
@@ -19,6 +20,7 @@ use crate::ui::theme::{Space, Tone};
 #[component]
 pub fn Login() -> Element {
     let auth = use_auth();
+    let account = use_account();
     let mut reg_no = use_signal(service::load_last_reg_no);
     let mut password = use_signal(String::new);
     let mut show_password = use_signal(|| false);
@@ -41,7 +43,8 @@ pub fn Login() -> Element {
         });
     };
 
-    if let Some(to) = session_redirect(&Route::Login {}, auth.logged_in()) {
+    if let Some(to) = session_redirect(&Route::Login {}, account.passed_welcome(), auth.logged_in())
+    {
         return rsx! { RedirectTo { to } };
     }
 
