@@ -8,6 +8,8 @@ pub enum CardVariant {
     /// `surface` fill, no border.
     #[default]
     Plain,
+    /// `surface-alt` fill (Mess menu, Bunk planner, NowBanner cards).
+    Tinted,
     /// Transparent with a `border` outline.
     Outlined,
     /// `surface` + low elevation shadow.
@@ -29,6 +31,7 @@ pub fn Card(
 ) -> Element {
     let variant_class = match variant {
         CardVariant::Plain => "ui-card--plain",
+        CardVariant::Tinted => "ui-card--tinted",
         CardVariant::Outlined => "ui-card--outlined",
         CardVariant::Elevated => "ui-card--elevated",
     };
@@ -53,4 +56,4 @@ pub fn Card(
     }
 }
 
-pub(crate) const CSS: &str = ".ui-card{border-radius:var(--radius-md);overflow:hidden;min-width:0}.ui-card--plain{background:var(--c-surface);box-shadow:var(--shadow-low)}.ui-card--outlined{border:1px solid var(--c-border)}.ui-card--elevated{background:var(--c-surface);box-shadow:var(--shadow-high)}.ui-card--padded{padding:var(--space-lg)}.ui-card--pressable{cursor:pointer}.ui-card--pressable:active{background:var(--c-surface-alt)}";
+pub(crate) const CSS: &str = ".ui-card{border-radius:var(--radius-md);overflow:hidden;min-width:0}.ui-card--plain{background:var(--c-surface)}.ui-card--tinted{background:var(--c-surface-alt)}.ui-card--outlined{border:1px solid var(--c-border)}.ui-card--elevated{background:var(--c-surface);box-shadow:var(--shadow-high)}.ui-card--padded{padding:var(--space-lg)}.ui-card--pressable{cursor:pointer}.ui-card--pressable:active{filter:brightness(0.97)}";

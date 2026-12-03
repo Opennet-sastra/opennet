@@ -7,6 +7,7 @@
 //!
 //! Design: [docs/campus-map.md](../../../docs/campus-map.md).
 
+pub mod presence;
 pub mod sim;
 pub mod tracker;
 pub mod ui;

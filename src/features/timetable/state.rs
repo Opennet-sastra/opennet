@@ -3,12 +3,16 @@
 
 use dioxus::prelude::*;
 
+use super::logic::{
+    add_days, build_week, default_tab, labs_needing_choice, now_status, teaching_week_start,
+    today_schedule,
+};
 use super::model::{
     BellSchedule, CalendarDay, LabChoice, LabDayPreference, LocalDate, LocalDateTime, NowStatus,
     PeriodNo, ReminderSettings, SlotOverrideKind, Timetable, UserEdits, ViewMode, WeekSchedule,
     Weekday,
 };
-use super::service::{TimetableError, TimetableService};
+use super::service::{local_now, TimetableError, TimetableService};
 
 /// Loading lifecycle of the timetable snapshot.
 #[derive(Clone, Debug, PartialEq)]
@@ -56,33 +60,117 @@ pub struct TimetableState {
 /// Creates the state, loads cache + edits, kicks off a background refresh,
 /// starts the ticker and provides it as context. Call once in the screen.
 pub fn use_timetable_provider(service: TimetableService) -> TimetableState {
-    todo!()
+    let state = use_context_provider(|| {
+        let now = local_now();
+        let load = match service.cached() {
+            Some(data) => LoadState::Ready {
+                data,
+                refreshing: false,
+                last_error: None,
+            },
+            None => LoadState::Loading,
+        };
+        TimetableState {
+            load: Signal::new(load),
+            edits: Signal::new(service.load_edits()),
+            calendar: Signal::new(service.calendar_days()),
+            view: Signal::new(ViewMode::Day),
+            selected_day: Signal::new(default_tab(now.date)),
+            week_start: Signal::new(teaching_week_start(now.date)),
+            now: Signal::new(now),
+            sheet: Signal::new(None),
+            bell: Signal::new(service.bell()),
+        }
+    });
+    // Cache-first: a first load with nothing stored is the only automatic
+    // fetch; otherwise sastrakit's own background sync keeps the data fresh.
+    use_future({
+        let service = service.clone();
+        move || {
+            let service = service.clone();
+            async move {
+                if matches!(*state.load.peek(), LoadState::Loading) {
+                    state.refresh(service).await;
+                }
+            }
+        }
+    });
+    use_now_ticker(state.now, state.bell);
+    state
 }
 
 /// Reads the provided state from context (child components).
 pub fn use_timetable_state() -> TimetableState {
-    todo!()
+    use_context::<TimetableState>()
 }
 
 /// Updates `now` at the next period boundary / midnight (one timer, re-armed
 /// each fire) and immediately when the app returns to the foreground.
 pub fn use_now_ticker(now: Signal<LocalDateTime>, bell: Signal<BellSchedule>) {
-    todo!()
+    // Re-armed once per minute, aligned to the minute edge: period starts and
+    // ends fall on whole minutes, and the "ends in N min" label needs it too.
+    use_future(move || async move {
+        use chrono::Timelike;
+        let mut now = now;
+        loop {
+            let into_minute = u64::from(chrono::Local::now().second());
+            tokio::time::sleep(std::time::Duration::from_millis(
+                (60 - into_minute) * 1000 + 50,
+            ))
+            .await;
+            let fresh = local_now();
+            if fresh != *now.peek() {
+                now.set(fresh);
+            }
+        }
+    });
 }
 
 /// Memo of the resolved week for the displayed `week_start`.
 pub fn use_week_schedule(state: TimetableState) -> Memo<Option<WeekSchedule>> {
-    todo!()
+    use_memo(move || {
+        let load = state.load.read();
+        let LoadState::Ready { data, .. } = &*load else {
+            return None;
+        };
+        Some(build_week(
+            &state.bell.read(),
+            data,
+            &state.edits.read(),
+            &state.calendar.read(),
+            *state.week_start.read(),
+        ))
+    })
 }
 
 /// Memo of today's now/next status (`None` while nothing is loaded).
 pub fn use_now_status(state: TimetableState) -> Memo<Option<NowStatus>> {
-    todo!()
+    use_memo(move || {
+        let load = state.load.read();
+        let LoadState::Ready { data, .. } = &*load else {
+            return None;
+        };
+        let now = *state.now.read();
+        let today = today_schedule(
+            &state.bell.read(),
+            data,
+            &state.edits.read(),
+            &state.calendar.read(),
+            now.date,
+        );
+        Some(now_status(&today, now))
+    })
 }
 
 /// Memo of labs still needing a day choice (drives the setup prompt).
 pub fn use_lab_choices(state: TimetableState) -> Memo<Vec<LabChoice>> {
-    todo!()
+    use_memo(move || {
+        let load = state.load.read();
+        let LoadState::Ready { data, .. } = &*load else {
+            return Vec::new();
+        };
+        labs_needing_choice(&state.bell.read(), data, &state.edits.read().lab_days)
+    })
 }
 
 // ── Actions ─────────────────────────────────────────────────────────────────
@@ -90,27 +178,68 @@ pub fn use_lab_choices(state: TimetableState) -> Memo<Vec<LabChoice>> {
 impl TimetableState {
     /// Pull-to-refresh / refresh button. Keeps showing cached data on error.
     pub async fn refresh(self, service: TimetableService) {
-        todo!()
+        let mut load = self.load;
+        let mut bell = self.bell;
+        let snapshot = load.peek().clone();
+        if let LoadState::Ready {
+            data, last_error, ..
+        } = snapshot
+        {
+            load.set(LoadState::Ready {
+                data,
+                refreshing: true,
+                last_error,
+            });
+        }
+        let result = service.refresh().await;
+        let previous = load.peek().clone();
+        match result {
+            Ok(data) => {
+                bell.set(service.bell());
+                load.set(LoadState::Ready {
+                    data,
+                    refreshing: false,
+                    last_error: None,
+                });
+            }
+            Err(err) => match previous {
+                LoadState::Ready { data, .. } => load.set(LoadState::Ready {
+                    data,
+                    refreshing: false,
+                    last_error: Some(err),
+                }),
+                _ if err == TimetableError::NoTimetable => load.set(LoadState::Empty),
+                _ => load.set(LoadState::Failed(err)),
+            },
+        }
     }
 
     /// Switches day/week view.
     pub fn set_view(mut self, mode: ViewMode) {
-        todo!()
+        self.view.set(mode);
     }
 
     /// Selects a day tab.
     pub fn select_day(mut self, day: Weekday) {
-        todo!()
+        self.selected_day.set(day);
     }
 
     /// Moves the displayed week by `delta` weeks (0 = back to this week).
     pub fn shift_week(mut self, delta: i32) {
-        todo!()
+        if delta == 0 {
+            self.week_start
+                .set(teaching_week_start(self.now.peek().date));
+        } else {
+            let next = add_days(*self.week_start.peek(), 7 * delta);
+            self.week_start.set(next);
+        }
     }
 
     /// Jumps to today's tab in the current week.
     pub fn jump_to_today(mut self) {
-        todo!()
+        let today = self.now.peek().date;
+        self.week_start.set(teaching_week_start(today));
+        self.selected_day.set(default_tab(today));
     }
 
     /// Sets/clears a weekly override for one slot; persists edits.
@@ -156,6 +285,6 @@ impl TimetableState {
 
     /// Opens/closes a sheet.
     pub fn open_sheet(mut self, sheet: Option<OpenSheet>) {
-        todo!()
+        self.sheet.set(sheet);
     }
 }

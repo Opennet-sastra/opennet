@@ -2,9 +2,23 @@
 
 use dioxus::prelude::*;
 
-/// "Showing data from <time>; refresh failed" (stale), session-expired with
-/// Sign-in button, and "Numbers include N ODs / M manual absents" when preview is on.
+use crate::ui::primitives::{Banner, IconName};
+use crate::ui::theme::Tone;
+
+// TODO(attendance): session-expired sign-in banner and "numbers include ODs".
+/// Warning shown above cached data when the last refresh failed.
 #[component]
-pub fn AttendanceBanners() -> Element {
-    todo!()
+pub fn AttendanceBanners(stale_since: Option<String>, on_retry: EventHandler<()>) -> Element {
+    let Some(when) = stale_since else {
+        return rsx! {};
+    };
+    rsx! {
+        Banner {
+            tone: Tone::Warning,
+            icon: IconName::Alert,
+            message: format!("Couldn't refresh. Showing data from {when}."),
+            action_label: "Retry",
+            on_action: move |()| on_retry.call(()),
+        }
+    }
 }

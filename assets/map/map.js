@@ -2,8 +2,12 @@
 // eval channel. MapLibre is loaded beforehand from the bundled UMD build.
 //
 // JS -> Rust:  {kind: "ready"} | {kind: "fix", lat, lon, accuracy, simulated} | {kind: "error", message}
-// Rust -> JS:  window.opennetMap.highlight(zoneId) / .setFriends([...]) / .recenter() / .resetView() / .stop()
+//              | {kind: "select", id, name}   (tap on a zone; id/name null for empty map; not while source is "sim")
+// Rust -> JS:  window.opennetMap.highlight(zoneId) / .flyToZone(zoneId) / .setFriends([{name, zone, ago?}])
+//               .recenter() / .resetView() / .stop() / .setTheme()
 //               .setSource("gps" | "sim") / .simFix(lat, lon, accuracy, move)
+// Colours come from the app's --c-* CSS variables (read from .ui-theme); the
+// cartographic accents (trees, water, pitches) live here in a light and a dark set.
 window.opennetMap = (() => {
   const EMPTY = { type: "FeatureCollection", features: [] };
   const FONT = "Noto Sans Medium";
@@ -12,9 +16,16 @@ window.opennetMap = (() => {
   let send = () => {};
   let friendMarkers = [];
   let centroids = {};
+  let zoneInfo = {}; // id -> {name, bbox}
   let campusBounds = null;
   let me = null;
   let source = "gps"; // "gps": real geolocation watch; "sim": fixes come from simFix()
+  let theme = null;
+  let cleanup = [];
+  let lastFriends = [];
+
+  const reduced = () => !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const dur = (ms) => (reduced() ? 0 : ms);
 
   // Average of the outer ring's vertices; good enough to anchor a friend marker.
   function centroid(geom) {
@@ -69,52 +80,182 @@ window.opennetMap = (() => {
     });
   }
 
-  // ---- Look --------------------------------------------------------------
-  // Area textures are small canvases generated here (no image files to ship).
-  // MapLibre asks for each one on first use via "styleimagemissing".
-  const PATTERNS = {
-    "p-grass": { bg: "#cfe6b3", draw: (g) => { g.strokeStyle = "#b2d48f"; g.lineWidth = 1.2;
-      for (const [x, y] of [[4, 6], [14, 20], [24, 9], [8, 26], [22, 28]]) {
-        g.beginPath(); g.moveTo(x, y + 3); g.lineTo(x + 1.5, y); g.moveTo(x + 3, y + 3); g.lineTo(x + 2, y - 0.5); g.stroke(); } } },
-    // Canopy seen from above: overlapping crowns, each shaded dark bottom-right, lit top-left.
-    "p-trees": { bg: "#8fc06e", draw: (g) => {
-      for (const [x, y, r] of [[7, 7, 7], [23, 5, 6], [16, 18, 7.5], [3, 25, 6], [28, 24, 6.5], [-4, 7, 7], [16, -3, 5], [16, 34, 5]]) {
-        g.fillStyle = "#79ad5a"; g.beginPath(); g.arc(x + 1, y + 1.2, r, 0, 7); g.fill();
-        g.fillStyle = "#97c776"; g.beginPath(); g.arc(x, y, r - 0.8, 0, 7); g.fill();
-        g.fillStyle = "#b0d791"; g.beginPath(); g.arc(x - r * 0.3, y - r * 0.3, r * 0.42, 0, 7); g.fill();
-      } } },
-    "p-pitch": { bg: "#a7d68f", draw: (g) => { g.fillStyle = "#99cc80"; g.fillRect(0, 0, 16, 32); } },
-    "p-water": { bg: "#a9d5f1", draw: (g) => { g.strokeStyle = "#8ec5ea"; g.lineWidth = 1.2;
-      for (const y of [8, 24]) { g.beginPath(); g.moveTo(2, y);
-        g.bezierCurveTo(8, y - 3, 10, y + 3, 16, y); g.bezierCurveTo(22, y - 3, 24, y + 3, 30, y); g.stroke(); } } },
-    "p-farm": { bg: "#ece2bd", draw: (g) => { g.strokeStyle = "#dccd96"; g.lineWidth = 2;
-      for (let i = -32; i < 32; i += 8) { g.beginPath(); g.moveTo(i, 32); g.lineTo(i + 32, 0); g.stroke(); } } },
-    "p-parking": { bg: "#e4e6ea", draw: (g) => { g.strokeStyle = "#d3d6dc"; g.lineWidth = 1;
-      for (let i = -32; i < 32; i += 6) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 32, 32); g.stroke(); } } },
-    "p-construction": { bg: "#efe3cf", draw: (g) => { g.strokeStyle = "#e0a458"; g.lineWidth = 3;
-      for (let i = -32; i < 32; i += 10) { g.beginPath(); g.moveTo(i, 32); g.lineTo(i + 32, 0); g.stroke(); } } },
-    "p-bare": { bg: "#eadfc8", draw: (g) => { g.fillStyle = "#d9cba9";
-      for (const [x, y] of [[5, 5], [19, 11], [11, 21], [27, 25], [3, 29]]) g.fillRect(x, y, 2, 2); } },
+  // ---- Theme -------------------------------------------------------------
+  const DEFAULTS = {
+    light: { bg: "#E3EED4", surface: "#F8FBF2", surface_alt: "#D3E1CC", primary: "#375534", on_primary: "#F8FBF2",
+             text: "#0F2A1D", text_secondary: "#375534", text_muted: "#4A6650", border: "#AEC3B0",
+             success: "#4F7F58", info: "#4F7A7A" },
+    dark: { bg: "#051F20", surface: "#0B2B26", surface_alt: "#163832", primary: "#8EB69B", on_primary: "#051F20",
+            text: "#DAF1DE", text_secondary: "#A9CBB3", text_muted: "#86A892", border: "#235347",
+            success: "#8EB69B", info: "#7FB0AE" },
+  };
+  // Cartographic accents, muted and green-leaning to sit with the sage palette.
+  const ACCENT = {
+    light: {
+      grass: "#d4e5bd", grassMark: "#bdd6a2", canopy: "#a6c98e", crown1: "#8fb878", crown2: "#a3c88b", crown3: "#b9d7a2",
+      pitch: "#bcd9a6", pitchStripe: "#b0d09a", pitchLine: "rgba(255,255,255,0.75)", water: "#b4d3d6", waterMark: "#9cc4c9",
+      farm: "#e2e0c2", farmMark: "#d3d0aa", bare: "#e3dfca", bareMark: "#d1cbb0", court: "#cfae98", courtAlt: "#c8a58e",
+      constr: "#b8a78a", treeShadow: "#4f7a45", treeShadowOp: 0.3,
+      tree: ["rgba(40,70,40,0.25)", "#6f9e5a", "#88b570", "#a6cb8d"],
+    },
+    dark: {
+      grass: "#123a2c", grassMark: "#1a4a38", canopy: "#0f3626", crown1: "#174a34", crown2: "#1f5a40", crown3: "#2a6e4e",
+      pitch: "#15432f", pitchStripe: "#1a4d37", pitchLine: "rgba(218,241,222,0.45)", water: "#0f3a44", waterMark: "#16505c",
+      farm: "#1b3326", farmMark: "#25422f", bare: "#1b3029", bareMark: "#27403a", court: "#5e4a3e", courtAlt: "#6a5445",
+      constr: "#5b6652", treeShadow: "#000000", treeShadowOp: 0.35,
+      tree: ["rgba(0,0,0,0.4)", "#1f5a3f", "#2a7050", "#3f8d65"],
+    },
   };
 
-  function addPattern(m, id) {
-    const p = PATTERNS[id];
-    if (!p || m.hasImage(id)) return;
+  function parseColor(c) {
+    c = String(c || "").trim();
+    let m = /^#([0-9a-f]{3,8})$/i.exec(c);
+    if (m) {
+      let h = m[1];
+      if (h.length < 6) h = [...h].map((x) => x + x).join("");
+      return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16),
+              h.length >= 8 ? parseInt(h.slice(6, 8), 16) / 255 : 1];
+    }
+    m = /^rgba?\(([^)]+)\)$/i.exec(c);
+    if (m) {
+      const p = m[1].split(/[\s,\/]+/).filter(Boolean).map(parseFloat);
+      if (p.length >= 3 && p.every((x) => !Number.isNaN(x))) return [p[0], p[1], p[2], p.length > 3 ? p[3] : 1];
+    }
+    return null;
+  }
+  const rgba = (r, g, b, a = 1) => `rgba(${Math.round(r)},${Math.round(g)},${Math.round(b)},${+a.toFixed(3)})`;
+  const mix = (a, b, t) => {
+    const x = parseColor(a), y = parseColor(b);
+    return rgba(x[0] + (y[0] - x[0]) * t, x[1] + (y[1] - x[1]) * t, x[2] + (y[2] - x[2]) * t);
+  };
+  const alpha = (c, a) => { const x = parseColor(c); return rgba(x[0], x[1], x[2], a); };
+  const luminance = (c) => {
+    const [r, g, b] = parseColor(c).slice(0, 3).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+
+  function themeElement() {
+    return (document.querySelector && document.querySelector(".ui-theme")) || document.documentElement;
+  }
+
+  // Raw --c-* values, with the Sage defaults for anything missing.
+  function readVars() {
+    let vars = {}, preferDark = false;
+    try {
+      preferDark = !!(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+      const el = themeElement();
+      const cs = getComputedStyle(el);
+      for (const k of Object.keys(DEFAULTS.light)) {
+        const v = cs.getPropertyValue("--c-" + k.replace(/_/g, "-")).trim() || cs.getPropertyValue("--c-" + k).trim();
+        if (parseColor(v)) vars[k] = v;
+      }
+    } catch (_) { /* no DOM (style validation): defaults */ }
+    const fallback = DEFAULTS[(vars.bg ? luminance(vars.bg) < 0.4 : preferDark) ? "dark" : "light"];
+    return { ...fallback, ...vars };
+  }
+
+  // Vars plus everything derived from them for the map.
+  function readTheme() {
+    const v = readVars();
+    const dark = luminance(v.bg) < 0.4;
+    const a = ACCENT[dark ? "dark" : "light"];
+    const t = { ...v, dark, a };
+    t.land = v.bg;
+    t.campus = mix(v.bg, v.surface_alt, dark ? 0.55 : 0.4);
+    t.campusEdge = mix(v.primary, v.bg, dark ? 0.55 : 0.5);
+    t.areaOther = mix(v.bg, v.surface_alt, 0.8);
+    t.paved = mix(v.surface, v.bg, 0.5);
+    t.halo = alpha(v.surface, 0.9);
+    t.roadFill = dark ? mix(v.surface, v.text, 0.12) : mix(v.surface, "#ffffff", 0.6);
+    t.roadMajor = dark ? mix(v.surface, v.text, 0.22) : "#ffffff";
+    t.roadPath = dark ? mix(v.surface, v.text, 0.08) : mix(v.surface, v.bg, 0.2);
+    t.roadCase = dark ? mix(v.border, v.bg, 0.35) : mix(v.border, v.bg, 0.2);
+    return t;
+  }
+
+  // Canvas patterns for the textured areas; redrawn (updateImage) on theme change.
+  function patterns(t) {
+    const a = t.a;
+    return {
+      "p-grass": { bg: a.grass, draw: (g) => { g.strokeStyle = a.grassMark; g.lineWidth = 1.2;
+        for (const [x, y] of [[4, 6], [14, 20], [24, 9], [8, 26], [22, 28]]) {
+          g.beginPath(); g.moveTo(x, y + 3); g.lineTo(x + 1.5, y); g.moveTo(x + 3, y + 3); g.lineTo(x + 2, y - 0.5); g.stroke(); } } },
+      // Canopy seen from above: overlapping crowns, shaded bottom-right, lit top-left.
+      "p-trees": { bg: a.canopy, draw: (g) => {
+        for (const [x, y, r] of [[7, 7, 7], [23, 5, 6], [16, 18, 7.5], [3, 25, 6], [28, 24, 6.5], [-4, 7, 7], [16, -3, 5], [16, 34, 5]]) {
+          g.fillStyle = a.crown1; g.beginPath(); g.arc(x + 1, y + 1.2, r, 0, 7); g.fill();
+          g.fillStyle = a.crown2; g.beginPath(); g.arc(x, y, r - 0.8, 0, 7); g.fill();
+          g.fillStyle = a.crown3; g.beginPath(); g.arc(x - r * 0.3, y - r * 0.3, r * 0.42, 0, 7); g.fill();
+        } } },
+      "p-pitch": { bg: a.pitch, draw: (g) => { g.fillStyle = a.pitchStripe; g.fillRect(0, 0, 16, 32); } },
+      "p-water": { bg: a.water, draw: (g) => { g.strokeStyle = a.waterMark; g.lineWidth = 1.2;
+        for (const y of [8, 24]) { g.beginPath(); g.moveTo(2, y);
+          g.bezierCurveTo(8, y - 3, 10, y + 3, 16, y); g.bezierCurveTo(22, y - 3, 24, y + 3, 30, y); g.stroke(); } } },
+      "p-farm": { bg: a.farm, draw: (g) => { g.strokeStyle = a.farmMark; g.lineWidth = 2;
+        for (let i = -32; i < 32; i += 8) { g.beginPath(); g.moveTo(i, 32); g.lineTo(i + 32, 0); g.stroke(); } } },
+      "p-parking": { bg: mix(t.surface, t.border, 0.25), draw: (g) => { g.strokeStyle = mix(t.surface, t.border, 0.55); g.lineWidth = 1;
+        for (let i = -32; i < 32; i += 6) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 32, 32); g.stroke(); } } },
+      "p-construction": { bg: mix(t.bg, t.surface_alt, 0.6), draw: (g) => { g.strokeStyle = a.constr; g.lineWidth = 2.5;
+        for (let i = -32; i < 32; i += 10) { g.beginPath(); g.moveTo(i, 32); g.lineTo(i + 32, 0); g.stroke(); } } },
+      "p-bare": { bg: a.bare, draw: (g) => { g.fillStyle = a.bareMark;
+        for (const [x, y] of [[5, 5], [19, 11], [11, 21], [27, 25], [3, 29]]) g.fillRect(x, y, 2, 2); } },
+    };
+  }
+
+  function drawPattern(p) {
     const c = document.createElement("canvas");
     c.width = c.height = 64; // 32 css px at pixelRatio 2
     const g = c.getContext("2d");
     g.scale(2, 2);
     g.fillStyle = p.bg; g.fillRect(0, 0, 32, 32);
     p.draw(g);
-    m.addImage(id, g.getImageData(0, 0, 64, 64), { pixelRatio: 2 });
+    return g.getImageData(0, 0, 64, 64);
+  }
+
+  function addPattern(m, id) {
+    const p = patterns(theme || readTheme())[id];
+    if (!p || m.hasImage(id)) return;
+    m.addImage(id, drawPattern(p), { pixelRatio: 2 });
+  }
+
+  // One tree crown, drawn once and placed by the "trees" layer (top view: shadow, crown, highlight).
+  function treeImage(t) {
+    const [sh, c1, c2, c3] = t.a.tree;
+    const c = document.createElement("canvas"); c.width = c.height = 64;
+    const g = c.getContext("2d");
+    g.fillStyle = sh; g.beginPath(); g.ellipse(35, 37, 26, 24, 0, 0, 7); g.fill();
+    g.fillStyle = c1; g.beginPath(); g.arc(31, 31, 26, 0, 7); g.fill();
+    g.fillStyle = c2; g.beginPath(); g.arc(28, 28, 21, 0, 7); g.fill();
+    g.fillStyle = c3; g.beginPath(); g.arc(22, 21, 10, 0, 7); g.fill();
+    return g.getImageData(0, 0, 64, 64);
+  }
+  function addTreeIcon(m) {
+    if (!m.hasImage("tree")) m.addImage("tree", treeImage(theme || readTheme()), { pixelRatio: 2 });
+  }
+
+  // CSS for the DOM bits (friend avatars, attribution), driven by the --c-* vars.
+  const CSS = `
+.onm-friend{position:relative;width:28px;height:28px;border-radius:50%;box-sizing:border-box;
+  background:var(--c-primary);color:var(--c-on-primary);border:2px solid var(--c-surface);
+  box-shadow:0 2px 6px rgba(0,0,0,.28);display:flex;align-items:center;justify-content:center;
+  font:600 12px/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;cursor:pointer;user-select:none;-webkit-user-select:none}
+.onm-friend.onm-more{background:var(--c-surface);color:var(--c-text);border-color:var(--c-primary);font-size:11px}
+.maplibregl-ctrl-attrib.maplibregl-compact{background:var(--c-surface);color:var(--c-text-muted);border-radius:12px;
+  margin:0 0 8px 8px;box-shadow:0 1px 4px rgba(0,0,0,.18);min-height:24px}
+.maplibregl-ctrl-attrib.maplibregl-compact-show{padding:2px 28px 2px 8px}
+.maplibregl-ctrl-attrib a{color:var(--c-text-secondary)}
+.maplibregl-ctrl-attrib-button{background-color:transparent;border-radius:12px}
+.maplibregl-ctrl-bottom-left{z-index:2}
+.maplibregl-canvas{outline:none}`;
+  function injectCss() {
+    if (document.getElementById("onm-style")) return;
+    const el = document.createElement("style");
+    el.id = "onm-style";
+    el.textContent = CSS;
+    document.head.appendChild(el);
   }
 
   const COURT = ["tennis", "basketball", "volleyball", "badminton", "table_tennis"];
-  const BUILDING_COLOR = ["match", ["get", "class"],
-    "academic", "#b9c3da", "hostel", "#dccbb0", "food", "#f4bd8a", "shop", "#e7cdb4", "#cfd6df"];
-  const POI_COLOR = ["match", ["get", "class"],
-    "food", "#ea580c", "money", "#16a34a", "gate", "#334155", "stay", "#7c3aed",
-    "worship", "#b45309", "#64748b"];
   const roadIs = (...c) => ["all", ["==", ["get", "kind"], "road"], ["in", ["get", "class"], ["literal", c]]];
   const zw = (a, b) => ["interpolate", ["exponential", 1.6], ["zoom"], 15, a, 19, b];
   // Widths in real metres: MapLibre's line-width is pixels, and a pixel is
@@ -129,18 +270,6 @@ window.opennetMap = (() => {
     return ["interpolate", ["exponential", 2], ["zoom"], 15, at(15), 22, at(22)];
   };
   const ROAD_SORT = ["match", ["get", "class"], "major", 3, "minor", 2, "track", 1, 0];
-
-  // One tree crown, drawn once and placed by the "trees" layer (top view: shadow, crown, highlight).
-  function addTreeIcon(m) {
-    if (m.hasImage("tree")) return;
-    const c = document.createElement("canvas"); c.width = c.height = 64;
-    const g = c.getContext("2d");
-    g.fillStyle = "rgba(40,70,30,0.28)"; g.beginPath(); g.ellipse(35, 37, 26, 24, 0, 0, 7); g.fill();
-    g.fillStyle = "#5f9a43"; g.beginPath(); g.arc(31, 31, 26, 0, 7); g.fill();
-    g.fillStyle = "#79b45a"; g.beginPath(); g.arc(28, 28, 21, 0, 7); g.fill();
-    g.fillStyle = "#9bcf78"; g.beginPath(); g.arc(22, 21, 10, 0, 7); g.fill();
-    m.addImage("tree", g.getImageData(0, 0, 64, 64), { pixelRatio: 2 });
-  }
 
   function insideRing(x, y, ring) {
     let hit = false;
@@ -230,9 +359,80 @@ window.opennetMap = (() => {
              geometry: { type: "Polygon", coordinates: [world, edge.geometry.coordinates[0]] } };
   }
 
-  function style(geo) {
+  // ---- Paint, per layer, derived from the theme ----------------------------
+  // Kept in one place so style() (initial) and setTheme() (live) cannot drift.
+  function paints(t) {
+    const a = t.a;
+    const buildingColor = ["match", ["get", "class"],
+      "academic", mix(t.surface_alt, t.primary, t.dark ? 0.1 : 0.1),
+      "food", mix(t.surface_alt, t.primary, t.dark ? 0.28 : 0.2),
+      "shop", mix(t.surface_alt, t.primary, 0.14),
+      "hostel", t.surface_alt,
+      mix(t.surface_alt, t.bg, 0.35)];
+    const poiColor = ["match", ["get", "class"],
+      "food", t.primary, "gate", t.text, "money", t.text_secondary, t.text_muted];
+    const roadColor = (cls, major, path, track, other) => ["match", ["get", "class"], "major", major, "track", track, "path", path, other];
+    return {
+      bg: { "background-color": t.land },
+      campus: { "fill-color": t.campus },
+      "campus-edge": { "line-color": t.campusEdge, "line-width": 1.5, "line-dasharray": [3, 2] },
+      "area-other": { "fill-color": t.areaOther, "fill-outline-color": t.border },
+      "area-trees-shadow": { "fill-color": a.treeShadow, "fill-opacity": a.treeShadowOp, "fill-translate": [2, 3] },
+      "area-paved": { "fill-color": t.paved, "fill-outline-color": t.border },
+      "area-court": { "fill-color": ["match", ["get", "sport"], "tennis", a.court, a.courtAlt] },
+      "area-pitch-edge": { "line-color": a.pitchLine, "line-width": zw(0.5, 2) },
+      "area-sports-edge": { "line-color": mix(t.border, t.primary, 0.3), "line-width": 1 },
+      "walkway-glow": { "line-color": t.primary, "line-opacity": t.dark ? 0.3 : 0.2, "line-width": metresBy(5, 3), "line-blur": 2 },
+      "road-case": { "line-color": roadColor("", t.roadCase, t.roadCase, t.roadCase, t.roadCase), "line-width": metresBy(1.6, 1.6) },
+      road: { "line-color": roadColor("", t.roadMajor, t.roadPath, mix(t.roadPath, t.border, 0.3), t.roadFill), "line-width": metresBy(0, 0.8) },
+      "bridge-case": { "line-color": t.border, "line-width": metresBy(1.6, 2.5) },
+      bridge: { "line-color": t.surface, "line-width": metresBy(0, 1.5) },
+      outside: { "fill-color": t.land },
+      "outside-edge": { "line-color": t.border, "line-width": 1.5 },
+      trees: { "icon-opacity": ["interpolate", ["linear"], ["zoom"], 16.5, 0, 17.2, 1] },
+      buildings: { "fill-extrusion-color": buildingColor, "fill-extrusion-height": ["*", ["get", "levels"], 3.5],
+                   "fill-extrusion-opacity": 0.96, "fill-extrusion-vertical-gradient": true },
+      "building-outline": { "line-color": t.border, "line-width": 0.8, "line-opacity": t.dark ? 0.9 : 0.8 },
+      "highlight-fill": { "fill-color": t.primary, "fill-opacity": 0.28 },
+      highlight: { "fill-extrusion-color": mix(t.surface_alt, t.primary, 0.7),
+                   "fill-extrusion-height": ["*", ["coalesce", ["get", "levels"], 0.3], 3.6],
+                   "fill-extrusion-opacity": 0.92, "fill-extrusion-vertical-gradient": true },
+      "highlight-line": { "line-color": t.primary, "line-width": 2.5, "line-opacity": 0.95 },
+      "me-acc": { "circle-color": t.primary, "circle-opacity": t.dark ? 0.22 : 0.18,
+                  "circle-radius": ["interpolate", ["exponential", 2], ["zoom"], 0, 0, 22, ["get", "acc_px"]],
+                  "circle-pitch-alignment": "map" },
+      me: { "circle-color": t.primary, "circle-radius": 7.5, "circle-stroke-color": t.dark ? t.on_primary : t.surface,
+            "circle-stroke-width": 2.5 },
+      poi: { "circle-color": poiColor, "circle-radius": zw(3, 6.5), "circle-stroke-color": t.surface, "circle-stroke-width": 1.5 },
+      "road-labels": { "text-color": t.text_muted, "text-halo-color": t.halo, "text-halo-width": 1.2 },
+      "labels-major": { "text-color": ["match", ["get", "kind"], "building", t.text, t.text_secondary],
+                        "text-halo-color": t.halo, "text-halo-width": 1.6 },
+      labels: { "text-color": ["match", ["get", "kind"], "building", t.text, t.text_secondary],
+                "text-halo-color": t.halo, "text-halo-width": 1.6 },
+    };
+  }
+
+  function style(geo, t) {
+    t = t || readTheme();
+    const P = paints(t);
     const area = (cls) => ["all", ["==", ["get", "kind"], "area"], ["==", ["get", "class"], cls]];
     const court = ["all", area("pitch"), ["in", ["get", "sport"], ["literal", COURT]]];
+    const isBuilding = ["==", ["get", "kind"], "building"];
+    const labelLayout = {
+      "text-field": ["get", "name"],
+      "text-font": [FONT],
+      "text-size": ["interpolate", ["linear"], ["zoom"], 15, 10, 18, 12.5, 20, 15],
+      "text-max-width": 7,
+      "text-padding": 6,
+      "text-variable-anchor": ["center", "top", "bottom", "left", "right"],
+      "text-radial-offset": ["case", ["==", ["get", "kind"], "poi"], 0.8, 0],
+      // Lower wins: places marked important in campus-extra, then food buildings,
+      // other buildings, food pins, areas, other pins.
+      "symbol-sort-key": ["case", ["to-boolean", ["get", "important"]], -1,
+        ["==", ["get", "kind"], "building"], ["match", ["get", "class"], "food", 0, 1],
+        ["==", ["get", "kind"], "poi"], ["match", ["get", "class"], "food", 2, 4],
+        3],
+    };
     return {
       version: 8,
       glyphs: "onm://fonts/{fontstack}/{range}.pbf",
@@ -244,58 +444,41 @@ window.opennetMap = (() => {
         outside: { type: "geojson", data: outsideMask(geo) },
       },
       layers: [
-        { id: "bg", type: "background", paint: { "background-color": "#f1efe8" } },
-        { id: "campus", type: "fill", source: "campus", filter: ["==", ["get", "kind"], "campus"],
-          paint: { "fill-color": "#e6eedb" } },
-        { id: "campus-edge", type: "line", source: "campus", filter: ["==", ["get", "kind"], "campus"],
-          paint: { "line-color": "#8fae6e", "line-width": 1.5, "line-dasharray": [3, 2] } },
-        // Areas: textured by class; courts get a flat clay colour and a white edge.
+        { id: "bg", type: "background", paint: P.bg },
+        { id: "campus", type: "fill", source: "campus", filter: ["==", ["get", "kind"], "campus"], paint: P.campus },
+        { id: "campus-edge", type: "line", source: "campus", filter: ["==", ["get", "kind"], "campus"], paint: P["campus-edge"] },
+        // Areas: textured by class; courts get a flat clay colour and a light edge.
         { id: "area-other", type: "fill", source: "campus",
           filter: ["all", ["==", ["get", "kind"], "area"], ["!", ["in", ["get", "class"],
             ["literal", ["park", "trees", "pitch", "water", "farm", "parking", "bare", "construction", "paved"]]]]],
-          paint: { "fill-color": "#dfe7d2", "fill-outline-color": "#c5d1b4" } },
+          paint: P["area-other"] },
         // Canopy casts a soft shadow down-right, so tree cover reads as raised.
-        { id: "area-trees-shadow", type: "fill", source: "campus", filter: area("trees"),
-          paint: { "fill-color": "#5d8a45", "fill-opacity": 0.35, "fill-translate": [2, 3] } },
+        { id: "area-trees-shadow", type: "fill", source: "campus", filter: area("trees"), paint: P["area-trees-shadow"] },
         ...[["park", "p-grass"], ["trees", "p-trees"], ["farm", "p-farm"], ["parking", "p-parking"],
             ["bare", "p-bare"], ["water", "p-water"], ["construction", "p-construction"]].map(([cls, img]) => (
           { id: `area-${cls}`, type: "fill", source: "campus", filter: area(cls), paint: { "fill-pattern": img } })),
-        // Cement/concrete aprons (hostel courtyards): flat pale grey with a thin edge.
-        { id: "area-paved", type: "fill", source: "campus", filter: area("paved"),
-          paint: { "fill-color": "#e4e2dd", "fill-outline-color": "#cfccc4" } },
+        { id: "area-paved", type: "fill", source: "campus", filter: area("paved"), paint: P["area-paved"] },
         { id: "area-pitch", type: "fill", source: "campus", filter: ["all", area("pitch"), ["!", court]],
           paint: { "fill-pattern": "p-pitch" } },
-        { id: "area-court", type: "fill", source: "campus", filter: court,
-          paint: { "fill-color": ["match", ["get", "sport"], "tennis", "#c9714f", "#d48a5e"] } },
-        { id: "area-pitch-edge", type: "line", source: "campus", filter: area("pitch"),
-          paint: { "line-color": "rgba(255,255,255,0.85)", "line-width": zw(0.5, 2) } },
-        { id: "area-sports-edge", type: "line", source: "campus", filter: area("sports"),
-          paint: { "line-color": "#9ab67c", "line-width": 1 } },
+        { id: "area-court", type: "fill", source: "campus", filter: court, paint: P["area-court"] },
+        { id: "area-pitch-edge", type: "line", source: "campus", filter: area("pitch"), paint: P["area-pitch-edge"] },
+        { id: "area-sports-edge", type: "line", source: "campus", filter: area("sports"), paint: P["area-sports-edge"] },
+        { id: "highlight-fill", type: "fill", source: "campus", filter: ["==", ["get", "id"], ""], paint: P["highlight-fill"] },
         // Roads and paths at their real width (ROAD_M): a casing under a clean fill.
-        // Footpaths are pale paving, tracks packed earth. Student walkways glow amber.
         { id: "walkway-glow", type: "line", source: "campus", filter: ["==", ["get", "walkway"], true],
-          layout: { "line-cap": "round", "line-join": "round" },
-          paint: { "line-color": "#fbbf24", "line-opacity": 0.45, "line-width": metresBy(5, 3), "line-blur": 2 } },
+          layout: { "line-cap": "round", "line-join": "round" }, paint: P["walkway-glow"] },
         { id: "road-case", type: "line", source: "campus", filter: roadIs("major", "minor", "track", "path"),
-          layout: { "line-cap": "round", "line-join": "round", "line-sort-key": ROAD_SORT },
-          paint: { "line-color": ["match", ["get", "class"], "major", "#d6a24c", "track", "#d2bd99", "path", "#d5c9b3", "#cdd2d9"],
-                   "line-width": metresBy(1.6, 1.6) } },
+          layout: { "line-cap": "round", "line-join": "round", "line-sort-key": ROAD_SORT }, paint: P["road-case"] },
         { id: "road", type: "line", source: "campus", filter: roadIs("major", "minor", "track", "path"),
-          layout: { "line-cap": "round", "line-join": "round", "line-sort-key": ROAD_SORT },
-          paint: { "line-color": ["match", ["get", "class"], "major", "#ffdb94", "track", "#efe3cb", "path", "#f8f3ea", "#ffffff"],
-                   "line-width": metresBy(0, 0.8) } },
+          layout: { "line-cap": "round", "line-join": "round", "line-sort-key": ROAD_SORT }, paint: P.road },
         { id: "bridge-case", type: "line", source: "campus", filter: roadIs("bridge"),
-          layout: { "line-cap": "round" },
-          paint: { "line-color": "#1d4ed8", "line-width": metresBy(1.6, 2.5) } },
+          layout: { "line-cap": "round" }, paint: P["bridge-case"] },
         { id: "bridge", type: "line", source: "campus", filter: roadIs("bridge"),
-          layout: { "line-cap": "round" },
-          paint: { "line-color": "#93c5fd", "line-width": metresBy(0, 1.5) } },
+          layout: { "line-cap": "round" }, paint: P.bridge },
         // Blank out everything beyond the map boundary (areas and roads that cross it).
-        { id: "outside", type: "fill", source: "outside", paint: { "fill-color": "#f1efe8" } },
-        { id: "outside-edge", type: "line", source: "outside",
-          paint: { "line-color": "#c9c3b4", "line-width": 1.5 } },
-        // Individual trees inside canopy areas, from zoom 16.5. Size follows the
-        // map (a ~7 m crown) with some variety per tree (property s).
+        { id: "outside", type: "fill", source: "outside", paint: P.outside },
+        { id: "outside-edge", type: "line", source: "outside", paint: P["outside-edge"] },
+        // Individual trees inside canopy areas, from zoom 16.5 (~7 m crown, varied per tree).
         { id: "trees", type: "symbol", source: "trees", minzoom: 16.5,
           layout: {
             "icon-image": "tree", "icon-allow-overlap": true, "icon-ignore-placement": true,
@@ -303,66 +486,47 @@ window.opennetMap = (() => {
             "icon-size": ["interpolate", ["exponential", 2], ["zoom"],
               16.5, ["*", ["get", "s"], 0.3], 20, ["*", ["get", "s"], 2.6]],
           },
-          paint: { "icon-opacity": ["interpolate", ["linear"], ["zoom"], 16.5, 0, 17.2, 1] } },
-        // Buildings: coloured by use, extruded by levels.
-        { id: "buildings", type: "fill-extrusion", source: "campus",
-          filter: ["==", ["get", "kind"], "building"],
-          paint: {
-            "fill-extrusion-color": BUILDING_COLOR,
-            "fill-extrusion-height": ["*", ["get", "levels"], 3.5],
-            "fill-extrusion-opacity": 0.92,
-            "fill-extrusion-vertical-gradient": true,
-          } },
+          paint: P.trees },
+        { id: "building-outline", type: "line", source: "campus", filter: isBuilding, paint: P["building-outline"] },
+        { id: "buildings", type: "fill-extrusion", source: "campus", filter: isBuilding, paint: P.buildings },
         { id: "highlight", type: "fill-extrusion", source: "campus",
-          filter: ["==", ["get", "id"], ""],
-          paint: {
-            "fill-extrusion-color": "#2563eb",
-            "fill-extrusion-height": ["*", ["coalesce", ["get", "levels"], 0.3], 3.6],
-            "fill-extrusion-opacity": 0.85,
-          } },
-        { id: "me-acc", type: "circle", source: "me",
-          paint: {
-            "circle-color": "#3b82f6", "circle-opacity": 0.15,
-            "circle-radius": ["interpolate", ["exponential", 2], ["zoom"], 0, 0, 22, ["get", "acc_px"]],
-            "circle-pitch-alignment": "map",
-          } },
-        { id: "me", type: "circle", source: "me",
-          paint: { "circle-color": "#2563eb", "circle-radius": 7,
-                   "circle-stroke-color": "#fff", "circle-stroke-width": 2 } },
-        // Points: food, money, gates, stays. Coloured dots with white rings.
-        { id: "poi", type: "circle", source: "campus", minzoom: 15,
-          filter: ["==", ["get", "kind"], "poi"],
-          paint: { "circle-color": POI_COLOR, "circle-radius": zw(3, 7),
-                   "circle-stroke-color": "#fff", "circle-stroke-width": 1.5 } },
-        { id: "road-labels", type: "symbol", source: "campus", minzoom: 16,
+          filter: ["all", isBuilding, ["==", ["get", "id"], ""]], paint: P.highlight },
+        { id: "highlight-line", type: "line", source: "campus", filter: ["all", ["!=", ["get", "kind"], "building"], ["==", ["get", "id"], ""]],
+          layout: { "line-join": "round" }, paint: P["highlight-line"] },
+        { id: "me-acc", type: "circle", source: "me", paint: P["me-acc"] },
+        { id: "me", type: "circle", source: "me", paint: P.me },
+        { id: "poi", type: "circle", source: "campus", minzoom: 15, filter: ["==", ["get", "kind"], "poi"], paint: P.poi },
+        { id: "road-labels", type: "symbol", source: "campus", minzoom: 16.5,
           filter: ["all", ["==", ["get", "kind"], "road"], ["!=", ["get", "name"], ""]],
-          layout: { "symbol-placement": "line", "text-field": ["get", "name"], "text-font": [FONT],
-                    "text-size": 11 },
-          paint: { "text-color": "#57534e", "text-halo-color": "#fff", "text-halo-width": 1.2 } },
-        // GPU-rendered labels with collision detection: overlapping names are
-        // dropped instead of piling up. Food wins, then buildings, then areas.
-        { id: "labels", type: "symbol", source: "labels", minzoom: 15.5,
-          layout: {
-            "text-field": ["get", "name"],
-            "text-font": [FONT],
-            "text-size": ["interpolate", ["linear"], ["zoom"], 15.5, 10, 18, 13, 20, 15],
-            "text-max-width": 8,
-            "text-padding": 4,
-            "text-variable-anchor": ["center", "top", "bottom", "left", "right"],
-            "text-radial-offset": ["case", ["==", ["get", "kind"], "poi"], 0.8, 0],
-            // Lower wins: places marked important in campus-extra, then food
-            // buildings, other buildings, food pins, areas, other pins.
-            "symbol-sort-key": ["case", ["to-boolean", ["get", "important"]], -1,
-              ["==", ["get", "kind"], "building"], ["match", ["get", "class"], "food", 0, 1],
-              ["==", ["get", "kind"], "poi"], ["match", ["get", "class"], "food", 2, 4],
-              3],
-          },
-          paint: {
-            "text-color": ["match", ["get", "class"], "food", "#9a3412", "#1e293b"],
-            "text-halo-color": "rgba(255,255,255,0.92)", "text-halo-width": 1.5,
-          } },
+          layout: { "symbol-placement": "line", "text-field": ["get", "name"], "text-font": [FONT], "text-size": 11 },
+          paint: P["road-labels"] },
+        // GPU-rendered labels with collision detection. Zoomed out only the
+        // landmarks show (important places, food, lecture halls); everything
+        // else appears from zoom 17.
+        { id: "labels-major", type: "symbol", source: "labels", minzoom: 15, maxzoom: 17, layout: labelLayout,
+          filter: ["any", ["to-boolean", ["get", "important"]], ["in", ["get", "class"], ["literal", ["food", "academic", "worship"]]]],
+          paint: P["labels-major"] },
+        { id: "labels", type: "symbol", source: "labels", minzoom: 17, layout: labelLayout, paint: P.labels },
       ],
     };
+  }
+
+  // Re-read the --c-* vars and repaint in place (no data reload).
+  function setTheme() {
+    if (!map || !map.isStyleLoaded()) { if (map) map.once("idle", setTheme); return; }
+    const t = readTheme();
+    const sameAsBefore = theme && JSON.stringify({ ...theme, a: 0 }) === JSON.stringify({ ...t, a: 0 });
+    theme = t;
+    if (sameAsBefore) return;
+    for (const [id, props] of Object.entries(paints(t))) {
+      if (!map.getLayer(id)) continue;
+      for (const [k, v] of Object.entries(props)) map.setPaintProperty(id, k, v);
+    }
+    for (const [id, p] of Object.entries(patterns(t))) {
+      if (map.hasImage(id)) map.updateImage(id, drawPattern(p));
+    }
+    if (map.hasImage("tree")) map.updateImage("tree", treeImage(t));
+    renderFriends();
   }
 
   function startGps() {
@@ -381,6 +545,30 @@ window.opennetMap = (() => {
     );
   }
 
+  function ringBox(geom) {
+    const polys = geom.type === "Polygon" ? [geom.coordinates] : geom.type === "MultiPolygon" ? geom.coordinates : null;
+    if (!polys) return [geom.coordinates, geom.coordinates];
+    let x0 = 180, y0 = 90, x1 = -180, y1 = -90;
+    for (const p of polys) for (const [x, y] of p[0]) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+    return [[x0, y0], [x1, y1]];
+  }
+
+  // Tapping a zone selects it; empty map clears. Placement (simulated source) owns taps.
+  function selectAt(point) {
+    if (source === "sim") return;
+    const layers = ["buildings", "area-other", "area-pitch", "area-court", "area-park", "area-farm", "area-parking",
+      "area-construction", "area-bare", "area-paved"].filter((l) => map.getLayer(l));
+    const hit = map.queryRenderedFeatures(point, { layers })
+      .find((f) => f.properties && f.properties.id && f.properties.zone && f.properties.kind !== "campus");
+    if (hit) {
+      highlight(hit.properties.id);
+      send({ kind: "select", id: hit.properties.id, name: hit.properties.name || null });
+    } else {
+      highlight(null);
+      send({ kind: "select", id: null, name: null });
+    }
+  }
+
   // opts: {glyphs: base64 PBF, simulateTaps: bool}
   async function start(dioxus, geo, opts) {
     send = (m) => dioxus.send(m);
@@ -394,39 +582,84 @@ window.opennetMap = (() => {
       await new Promise((r) => setTimeout(r, 30));
     }
     registerGlyphs(opts.glyphs);
+    injectCss();
     centroids = {};
+    zoneInfo = {};
+    const anchors = {};
+    for (const f of labelPoints(geo).features) anchors[f.properties.id] = f.geometry.coordinates;
     for (const f of geo.features) {
-      if (f.properties.zone && f.properties.kind !== "campus") centroids[f.properties.id] = centroid(f.geometry);
+      if (f.properties.zone && f.properties.kind !== "campus") {
+        centroids[f.properties.id] = anchors[f.properties.id] || centroid(f.geometry);
+        zoneInfo[f.properties.id] = { name: f.properties.name, bbox: ringBox(f.geometry) };
+      }
     }
     campusBounds = bounds(geo);
     const b = campusBounds;
     const container = document.getElementById("campus-map");
+    theme = readTheme();
     map = new maplibregl.Map({
       container,
-      style: style(geo),
+      style: style(geo, theme),
       bounds: b,
-      fitBoundsOptions: { padding: 16 },
+      fitBoundsOptions: { padding: 12 },
       // Keep the camera on the campus: a little slack past the boundary, no further.
-      maxBounds: [[b[0][0] - 0.004, b[0][1] - 0.004], [b[1][0] + 0.004, b[1][1] + 0.004]],
-      minZoom: 14,
-      pitch: 40,
-      maxPitch: 65,
+      maxBounds: [[b[0][0] - 0.003, b[0][1] - 0.003], [b[1][0] + 0.003, b[1][1] + 0.003]],
+      minZoom: 14.5,
+      maxZoom: 20.5,
+      pitch: 35,
+      maxPitch: 60,
       // Phones report DPR 3+; rendering at 2x looks the same and is far cheaper.
       pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
-      attributionControl: { compact: true },
+      attributionControl: false,
+      fadeDuration: reduced() ? 0 : 200,
     });
     map.on("styleimagemissing", (e) => (e.id === "tree" ? addTreeIcon(map) : addPattern(map, e.id)));
-    map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "top-right");
+    // Compact OSM attribution (licence requirement), bottom-left; nothing else on the map.
+    map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-left");
     map.on("error", (e) => send({ kind: "error", message: String(e.error && e.error.message) }));
+    // The compact attribution starts open on wide cards; keep it collapsed to its (i) button.
+    const collapseAttrib = () => {
+      const el = container.querySelector(".maplibregl-ctrl-attrib");
+      if (el) { el.classList.remove("maplibregl-compact-show"); el.removeAttribute("open"); }
+    };
     map.on("load", () => {
+      map.jumpTo(homeCamera());
+      collapseAttrib();
+      map.once("idle", collapseAttrib);
       send({ kind: "ready" });
       if (source === "gps") startGps();
     });
+    map.on("click", (e) => selectAt(e.point));
     // The container can be laid out after the map is created; keep the canvas in sync.
-    new ResizeObserver(() => map && map.resize()).observe(container);
+    const ro = new ResizeObserver(() => map && map.resize());
+    ro.observe(container);
+    cleanup.push(() => ro.disconnect());
+    watchTheme();
     installPlacement(opts.simulateTaps);
     // Keep the eval channel open for as long as the map lives.
     await new Promise(() => {});
+  }
+
+  // Re-theme when the app flips light/dark: data-theme (or class/style) changes
+  // on the themed element, or the OS colour scheme changes.
+  function watchTheme() {
+    let queued = false;
+    const later = () => {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(() => { queued = false; setTheme(); });
+    };
+    const mo = new MutationObserver(later);
+    const opts = { attributes: true, attributeFilter: ["data-theme", "class", "style"] };
+    const el = themeElement();
+    mo.observe(el, opts);
+    if (el !== document.documentElement) mo.observe(document.documentElement, opts);
+    cleanup.push(() => mo.disconnect());
+    if (window.matchMedia) {
+      const mq = window.matchMedia("(prefers-color-scheme: dark)");
+      mq.addEventListener("change", later);
+      cleanup.push(() => mq.removeEventListener("change", later));
+    }
   }
 
   // --- Location simulator (see docs/campus-map.md, "Testing without being on campus") ---
@@ -446,9 +679,9 @@ window.opennetMap = (() => {
   function simFix(lat, lon, acc, move) {
     setMe(lat, lon, acc);
     if (map && move === "fly") {
-      map.flyTo({ center: [lon, lat], zoom: Math.max(map.getZoom(), 18), duration: 900 });
+      map.flyTo({ center: [lon, lat], zoom: Math.max(map.getZoom(), 18), duration: dur(900) });
     } else if (map && move === "follow" && !map.getBounds().contains([lon, lat])) {
-      map.easeTo({ center: [lon, lat], duration: 600 });
+      map.easeTo({ center: [lon, lat], duration: dur(600) });
     }
     send({ kind: "fix", lat, lon, accuracy: acc, simulated: true });
   }
@@ -480,45 +713,115 @@ window.opennetMap = (() => {
   }
 
   function highlight(id) {
-    if (map && map.getLayer("highlight")) map.setFilter("highlight", ["==", ["get", "id"], id || ""]);
+    if (!map) return;
+    const match = ["==", ["get", "id"], id || ""];
+    if (map.getLayer("highlight")) map.setFilter("highlight", ["all", ["==", ["get", "kind"], "building"], match]);
+    if (map.getLayer("highlight-fill")) map.setFilter("highlight-fill", match);
+    // Buildings are highlighted by the extrusion itself; the outline is for flat areas.
+    if (map.getLayer("highlight-line")) map.setFilter("highlight-line", ["all", ["!=", ["get", "kind"], "building"], match]);
+  }
+
+  // Fit the camera to one zone and highlight it.
+  function flyToZone(id) {
+    const z = zoneInfo[id];
+    if (!map || !z) return;
+    highlight(id);
+    const [[x0, y0], [x1, y1]] = z.bbox;
+    const cam = map.cameraForBounds([[x0, y0], [x1, y1]], { padding: 48, maxZoom: 19.5 });
+    if (cam) map.easeTo({ ...cam, duration: dur(800) });
+    else map.easeTo({ center: centroids[id], zoom: 18.5, duration: dur(800) });
+  }
+
+  // Campus camera: the boundary centred in the card, 16 px padding, tilt included.
+  // It is measured by projecting the boundary corners (the tilt and perspective make a
+  // plain cameraForBounds leave empty bands). On a card narrower than the campus is
+  // wide it fits the height and crops the sides (at most 1.3 zoom levels past "contain").
+  function homeCamera() {
+    const pad = 16, pitch = 35;
+    const el = map.getContainer();
+    const cw = el.clientWidth, ch = el.clientHeight;
+    const [[x0, y0], [x1, y1]] = campusBounds;
+    const corners = [[x0, y0], [x0, y1], [x1, y0], [x1, y1]];
+    const saved = { center: map.getCenter(), zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() };
+    map.jumpTo({ center: [(x0 + x1) / 2, (y0 + y1) / 2], bearing: 0, pitch, zoom: Math.max(map.getZoom(), 15) });
+    const box = () => {
+      const pts = corners.map((c) => map.project(c));
+      const xs = pts.map((q) => q.x), ys = pts.map((q) => q.y);
+      return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+    };
+    let contain = null;
+    for (let i = 0; i < 4; i++) {
+      const b = box();
+      const sContain = Math.min((cw - 2 * pad) / b.w, (ch - 2 * pad) / b.h);
+      const sCover = (ch - 2 * pad) / b.h;
+      const s = Math.min(sCover, sContain * 2 ** 1.3);
+      if (contain === null) contain = sContain;
+      map.setZoom(map.getZoom() + Math.log2(s));
+      const a = box();
+      const dx = cw / 2 - (a.x + a.w / 2), dy = ch / 2 - (a.y + a.h / 2);
+      map.setCenter(map.unproject([cw / 2 - dx, ch / 2 - dy]));
+    }
+    const cam = { center: map.getCenter(), zoom: map.getZoom(), pitch, bearing: 0 };
+    map.jumpTo(saved);
+    return cam;
   }
 
   function recenter() {
-    if (map && me) map.easeTo({ center: me, zoom: Math.max(map.getZoom(), 17.5), duration: 600 });
+    if (map && me) map.easeTo({ center: me, zoom: Math.max(map.getZoom(), 17.5), duration: dur(600) });
   }
 
   function resetView() {
-    if (map && campusBounds) map.fitBounds(campusBounds, { padding: 16, pitch: 40, bearing: 0, duration: 600 });
+    if (map && campusBounds) map.easeTo({ ...homeCamera(), duration: dur(600) });
   }
 
-  // friends: [{name, zone}] where zone is a zone id from campus.geojson.
+  // friends: [{name, zone, ago?}] where zone is a zone id from campus.geojson.
+  // Round avatars at the zone's label point; up to 3 per zone, then a "+N" bubble.
   function setFriends(friends) {
+    lastFriends = Array.isArray(friends) ? friends : [];
+    renderFriends();
+  }
+
+  function renderFriends() {
     for (const m of friendMarkers) m.remove();
     friendMarkers = [];
     if (!map) return;
-    const perZone = {};
-    for (const f of friends) {
-      const c = centroids[f.zone];
-      if (!c) continue;
-      const n = (perZone[f.zone] = (perZone[f.zone] || 0) + 1) - 1;
-      const el = document.createElement("div");
-      el.className = "onm-friend";
-      el.textContent = f.name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
-      el.title = f.name;
-      friendMarkers.push(
-        new maplibregl.Marker({ element: el, offset: [n * 22 - 10, -18] }).setLngLat(c).addTo(map),
-      );
+    const byZone = {};
+    for (const f of lastFriends) if (centroids[f.zone]) (byZone[f.zone] = byZone[f.zone] || []).push(f);
+    const STEP = 20; // avatars are 28 px: overlap a little
+    for (const [zone, list] of Object.entries(byZone)) {
+      const shown = list.slice(0, 3).map((f) => ({
+        text: ([...String(f.name || "?").trim()][0] || "?").toUpperCase(),
+        title: f.ago ? `${f.name} · ${f.ago}` : f.name, more: false,
+      }));
+      if (list.length > 3) shown.push({ text: `+${list.length - 3}`, title: list.slice(3).map((f) => f.name).join(", "), more: true });
+      shown.forEach((s, i) => {
+        const el = document.createElement("div");
+        el.className = "onm-friend" + (s.more ? " onm-more" : "");
+        el.textContent = s.text;
+        el.title = s.title;
+        el.addEventListener("click", (ev) => {
+          if (source === "sim") return;
+          ev.stopPropagation();
+          highlight(zone);
+          send({ kind: "select", id: zone, name: (zoneInfo[zone] && zoneInfo[zone].name) || null });
+        });
+        const x = (i - (shown.length - 1) / 2) * STEP;
+        friendMarkers.push(new maplibregl.Marker({ element: el, offset: [x, -20] }).setLngLat(centroids[zone]).addTo(map));
+      });
     }
   }
 
   function stop() {
     if (watchId !== null) navigator.geolocation.clearWatch(watchId);
     watchId = null;
+    for (const c of cleanup) c();
+    cleanup = [];
     if (map) map.remove();
     map = null;
     friendMarkers = [];
+    lastFriends = [];
     send = () => {};
   }
 
-  return { start, highlight, setFriends, recenter, resetView, stop, setSource, simFix };
+  return { start, highlight, flyToZone, setFriends, recenter, resetView, stop, setSource, simFix, setTheme };
 })();

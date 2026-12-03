@@ -25,8 +25,8 @@ pub fn TabBar(
     }
 }
 
-/// One tab: icon in an indicator pill + caption; active = primary colour,
-/// tinted pill and a short scale pop (CSS, disabled under reduced motion).
+/// One tab: icon + caption inside a pill; active = filled primary pill,
+/// on-primary text and a short scale pop (CSS, disabled under reduced motion).
 #[component]
 fn TabBarItem(tab: AppTab, active: bool, onselect: EventHandler<AppTab>) -> Element {
     let class = if active {
@@ -43,17 +43,17 @@ fn TabBarItem(tab: AppTab, active: bool, onselect: EventHandler<AppTab>) -> Elem
             onclick: move |_| onselect.call(tab),
             span { class: "ui-tabbar__pill",
                 Icon { name: tab.icon(), size: 22 }
+                span { class: "ui-tabbar__label", "{tab.label()}" }
             }
-            span { class: "ui-tabbar__label", "{tab.label()}" }
         }
     }
 }
 
 pub(crate) const CSS: &str = ".ui-tabbar{flex:none;display:flex;background:var(--c-surface);border-top:1px solid var(--c-border);padding:0 var(--safe-right) var(--safe-bottom) var(--safe-left);position:relative;z-index:3}\
-.ui-tabbar__item{flex:1;min-width:0;height:var(--m-tab-bar-h);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-xs);color:var(--c-text-muted);transition:color 180ms ease}\
-.ui-tabbar__pill{display:flex;align-items:center;justify-content:center;width:56px;height:30px;border-radius:var(--radius-full);transition:background 220ms ease,transform 220ms cubic-bezier(.3,1.6,.5,1)}\
-.ui-tabbar__item:active .ui-tabbar__pill{transform:scale(0.9)}\
-.ui-tabbar__item--active{color:var(--c-primary)}\
-.ui-tabbar__item--active .ui-tabbar__pill{background:var(--c-primary-tint);animation:ui-tab-pop 260ms cubic-bezier(.3,1.6,.5,1)}\
+.ui-tabbar__item{flex:1;min-width:0;height:var(--m-tab-bar-h);min-height:44px;display:flex;align-items:center;justify-content:center;color:var(--c-text);transition:color 180ms ease}\
+.ui-tabbar__pill{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:44px;min-height:48px;max-width:100%;padding:4px var(--space-sm);box-sizing:border-box;border-radius:var(--radius-full);transition:background 220ms ease,transform 220ms cubic-bezier(.3,1.6,.5,1)}\
+.ui-tabbar__item:active .ui-tabbar__pill{transform:scale(0.94)}\
+.ui-tabbar__item--active{color:var(--c-on-primary)}\
+.ui-tabbar__item--active .ui-tabbar__pill{background:var(--c-primary);animation:ui-tab-pop 260ms cubic-bezier(.3,1.6,.5,1)}\
 .ui-tabbar__label{font-size:var(--fs-xs);font-weight:600;line-height:1;letter-spacing:0.01em;white-space:nowrap}\
-@keyframes ui-tab-pop{0%{transform:scale(0.85)}100%{transform:scale(1)}}";
+@keyframes ui-tab-pop{0%{transform:scale(0.9)}100%{transform:scale(1)}}";

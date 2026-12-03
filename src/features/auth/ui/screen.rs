@@ -21,7 +21,15 @@ use crate::ui::theme::{Space, Tone};
 pub fn Login() -> Element {
     let auth = use_auth();
     let account = use_account();
-    let mut reg_no = use_signal(service::load_last_reg_no);
+    let adding = auth.adding_account();
+    // A new account starts blank instead of the last register number.
+    let mut reg_no = use_signal(move || {
+        if adding {
+            String::new()
+        } else {
+            service::load_last_reg_no()
+        }
+    });
     let mut password = use_signal(String::new);
     let mut show_password = use_signal(|| false);
     let mut busy = use_signal(|| false);
@@ -58,7 +66,9 @@ pub fn Login() -> Element {
         Screen {
             Stack { gap: Space::Xl,
                 Stack { gap: Space::Xs,
-                    Text { variant: TextVariant::Title, "Sign in" }
+                    Text { variant: TextVariant::Title,
+                        if adding { "Add account" } else { "Sign in" }
+                    }
                     Text { variant: TextVariant::Caption, "Use your SASTRA student portal login." }
                 }
                 Stack { gap: Space::Md,
@@ -99,6 +109,18 @@ pub fn Login() -> Element {
                     }
                     if busy() {
                         Text { variant: TextVariant::Caption, "{SIGNING_IN_STATUS}" }
+                    }
+                    if adding && !busy() {
+                        Button {
+                            label: "Cancel",
+                            variant: ButtonVariant::Ghost,
+                            full_width: true,
+                            onclick: move |_| {
+                                if let Err(e) = auth.cancel_add_account() {
+                                    error.set(Some(e));
+                                }
+                            },
+                        }
                     }
                 }
             }

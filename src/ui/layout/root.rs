@@ -52,7 +52,11 @@ pub fn AppRoot() -> Element {
                 if let Some(message) = auth.open_error() {
                     StartupError { message }
                 } else {
-                    Router::<Route> {}
+                    // Keyed by account: switching remounts every screen and
+                    // feature context for the new account's data.
+                    for id in [auth.active_id()] {
+                        Router::<Route> { key: "{id}" }
+                    }
                 }
             }
         }

@@ -8,11 +8,14 @@ use std::sync::LazyLock;
 
 use dioxus::prelude::*;
 
-use super::layout::{crash_screen, offline_banner, screen, shell, tab_bar, toast_host, top_bar};
-use super::patterns::theme_mode_picker;
+use super::layout::{
+    crash_screen, offline_banner, pull_refresh, screen, shell, tab_bar, toast_host, top_bar,
+};
+use super::patterns::{link_grid, theme_mode_picker};
 use super::primitives::{
-    banner, button, card, confirm_dialog, empty_state, grid, icon, list_row, section,
-    section_header, sheet, spinner, stack, text, text_field, toast,
+    badge, banner, button, card, confirm_dialog, empty_state, grid, icon, list_row, progress_bar,
+    progress_ring, section, section_header, sheet, spinner, stack, stat_tile, tabs, text,
+    text_field, toast,
 };
 use super::theme::css::theme_css;
 
@@ -23,7 +26,7 @@ use super::theme::css::theme_css;
 pub(crate) const BASE_CSS: &str = "*,*::before,*::after{box-sizing:border-box}\
 :root{--safe-top:env(safe-area-inset-top,0px);--safe-right:env(safe-area-inset-right,0px);--safe-bottom:env(safe-area-inset-bottom,0px);--safe-left:env(safe-area-inset-left,0px)}\
 html,body{margin:0;padding:0;height:100%;overflow:hidden;overscroll-behavior:none;background:var(--c-bg)}\
-body{font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',sans-serif;font-size:var(--fs-md);line-height:1.45;color:var(--c-text);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;-webkit-text-size-adjust:100%;text-size-adjust:100%;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;touch-action:manipulation;user-select:none;-webkit-user-select:none;font-variant-numeric:tabular-nums}\
+body{font-family:'Urbanist',system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',sans-serif;font-size:var(--fs-md);line-height:1.45;color:var(--c-text);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;-webkit-text-size-adjust:100%;text-size-adjust:100%;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;touch-action:manipulation;user-select:none;-webkit-user-select:none;font-variant-numeric:tabular-nums}\
 #main{height:100%}\
 .ui-theme{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--c-bg);color:var(--c-text);transition:background-color 200ms ease,color 200ms ease}\
 h1,h2,h3,h4,p{margin:0}\
@@ -58,11 +61,18 @@ const PARTS: &[&str] = &[
     text_field::CSS,
     sheet::CSS,
     confirm_dialog::CSS,
+    badge::CSS,
+    progress_bar::CSS,
+    progress_ring::CSS,
+    stat_tile::CSS,
+    tabs::CSS,
     // patterns
+    link_grid::CSS,
     theme_mode_picker::CSS,
     // layout
     shell::CSS,
     screen::CSS,
+    pull_refresh::CSS,
     top_bar::CSS,
     tab_bar::CSS,
     toast_host::CSS,
@@ -70,8 +80,21 @@ const PARTS: &[&str] = &[
     crash_screen::CSS,
 ];
 
+/// Urbanist variable font (OFL, `assets/fonts/OFL.txt`), bundled so the app
+/// stays offline; embedded as a data URI because assets are compiled in.
+const URBANIST_TTF: &[u8] = include_bytes!("../../assets/fonts/Urbanist.ttf");
+
+fn font_face_css() -> String {
+    use base64::Engine as _;
+    let b64 = base64::engine::general_purpose::STANDARD.encode(URBANIST_TTF);
+    format!(
+        "@font-face{{font-family:'Urbanist';font-style:normal;font-weight:100 900;font-display:swap;src:url(data:font/ttf;base64,{b64}) format('truetype')}}"
+    )
+}
+
 static STYLESHEET: LazyLock<String> = LazyLock::new(|| {
-    let mut css = theme_css();
+    let mut css = font_face_css();
+    css.push_str(&theme_css());
     for part in PARTS {
         css.push_str(part);
     }
