@@ -21,7 +21,7 @@ whenever a feature is added, planned, changed or dropped.
 | 2 | Public website data | ✅ | [README](README.md#what-it-does) |
 | 3 | Captcha auto-solve | ✅ desktop · 🧪 Android | [captcha-onnx-android.md](docs/captcha-onnx-android.md) |
 | 4 | Offline campus map + "which building am I in" | 🧪 | [campus-map.md](docs/campus-map.md) |
-| 5 | Friends on the map (live presence) | 📋 (demo data only) | [campus-map.md](docs/campus-map.md#limitations-and-next-steps) |
+| 5 | Friends on the map (live presence) | 🚧 backend written, app pending | [map-friends.md](docs/features/map-friends.md) |
 | 6 | Friends' timetables | 📋 | [friends-timetable.md](docs/friends-timetable.md) |
 | 7 | Data kept between launches | ✅ store · 🔨 features (sastrakit store opened at startup; each feature reads it as it lands) | [auth.md](docs/features/auth.md) |
 | 7a | Sign in, session redirect, sign out | 🧪 (untested against the live portal) | [auth.md](docs/features/auth.md) |

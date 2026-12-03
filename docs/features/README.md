@@ -26,6 +26,7 @@ detection) belongs to sastrakit. What the app needs from it is tracked in
 | Syllabus (offline) | [syllabus.md](syllabus.md) | `src/features/syllabus/` | timetable, internal_marks, sastrakit |
 | Mess menu (home card) | [mess.md](mess.md) | `src/features/mess/` | academic_calendar, timetable |
 | Settings | [settings.md](settings.md) | `src/features/settings/` | ui |
+| Friends on the map | [map-friends.md](map-friends.md) | `supabase/migrations/*_map_friends.sql` | campus map, Supabase Auth (Google) |
 
 ## Working today (launched by `src/main.rs`)
 

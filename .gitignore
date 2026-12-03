@@ -43,3 +43,4 @@ __pycache__/
 *.jks
 *.keystore
 *.jks.b64
+node_modules/
