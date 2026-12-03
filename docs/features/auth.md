@@ -105,8 +105,8 @@ logins. Add it only if a feature needs it, such as fee or timetable variants.
 - **Each captcha belongs to one session.** The session id that comes with the
   captcha must be the one sent with the login. A new captcha means a new
   session id. Never mix them.
-- **OCR.** The ONNX model runs on the device, and the user can type the code
-  by hand if OCR fails (see `docs/captcha-onnx-android.md`). The silent
+- **OCR.** The ONNX model runs on the device (`tract`, inside sastrakit), and
+  the user can type the code by hand if OCR fails. The silent
   re-login uses the same OCR inside sastrakit.
 - **The user sees a captcha only on the first-login form.** Fetch hygiene
   worth having there:

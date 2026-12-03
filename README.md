@@ -54,7 +54,7 @@ src/
     ├── campus_map/    offline map: zones, GPS tracker, map screen
     └── attendance/ timetable/ cgpa/ ...   designed features (skeletons)
 assets/map/            map data (campus.geojson), map.js, vendored MapLibre + fonts
-tools/                 campus_geojson.py (map data), fetch-ort-android.ps1
+tools/                 campus_geojson.py (map data)
 docs/                  one doc per topic, see docs/README.md
 docs/features/         one design doc per feature, see docs/features/README.md
 FEATURES.md            feature list and status
@@ -108,17 +108,9 @@ Ready-made builds for all three platforms are on the
 Logs: the library logs through the `log` crate. Run with `RUST_LOG=debug` on
 desktop, or read them with `adb logcat` on Android.
 
-**Captcha auto-solve** needs the ONNX Runtime shared library on the device
-(see [sastrakit task 03](https://github.com/Opennet-sastra/sastrakit/blob/main/docs/tasks/03-onnx-runtime.md)).
-Without it, sign-in fails with an error (there is no manual captcha entry).
-
-- **Android:** run `just ort-android` (Windows without `just`:
-  `powershell -ExecutionPolicy Bypass -File tools\fetch-ort-android.ps1`) once
-  before `just apk`. `build.rs` then bundles the library into the APK. See
-  [docs/captcha-onnx-android.md](docs/captcha-onnx-android.md).
-- **Linux desktop:** `just ort` downloads it into `.ort/lib`, and `just run`
-  picks it up automatically (or point `ORT_DYLIB_PATH` at your own
-  `libonnxruntime.so`).
+**Captcha auto-solve** needs no setup: sastrakit runs the OCR model on
+[`tract`](https://github.com/sonos/tract), a pure-Rust runtime compiled into
+the app, on every platform.
 
 ### Campus map
 

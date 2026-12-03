@@ -32,9 +32,6 @@ AGENTS.md
 # Local tool output
 *_output.txt
 
-# ONNX Runtime fetched by `just ort`
-.ort/
-
 # Python bytecode (tools/)
 __pycache__/
 *.pyc

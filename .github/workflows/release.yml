@@ -25,13 +25,6 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
-  # Keep in sync with the justfile (`ort`, `ort-android`) and tools/fetch-ort-android.ps1.
-  ORT_VERSION: "1.32.0"
-  ORT_ANDROID_SHA256: 8e8dbb412ed4939675a157702f0c1e3621b436a645af7f7244536ac20bfad628
-  ORT_LINUX_URL: https://files.pythonhosted.org/packages/a3/81/55845186c20cba59f614991f4065dea148e48eeb9749893768c85ce64327/onnxruntime-1.32.0-cp312-cp312-manylinux_2_28_x86_64.whl
-  ORT_LINUX_SHA256: 99e1074c4b2197accd5073052a465361be17b89c093b8ffb6e6bd8f986c52df8
-  ORT_WINDOWS_URL: https://files.pythonhosted.org/packages/a9/3e/27039badc39a1b01628b6b40b1ff1bf4a886e6dfb2f311c483606b7c86f7/onnxruntime-1.32.0-cp312-cp312-win_amd64.whl
-  ORT_WINDOWS_SHA256: efe7456952c243a05a53d5b8732953625144642c2f3989094277f6217f0c0c40
   NDK_VERSION: "27.1.12297006"
   DX_VERSION: "0.7.10"
   # Compiled into the app with option_env! (calendar and mess data). Both are
@@ -111,22 +104,12 @@ jobs:
       - name: Build
         run: cargo build --release --locked
 
-      - name: Fetch ONNX Runtime (captcha auto-solve)
-        run: |
-          set -euo pipefail
-          curl -fsSL --retry 5 -o /tmp/ort.whl "$ORT_LINUX_URL"
-          echo "$ORT_LINUX_SHA256  /tmp/ort.whl" | sha256sum -c
-          python3 -I -m zipfile -e /tmp/ort.whl /tmp/ort
-
       - name: Package
         run: |
           set -euo pipefail
           name="opennet-${{ needs.plan.outputs.tag }}-linux-x86_64"
           mkdir -p "dist/$name"
           cp target/release/opennet "dist/$name/"
-          # sastrakit-captcha looks for libonnxruntime.so next to the executable.
-          cp "$(ls /tmp/ort/onnxruntime/capi/libonnxruntime.so.* | head -1)" "dist/$name/libonnxruntime.so"
-          cp /tmp/ort/onnxruntime/capi/libonnxruntime_providers_shared.so "dist/$name/"
           cp LICENSE README.md "dist/$name/"
           tar -C dist -czf "dist/$name.tar.gz" "$name"
           ls -lh dist/*.tar.gz
@@ -155,14 +138,6 @@ jobs:
       - name: Build
         run: cargo build --release --locked
 
-      - name: Fetch ONNX Runtime (captcha auto-solve)
-        shell: bash
-        run: |
-          set -euo pipefail
-          curl -fsSL --retry 5 -o ort.whl "$ORT_WINDOWS_URL"
-          echo "$ORT_WINDOWS_SHA256  ort.whl" | sha256sum -c
-          python -I -m zipfile -e ort.whl ort
-
       - name: Package
         shell: bash
         run: |
@@ -170,8 +145,6 @@ jobs:
           name="opennet-${{ needs.plan.outputs.tag }}-windows-x86_64"
           mkdir -p "dist/$name"
           cp target/release/opennet.exe "dist/$name/"
-          # sastrakit-captcha looks for onnxruntime.dll next to the executable.
-          cp ort/onnxruntime/capi/onnxruntime.dll ort/onnxruntime/capi/onnxruntime_providers_shared.dll "dist/$name/"
           # Only present when wry links the WebView2 loader dynamically.
           loader=$(ls target/release/WebView2Loader.dll target/release/build/webview2-com-sys-*/out/x64/WebView2Loader.dll 2>/dev/null | head -1 || true)
           if [ -n "$loader" ]; then cp "$loader" "dist/$name/"; fi
@@ -223,14 +196,6 @@ jobs:
 
       - name: Install the Dioxus CLI
         run: cargo binstall -y --force "dioxus-cli@$DX_VERSION"
-
-      - name: Fetch ONNX Runtime for Android (bundled into the APK by build.rs)
-        run: |
-          set -euo pipefail
-          curl -fsSL --retry 5 -o /tmp/ort.aar "https://repo1.maven.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/$ORT_VERSION/onnxruntime-android-$ORT_VERSION.aar"
-          echo "$ORT_ANDROID_SHA256  /tmp/ort.aar" | sha256sum -c
-          mkdir -p .ort/android/arm64-v8a
-          unzip -qo -j /tmp/ort.aar 'jni/arm64-v8a/libonnxruntime.so' -d .ort/android/arm64-v8a
 
       - name: Build
         run: dx build --android --release --target aarch64-linux-android
@@ -292,5 +257,3 @@ jobs:
             | Android (arm64 phones) | `opennet-${{ needs.plan.outputs.tag }}-android-arm64.apk` |
             | Windows 10/11 (x64) | `opennet-${{ needs.plan.outputs.tag }}-windows-x86_64.zip`: unzip and run `opennet.exe` |
             | Linux (x86_64) | `opennet-${{ needs.plan.outputs.tag }}-linux-x86_64.tar.gz`: needs `libwebkit2gtk-4.1` |
-
-            Keep the ONNX Runtime library next to the executable; captcha auto-solve needs it.
