@@ -8,6 +8,7 @@ use super::route::Route;
 use super::toast_host::ToastHandle;
 use crate::features::auth::ui::StartupError;
 use crate::features::auth::use_auth_provider;
+use crate::features::student_details::use_details_provider;
 use crate::ui::stylesheet::GlobalStyles;
 use crate::ui::theme::ThemeProvider;
 
@@ -20,7 +21,8 @@ const VIEWPORT: &str =
 /// 2. `ErrorBoundary` rendering `CrashScreen` on a render error.
 /// 3. Shell contexts: toast queue, connectivity signal, and the auth context
 ///    (the one sastrakit handle; see `features::auth::state`). `RefreshRegistry`
-///    joins when the first feature is wired. If sastrakit cannot open, a
+///    joins when the first feature is wired. Then the student-details context
+///    (`features::student_details`), which follows the signed-in account. If sastrakit cannot open, a
 ///    full-screen `StartupError` replaces the router.
 /// 4. `Router::<Route>`.
 ///
@@ -33,6 +35,7 @@ pub fn AppRoot() -> Element {
         online: Signal::new(true),
     });
     let auth = use_auth_provider();
+    use_details_provider();
     rsx! {
         document::Meta { name: "viewport", content: VIEWPORT }
         GlobalStyles {}

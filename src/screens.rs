@@ -8,6 +8,7 @@ use dioxus::prelude::*;
 
 use crate::features::auth::ui::SignOutSection;
 use crate::features::campus_map;
+use crate::features::student_details::ui::DetailsSection;
 use crate::ui::layout::{Route, Screen, TopBar};
 use crate::ui::primitives::{Button, ButtonVariant, Card, EmptyState, IconName, ListRow, Section};
 use crate::ui::ThemeModePicker;
@@ -290,6 +291,7 @@ pub fn Settings() -> Element {
             Section { title: "Appearance",
                 Card { ThemeModePicker {} }
             }
+            DetailsSection {}
             SignOutSection {}
             Section { title: "Developer",
                 Card { padded: false,

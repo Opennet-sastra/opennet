@@ -34,6 +34,7 @@ detection) belongs to sastrakit. What the app needs from it is tracked in
 | Campus map | `features/campus_map/` |
 | Sign in, session redirect, sign out, hard-failure dialog | `features/auth/` |
 | Sync status (debug, Settings → Developer) | `features/auth/ui/sync_status.rs` |
+| Student details sheet (after sign-in; Settings → Your details) | `features/student_details/` ([doc](student-details.md)) |
 
 Everything else is a skeleton (`todo!()` bodies, new sastrakit types) behind
 the placeholder screens in `src/screens.rs`. The old raw-data views (login,

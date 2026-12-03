@@ -14,6 +14,8 @@ sastrakit = { git = "https://github.com/Opennet-sastra/sastrakit", rev = "47a63a
 # On-device captcha OCR used as the sign-in captcha solver.
 sastrakit-captcha = { git = "https://github.com/Opennet-sastra/sastrakit", rev = "47a63ad647200e6c8fbcb491a2ac33dbb3b5d23e" }
 async-trait = "0.1"
+# Today's date for DOB validation; same version sastrakit already pulls in.
+chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
 dioxus = { version = "=0.7.10", features = ["mobile", "router"] }
 base64 = "0.22"
 log = "0.4"
