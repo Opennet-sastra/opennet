@@ -4,10 +4,9 @@ The Release workflow (`.github/workflows/release.yml`) builds the Android APK,
 the Windows zip and the Linux tarball on GitHub's machines and publishes them
 as a GitHub Release.
 
-**Status:** working. `v0.1.0` was published on 2026-12-02 (all four jobs
-green). That build has no Supabase config and an unsigned (debug-key) APK,
-so set up the [Supabase variables](#supabase-variables-required) and
-[Android signing](#android-signing-one-time-setup) before the next release.
+**Status:** working. `v0.1.0` was published on 2026-12-02 (no Supabase config,
+debug-key APK). `v0.1.1` (2026-12-03) is the first release with the Supabase
+variables and the release signing key set on the org repo.
 
 ## Making a release
 
