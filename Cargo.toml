@@ -10,9 +10,11 @@ build = "build.rs"
 
 [dependencies]
 # Pinned to a commit until sastrakit tags v0.1.0; then switch to `tag = "v0.1.0"`.
-sastrakit = { git = "https://github.com/Opennet-sastra/sastrakit", rev = "47a63ad647200e6c8fbcb491a2ac33dbb3b5d23e", features = ["os-vault"] }
+# TEMPORARY: the fork's `perf/tract-captcha` (captcha OCR on tract, no ONNX Runtime)
+# until that PR merges into Opennet-sastra/sastrakit; then point back at upstream.
+sastrakit = { git = "https://github.com/megabyte44/sastrakit", rev = "fd93454239b06211a3b769a2ba0f77239bd26cfd", features = ["os-vault"] }
 # On-device captcha OCR used as the sign-in captcha solver.
-sastrakit-captcha = { git = "https://github.com/Opennet-sastra/sastrakit", rev = "47a63ad647200e6c8fbcb491a2ac33dbb3b5d23e" }
+sastrakit-captcha = { git = "https://github.com/megabyte44/sastrakit", rev = "fd93454239b06211a3b769a2ba0f77239bd26cfd" }
 async-trait = "0.1"
 # Today's date for DOB validation; same version sastrakit already pulls in.
 chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
@@ -32,6 +34,10 @@ serde_json = "1"
 # Timer for the map's route replay and the sastrakit event channel; already in the tree via dioxus-desktop's runtime.
 tokio = { version = "1", default-features = false, features = ["time", "sync"] }
 
+[dev-dependencies]
+# Async tests (the app's own tokio build has no runtime; dioxus drives futures).
+tokio = { version = "1", default-features = false, features = ["macros", "rt"] }
+
 [target.'cfg(target_os = "android")'.dependencies]
 android_logger = "0.14"
 
@@ -39,9 +45,10 @@ android_logger = "0.14"
 env_logger = "0.11"
 
 # To work on sastrakit and the app at the same time, uncomment this and point
-# it at your local checkout of the library:
+# it at your local checkout of the library (match the URL used above):
 # [patch."https://github.com/Opennet-sastra/sastrakit"]
-# sastrakit = { path = "../sastrakit/crates/sync" }
+# sastrakit = { path = "../sastrakit/crates/sastrakit" }
+# sastrakit-captcha = { path = "../sastrakit/crates/captcha" }
 
 [lints.rust]
 unsafe_code = "forbid"

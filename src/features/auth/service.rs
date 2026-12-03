@@ -15,15 +15,21 @@ const VAULT_SERVICE: &str = "opennet";
 const VAULT_ACCOUNT: &str = "default";
 const LAST_REG_FILE: &str = "last-reg-no";
 
-/// On-device OCR. `ort` panics when ONNX Runtime is missing, so contain it; a
-/// failed solve becomes `Cancelled`, which sastrakit reports as a login error.
+/// On-device OCR. Inference is CPU-bound (~25 ms, ~180 ms on the first solve
+/// while the model is prepared), so it runs on its own thread instead of
+/// blocking the async executor the UI shares. A failed solve becomes
+/// `Cancelled`, which sastrakit reports as a login error.
 pub struct OcrSolver;
 
 #[async_trait]
 impl CaptchaSolver for OcrSolver {
     async fn solve(&self, image: &CaptchaImage, _attempt: u32) -> Result<String, PortalError> {
         let bytes = image.bytes.clone();
-        std::panic::catch_unwind(move || sastrakit_captcha::solve_captcha_bytes(&bytes))
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        std::thread::spawn(move || {
+            let _ = tx.send(sastrakit_captcha::solve_captcha_bytes(&bytes));
+        });
+        rx.await
             .ok()
             .and_then(Result::ok)
             .ok_or(PortalError::Cancelled)
@@ -93,5 +99,39 @@ pub fn save_last_reg_no(reg_no: &str) {
         .and_then(|()| std::fs::write(&path, reg_no.trim()));
     if let Err(e) = result {
         log::warn!("auth: could not save the register number: {e}");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A 30×10 all-white PNG: decodes, runs the model, reads no text.
+    const BLANK_PNG: &[u8] = &[
+        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44,
+        0x52, 0x00, 0x00, 0x00, 0x1e, 0x00, 0x00, 0x00, 0x0a, 0x08, 0x00, 0x00, 0x00, 0x00, 0x86,
+        0x1c, 0xb1, 0xf3, 0x00, 0x00, 0x00, 0x12, 0x49, 0x44, 0x41, 0x54, 0x78, 0xda, 0x63, 0xfc,
+        0xcf, 0x80, 0x0f, 0x30, 0x31, 0x8c, 0x4a, 0x63, 0x01, 0x00, 0x41, 0x2c, 0x01, 0x13, 0xe3,
+        0x1f, 0x5c, 0xbe, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+    ];
+
+    async fn solve(bytes: &[u8]) -> Result<String, PortalError> {
+        let image = CaptchaImage {
+            bytes: bytes.to_vec(),
+        };
+        OcrSolver.solve(&image, 1).await
+    }
+
+    #[tokio::test]
+    async fn unreadable_captchas_cancel_the_login() {
+        // Runs the real model on the worker thread; a blank image has no text.
+        assert!(matches!(
+            solve(BLANK_PNG).await,
+            Err(PortalError::Cancelled)
+        ));
+        assert!(matches!(
+            solve(b"not an image").await,
+            Err(PortalError::Cancelled)
+        ));
     }
 }
