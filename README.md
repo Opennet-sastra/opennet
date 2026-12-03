@@ -19,7 +19,7 @@ phone. No servers, no tracking.
 |---|---|
 | Profile · Attendance · Internal marks · Grades & GPA · Exam schedule · Hostel · Absent hours · Course history | Academic updates · News & events · Curriculum · Faculty directory · Academic calendar |
 
-The captcha is solved on the device. If that fails, you type it in yourself.
+The captcha is solved on the device; there is no captcha field to fill in.
 Your register number and password are only ever sent to SASTRA's own portal.
 
 ## How it's built
@@ -110,7 +110,7 @@ desktop, or read them with `adb logcat` on Android.
 
 **Captcha auto-solve** needs the ONNX Runtime shared library on the device
 (see [sastrakit task 03](https://github.com/Opennet-sastra/sastrakit/blob/main/docs/tasks/03-onnx-runtime.md)).
-Without it, the app falls back to manual captcha entry.
+Without it, sign-in fails with an error (there is no manual captcha entry).
 
 - **Android:** run `just ort-android` (Windows without `just`:
   `powershell -ExecutionPolicy Bypass -File tools\fetch-ort-android.ps1`) once
