@@ -24,7 +24,26 @@ pub fn ProgressBar(
     #[props(default)] markers: Vec<BarMarker>,
     label: Option<String>,
 ) -> Element {
-    todo!()
+    let v = value.clamp(0.0, 100.0);
+    rsx! {
+        div {
+            class: "ui-bar",
+            style: "--t:{tone.var()}",
+            role: "progressbar",
+            "aria-label": label.clone(),
+            "aria-valuemin": "0",
+            "aria-valuemax": "100",
+            "aria-valuenow": "{v}",
+            div { class: "ui-bar__fill", style: "width:{v}%" }
+            for m in markers.iter() {
+                span {
+                    class: "ui-bar__marker",
+                    style: "left:{m.at.clamp(0.0, 100.0)}%",
+                    title: m.label.clone(),
+                }
+            }
+        }
+    }
 }
 
-pub(crate) const CSS: &str = "";
+pub(crate) const CSS: &str = ".ui-bar{position:relative;height:12px;border-radius:var(--radius-full);background:var(--c-surface-alt)}.ui-bar__fill{height:100%;border-radius:var(--radius-full);background:var(--t);transition:width 300ms ease}.ui-bar__marker{position:absolute;top:-2px;bottom:-2px;width:2px;margin-left:-1px;border-radius:1px;background:var(--c-text-muted)}";

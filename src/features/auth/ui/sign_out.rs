@@ -7,7 +7,8 @@ use crate::ui::layout::{use_toast, Route};
 use crate::ui::primitives::{Card, ConfirmDialog, IconName, ListRow, Section};
 use crate::ui::theme::Tone;
 
-/// "Sign out" wipes local data and the stored password, then shows Login.
+/// "Sign out" wipes this account's local data and stored password, then
+/// shows the next signed-in account, or Login when none is left.
 #[component]
 pub fn SignOutSection() -> Element {
     let auth = use_auth();
@@ -28,7 +29,7 @@ pub fn SignOutSection() -> Element {
         ConfirmDialog {
             open: confirming(),
             title: "Sign out?",
-            message: "Your cached portal data and saved password will be deleted from this device.",
+            message: "This account's cached portal data and saved password will be deleted from this device. Other accounts stay signed in.",
             confirm_label: "Sign out",
             destructive: true,
             busy: busy(),
@@ -37,7 +38,12 @@ pub fn SignOutSection() -> Element {
                 busy.set(true);
                 spawn(async move {
                     match auth.sign_out().await {
-                        Ok(()) => { navigator().replace(Route::Login {}); }
+                        Ok(()) if auth.logged_in() => {
+                            navigator().replace(Route::Home {});
+                        }
+                        Ok(()) => {
+                            navigator().replace(Route::Login {});
+                        }
                         Err(e) => toast.show(e, Tone::Danger),
                     }
                     busy.set(false);

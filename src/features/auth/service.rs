@@ -9,6 +9,7 @@ use sastrakit::{
     CaptchaImage, CaptchaSolver, KitConfig, OsVault, PortalError, Sastrakit, Vault, VaultConfig,
 };
 
+use super::accounts;
 use crate::ui::theme::prefs::data_dir;
 
 const VAULT_SERVICE: &str = "opennet";
@@ -44,24 +45,27 @@ pub struct KitHandle {
     vault: Arc<OsVault>,
 }
 
-/// Opens the OS vault and sastrakit under the app data dir. Restores a stored
-/// account, so `kit.is_logged_in()` is true on a returning launch.
-pub fn open_kit() -> Result<KitHandle, String> {
+/// Opens the OS vault and sastrakit for account slot `slot` (see
+/// [`super::accounts`]). Restores a stored account, so `kit.is_logged_in()` is
+/// true on a returning launch.
+pub fn open_kit(slot: &str) -> Result<KitHandle, String> {
     let base = data_dir().ok_or("The app has no writable data folder on this device.")?;
+    let (vault_dir, kit_dir) = accounts::slot_dirs(&base, slot);
+    let vault_account = if slot == accounts::LEGACY_SLOT {
+        VAULT_ACCOUNT
+    } else {
+        slot
+    };
     let vault = OsVault::open(VaultConfig {
         service: VAULT_SERVICE.into(),
-        account: VAULT_ACCOUNT.into(),
-        data_dir: base.join("vault"),
+        account: vault_account.into(),
+        data_dir: vault_dir,
     })
     .map_err(|e| format!("Could not open the secure credential store: {e}"))?;
     let vault = Arc::new(vault);
     let sealed: Arc<dyn Vault> = vault.clone();
-    let kit = Sastrakit::open(
-        KitConfig::new(base.join("sastrakit")),
-        sealed,
-        Arc::new(OcrSolver),
-    )
-    .map_err(|e| format!("Could not open the local database: {e}"))?;
+    let kit = Sastrakit::open(KitConfig::new(kit_dir), sealed, Arc::new(OcrSolver))
+        .map_err(|e| format!("Could not open the local database: {e}"))?;
     Ok(KitHandle { kit, vault })
 }
 
@@ -99,6 +103,18 @@ pub fn save_last_reg_no(reg_no: &str) {
         .and_then(|()| std::fs::write(&path, reg_no.trim()));
     if let Err(e) = result {
         log::warn!("auth: could not save the register number: {e}");
+    }
+}
+
+/// Deletes a removed slot's folder (after [`wipe`]). Errors are only logged.
+pub fn delete_slot(slot: &str) {
+    let Some(root) = data_dir().and_then(|base| accounts::slot_root(&base, slot)) else {
+        return;
+    };
+    if let Err(e) = std::fs::remove_dir_all(&root) {
+        if e.kind() != std::io::ErrorKind::NotFound {
+            log::warn!("auth: could not delete account folder: {e}");
+        }
     }
 }
 

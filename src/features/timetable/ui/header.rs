@@ -1,24 +1,37 @@
-//! Screen header: title + week label, Day/Week toggle, refresh and menu.
+//! Day/Week switch under the title bar.
 
 use dioxus::prelude::*;
 
-#[allow(unused_imports)]
-use crate::ui::{Button, TabItem, Tabs, TabsVariant};
+use crate::features::timetable::model::ViewMode;
+use crate::ui::{TabItem, Tabs, TabsVariant};
 
-use crate::features::timetable::model::{LocalDate, ViewMode};
-
-/// Header row. Day/Week toggle = `Tabs` (`Pill`, `equal_width`).
-/// `week_label` e.g. "This week" / "1–6 Dec"; menu opens
-/// lab days, reminders and "fix a day order".
+/// Day/Week toggle: `Tabs` (`Pill`, `equal_width`). The title and the round
+/// actions live in the screen's `TopBar`.
 #[component]
-pub fn TimetableHeader(
-    view: ViewMode,
-    week_start: LocalDate,
-    refreshing: bool,
-    on_view: EventHandler<ViewMode>,
-    on_refresh: EventHandler<()>,
-    on_shift_week: EventHandler<i32>,
-    on_open_menu: EventHandler<()>,
-) -> Element {
-    todo!()
+pub fn TimetableHeader(view: ViewMode, on_view: EventHandler<ViewMode>) -> Element {
+    let items = vec![
+        TabItem {
+            key: "day".into(),
+            label: "Day".into(),
+        },
+        TabItem {
+            key: "week".into(),
+            label: "Week".into(),
+        },
+    ];
+    let selected = match view {
+        ViewMode::Day => "day",
+        ViewMode::Week => "week",
+    };
+    rsx! {
+        Tabs {
+            items,
+            selected: selected.to_string(),
+            variant: TabsVariant::Pill,
+            equal_width: true,
+            onchange: move |key: String| {
+                on_view.call(if key == "week" { ViewMode::Week } else { ViewMode::Day });
+            },
+        }
+    }
 }

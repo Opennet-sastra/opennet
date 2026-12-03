@@ -2,19 +2,37 @@
 
 use dioxus::prelude::*;
 
-#[allow(unused_imports)]
-use crate::ui::{TabItem, Tabs};
+use crate::features::timetable::logic::weekday_short;
+use crate::features::timetable::model::{Weekday, TEACHING_DAYS};
+use crate::ui::{TabItem, Tabs, TabsVariant};
 
-use crate::features::timetable::model::Weekday;
-
-/// Horizontal day selector built on `Tabs` (`highlight` = today key). `today` is `None` when the displayed week is
-/// not the current week (no "today" dot then). Swiping the day list also
-/// changes `selected` via `on_select`.
+/// Day selector built on `Tabs` (`Pill`). `today` is `None` when the
+/// displayed week is not the current week (no "today" dot then).
 #[component]
 pub fn DayTabs(
     selected: Weekday,
     today: Option<Weekday>,
     on_select: EventHandler<Weekday>,
 ) -> Element {
-    todo!()
+    let items: Vec<TabItem> = TEACHING_DAYS
+        .iter()
+        .map(|&d| TabItem {
+            key: weekday_short(d).into(),
+            label: weekday_short(d).into(),
+        })
+        .collect();
+    rsx! {
+        Tabs {
+            items,
+            selected: weekday_short(selected).to_string(),
+            highlight: today.map(|d| weekday_short(d).to_string()),
+            variant: TabsVariant::Pill,
+            equal_width: true,
+            onchange: move |key: String| {
+                if let Some(d) = TEACHING_DAYS.iter().find(|d| weekday_short(**d) == key) {
+                    on_select.call(*d);
+                }
+            },
+        }
+    }
 }

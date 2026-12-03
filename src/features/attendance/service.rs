@@ -1,7 +1,11 @@
 //! IO for attendance: reads sastrakit portal data, fetches what sastrakit
 //! does not expose yet, and persists small per-user settings on device.
 
-use super::model::{AttendanceSnapshot, CumulativeMonth, DayRecord, Target, ViewMode};
+use sastrakit::{Freshness, Resource, Sastrakit, SyncOptions};
+
+use super::model::{
+    AttendanceRecord, AttendanceSnapshot, CumulativeMonth, DayRecord, Target, ViewMode,
+};
 
 /// Error surfaced to the UI (maps to banner copy).
 #[derive(Clone, Debug, PartialEq)]
@@ -18,7 +22,13 @@ pub fn snapshot_from_portal(
     data: &sastrakit::Sastrakit,
     fetched_at_unix: i64,
 ) -> AttendanceSnapshot {
-    todo!()
+    AttendanceSnapshot {
+        courses: data.attendance_summary().unwrap_or_default(),
+        absent_hours: data.attendance_logs().unwrap_or_default(),
+        days: Vec::new(),
+        cumulative: Vec::new(),
+        fetched_at_unix: Some(fetched_at_unix),
+    }
 }
 
 /// Fetches the hour-wise day grid. MISSING FROM SASTRAKIT: needs a
@@ -64,4 +74,58 @@ pub fn load_view_mode() -> ViewMode {
 /// Saves the chosen list mode.
 pub fn save_view_mode(mode: ViewMode) {
     todo!()
+}
+
+/// How the last attempt to refresh course-wise attendance went.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct PortalStatus {
+    /// Unix seconds of the last successful sync, if any.
+    pub last_success_at: Option<i64>,
+    /// The latest attempt failed (cached data, if any, is kept).
+    pub failed: bool,
+}
+
+/// Cached course-wise rows from sastrakit's local store (no network).
+pub fn read_courses(kit: &Sastrakit) -> Result<Vec<AttendanceRecord>, AttendanceError> {
+    kit.attendance_summary().map_err(map_error)
+}
+
+/// Sync state of the course-wise table.
+pub fn portal_status(kit: &Sastrakit) -> PortalStatus {
+    kit.sync_status()
+        .ok()
+        .and_then(|rows| {
+            rows.into_iter()
+                .find(|s| s.resource == Resource::AttendanceSummary)
+        })
+        .map(|s| PortalStatus {
+            last_success_at: s.last_success_at,
+            failed: s.freshness == Freshness::Failed,
+        })
+        .unwrap_or_default()
+}
+
+/// Asks sastrakit to refresh the course-wise table. `force` also refreshes
+/// data that is still fresh (Retry / pull-to-refresh).
+pub async fn sync(kit: &Sastrakit, force: bool) -> Result<(), AttendanceError> {
+    let options = SyncOptions {
+        resources: Some(vec![Resource::AttendanceSummary]),
+        force,
+    };
+    let report = kit.sync(options).await.map_err(map_error)?;
+    match report
+        .failed
+        .iter()
+        .find(|(r, _)| *r == Resource::AttendanceSummary)
+    {
+        Some((_, kind)) => Err(AttendanceError::Network(format!("{kind:?}"))),
+        None => Ok(()),
+    }
+}
+
+fn map_error(e: sastrakit::Error) -> AttendanceError {
+    match e {
+        sastrakit::Error::NotLoggedIn => AttendanceError::NoSession,
+        other => AttendanceError::Network(other.to_string()),
+    }
 }
