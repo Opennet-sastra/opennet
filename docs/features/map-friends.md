@@ -15,7 +15,9 @@ Decisions (per user, 2026-12-03):
 
 ## Database
 
-Migration: `supabase/migrations/20261203000000_map_friends.sql`.
+Migrations: `supabase/migrations/20261203062736_map_friends.sql` and `…062927_map_friends_hardening.sql`
+(advisor fixes). **Applied to the project on 2026-12-03**, `pg_cron` job `map-friends-cleanup` active.
+Remaining advisor warnings are the intended RPCs (security definer, callable by signed-in users).
 Tests: `supabase/tests/map_friends.test.mjs` (`cd supabase/tests && npm install && npm test`,
 runs the real migration on PGlite with a stand-in `auth` schema).
 
@@ -71,12 +73,20 @@ way is deleted in OSM; keep `cargo test campus` green when regenerating.
 4. **Friends UI**: my code + QR, enter/scan code, friend list with zones and
    "5 min ago", remove, ghost-mode switch. Map markers from `friends_presence`
    (polled every 30 s while the map is open; Realtime later: RLS already allows it).
-5. **Background sharing** (later, needs sastrakit): a foreground service with
-   periodic location → zone → `set_my_zone`. Android needs
-   `ACCESS_BACKGROUND_LOCATION`, and Google Play requires a prominent in-app
-   disclosure plus a policy declaration (with video) for background location.
-   Until then, presence is sent only while the app is open, and friends see
-   "unknown" 30 min after you close it.
+5. **Background sharing** (Kotlin in this repo, not sastrakit). Distributed as
+   an open-source APK (no Play Store), so no Play background-location declaration.
+   - One OS geofence (Play services `GeofencingClient`) around the campus boundary.
+     Android wakes the app on enter/exit even when it's closed.
+   - On enter: start a `location` foreground service (allowed from the background
+     for geofence events) with a "Sharing your zone" notification + Pause action.
+     Every 1–2 min a balanced-power fix → zone via the Rust `ZoneIndex` (JNI) →
+     `set_my_zone` on change, heartbeat every 10 min.
+   - On exit: `set_my_zone(null)`, stop the service.
+   - Re-register the geofence on boot; per-building geofences are not used
+     (circles ≥ ~100 m are needed for reliability, buildings are 30–70 m).
+   - One-time setup the app guides: location "Allow all the time", battery
+     "Unrestricted", Autostart on Xiaomi/Vivo/Oppo/Realme.
+   - Limits: 1–3 min arrival latency; nothing runs after a force stop until reopened.
 
 ## Later
 

@@ -10,8 +10,8 @@ import { readFileSync, readdirSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 
 const MIGRATIONS = new URL("../migrations/", import.meta.url);
-const file = readdirSync(MIGRATIONS).find((f) => f.endsWith("_map_friends.sql"));
-const migration = readFileSync(new URL(file, MIGRATIONS), "utf8");
+const file = readdirSync(MIGRATIONS).filter((f) => f.includes("_map_friends")).sort();
+const migration = file.map((f) => readFileSync(new URL(f, MIGRATIONS), "utf8")).join("\n");
 
 const AUTH_STUB = `
   create role anon nologin;
