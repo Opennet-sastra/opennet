@@ -31,7 +31,9 @@ as areas of class "trees" (ids "t-<n>", never zones), drawn with a crown texture
 and individual tree icons.
 
 Order: OSM -> new campus-extra features -> detected footprints -> tree canopy -> campus-extra
-patches/replaces (which may target OSM, "x-" or "o-" features).
+patches/replaces (which may target OSM, "x-" or "o-" features) -> clip to
+tools/data/map-boundary.geojson (the area the user wants shown; the app blanks
+everything outside it).
 
 Map data (c) OpenStreetMap contributors, ODbL 1.0.
 """
@@ -52,6 +54,7 @@ AREA_TAGS = ("leisure", "landuse", "amenity", "sport", "natural", "water")
 EXTRA = OUT.with_name("campus-extra.geojson")
 DETECTED = Path(__file__).resolve().parent / "data" / "overture-buildings.geojson"
 TREES = Path(__file__).resolve().parent / "data" / "tree-canopy.geojson"
+BOUNDARY = Path(__file__).resolve().parent / "data" / "map-boundary.geojson"
 MIN_DETECTED_M2 = 20
 ROUND = 6  # ~0.1 m
 
@@ -326,11 +329,72 @@ def add_detected(fc, detected):
     return fc
 
 
+def clip_line(coords, ring):
+    """Pieces of a polyline that lie inside `ring` (split at every boundary crossing)."""
+    def cross(p, q, a, b):
+        d = (q[0] - p[0]) * (b[1] - a[1]) - (q[1] - p[1]) * (b[0] - a[0])
+        if d == 0:
+            return None
+        t = ((a[0] - p[0]) * (b[1] - a[1]) - (a[1] - p[1]) * (b[0] - a[0])) / d
+        u = ((a[0] - p[0]) * (q[1] - p[1]) - (a[1] - p[1]) * (q[0] - p[0])) / d
+        return t if 0 < t < 1 and 0 <= u <= 1 else None
+    pieces, cur = [], []
+    for p, q in zip(coords, coords[1:]):
+        ts = sorted(t for a, b in zip(ring, ring[1:]) if (t := cross(p, q, a, b)) is not None)
+        cuts = [0.0, *ts, 1.0]
+        for t0, t1 in zip(cuts, cuts[1:]):
+            at = lambda t: [round(p[0] + (q[0] - p[0]) * t, 7), round(p[1] + (q[1] - p[1]) * t, 7)]
+            if inside(at((t0 + t1) / 2), ring):
+                if not cur:
+                    cur = [at(t0)]
+                cur.append(at(t1))
+            elif cur:
+                pieces.append(cur)
+                cur = []
+    if cur:
+        pieces.append(cur)
+    return [c for c in pieces if len(c) >= 2]
+
+
+def clip_to_boundary(fc, ring):
+    """Keep only what lies in the map boundary: lines are cut at the edge, points and
+    buildings kept when inside, areas kept when any corner is inside (the app masks
+    the part outside). The campus outline is always kept."""
+    out = []
+    for f in fc["features"]:
+        p, g = f["properties"], f["geometry"]
+        if p["kind"] == "campus":
+            out.append(f)
+        elif g["type"] == "Point":
+            if inside(g["coordinates"], ring):
+                out.append(f)
+        elif g["type"] == "LineString":
+            for i, piece in enumerate(clip_line(g["coordinates"], ring)):
+                q = dict(p)
+                if i:
+                    q["id"] = f"{p['id']}~{i}"
+                out.append({"type": "Feature", "properties": q, "geometry": {"type": "LineString", "coordinates": piece}})
+        else:
+            rings = outer_rings(g)
+            if p["kind"] == "area":
+                keep = any(inside(pt, ring) for r in rings for pt in r)
+            else:
+                keep = any(inside(ring_centroid(r), ring) for r in rings)
+            if keep:
+                out.append(f)
+    out.append({"type": "Feature", "geometry": {"type": "Polygon", "coordinates": [ring]},
+                "properties": {"id": "map-boundary", "name": "", "kind": "boundary", "zone": False}})
+    fc["features"] = out
+    return fc
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--input", type=Path, help="read this .osm file instead of downloading")
     ap.add_argument("--output", type=Path, default=OUT)
     ap.add_argument("--extra", type=Path, default=EXTRA, help="hand-curated layer merged on top")
+    ap.add_argument("--boundary", type=Path, default=BOUNDARY,
+                    help="only keep what lies inside this polygon (pass '' to keep everything)")
     ap.add_argument("--trees", type=Path, default=TREES, help="tree canopy areas (pass '' to skip)")
     ap.add_argument("--detected", type=Path, default=DETECTED,
                     help="detected building footprints that fill gaps (pass '' to skip)")
@@ -351,6 +415,9 @@ def main():
         fc["attribution"] += " · " + trees.get("attribution", "Copernicus Sentinel-2")
     if extra:
         fc = apply_patches(fc, extra)
+    if args.boundary and args.boundary.is_file():
+        ring = json.loads(args.boundary.read_text())["features"][0]["geometry"]["coordinates"][0]
+        fc = clip_to_boundary(fc, ring)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(fc, separators=(",", ":"), ensure_ascii=False) + "\n")
 

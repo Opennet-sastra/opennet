@@ -24,10 +24,12 @@ window.opennetMap = (() => {
     return [s[0] / pts.length, s[1] / pts.length];
   }
 
+  // The map boundary (tools/data/map-boundary.geojson) when present, else the campus.
   function bounds(geo) {
     const b = [180, 90, -180, -90];
+    const kind = geo.features.some((f) => f.properties.kind === "boundary") ? "boundary" : "campus";
     for (const f of geo.features) {
-      if (f.properties.kind !== "campus") continue;
+      if (f.properties.kind !== kind) continue;
       for (const [x, y] of f.geometry.coordinates[0]) {
         b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y);
         b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y);
@@ -153,6 +155,8 @@ window.opennetMap = (() => {
   // about one per 10 m, so close-up views show trees rather than a flat fill.
   function treePoints(geo) {
     const out = [];
+    const edge = geo.features.find((f) => f.properties.kind === "boundary");
+    const shown = (x, y) => !edge || insideRing(x, y, edge.geometry.coordinates[0]);
     const dLat = 10 / 110574, dLon = 10 / (111320 * Math.cos((10.73 * Math.PI) / 180));
     const rnd = (a, b) => { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return v - Math.floor(v); };
     for (const f of geo.features) {
@@ -165,7 +169,7 @@ window.opennetMap = (() => {
         for (let i = Math.floor(y0 / dLat); i * dLat <= y1; i++) {
           for (let j = Math.floor(x0 / dLon); j * dLon <= x1; j++) {
             const y = (i + 0.15 + rnd(i, j) * 0.7) * dLat, x = (j + 0.15 + rnd(j, i) * 0.7) * dLon;
-            if (insideRing(x, y, poly[0]) && !poly.slice(1).some((h) => insideRing(x, y, h))) {
+            if (insideRing(x, y, poly[0]) && !poly.slice(1).some((h) => insideRing(x, y, h)) && shown(x, y)) {
               out.push({ type: "Feature", properties: { s: 0.75 + rnd(i + 7, j) * 0.5 },
                          geometry: { type: "Point", coordinates: [x, y] } });
             }
@@ -204,6 +208,16 @@ window.opennetMap = (() => {
     return { type: "FeatureCollection", features: out };
   }
 
+  // Everything outside the map boundary is painted over with the background:
+  // a world-sized polygon with the boundary as its hole.
+  function outsideMask(geo) {
+    const edge = geo.features.find((f) => f.properties.kind === "boundary");
+    if (!edge) return EMPTY;
+    const world = [[-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]];
+    return { type: "Feature", properties: {},
+             geometry: { type: "Polygon", coordinates: [world, edge.geometry.coordinates[0]] } };
+  }
+
   function style(geo) {
     const area = (cls) => ["all", ["==", ["get", "kind"], "area"], ["==", ["get", "class"], cls]];
     const court = ["all", area("pitch"), ["in", ["get", "sport"], ["literal", COURT]]];
@@ -215,6 +229,7 @@ window.opennetMap = (() => {
         me: { type: "geojson", data: EMPTY },
         trees: { type: "geojson", data: treePoints(geo) },
         labels: { type: "geojson", data: labelPoints(geo) },
+        outside: { type: "geojson", data: outsideMask(geo) },
       },
       layers: [
         { id: "bg", type: "background", paint: { "background-color": "#f1efe8" } },
@@ -260,6 +275,10 @@ window.opennetMap = (() => {
         { id: "bridge", type: "line", source: "campus", filter: roadIs("bridge"),
           layout: { "line-cap": "round" },
           paint: { "line-color": "#93c5fd", "line-width": metresBy(0, 1.5) } },
+        // Blank out everything beyond the map boundary (areas and roads that cross it).
+        { id: "outside", type: "fill", source: "outside", paint: { "fill-color": "#f1efe8" } },
+        { id: "outside-edge", type: "line", source: "outside",
+          paint: { "line-color": "#c9c3b4", "line-width": 1.5 } },
         // Individual trees inside canopy areas, from zoom 16.5. Size follows the
         // map (a ~7 m crown) with some variety per tree (property s).
         { id: "trees", type: "symbol", source: "trees", minzoom: 16.5,
@@ -372,7 +391,9 @@ window.opennetMap = (() => {
       style: style(geo),
       bounds: b,
       fitBoundsOptions: { padding: 16 },
-      maxBounds: [[b[0][0] - 0.01, b[0][1] - 0.01], [b[1][0] + 0.01, b[1][1] + 0.01]],
+      // Keep the camera on the campus: a little slack past the boundary, no further.
+      maxBounds: [[b[0][0] - 0.004, b[0][1] - 0.004], [b[1][0] + 0.004, b[1][1] + 0.004]],
+      minZoom: 14,
       pitch: 40,
       maxPitch: 65,
       // Phones report DPR 3+; rendering at 2x looks the same and is far cheaper.
