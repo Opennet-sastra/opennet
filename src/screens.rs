@@ -249,7 +249,6 @@ pub fn Exams() -> Element {
 }
 
 detail_screens! {
-    Grades => "Grades & CGPA", Award, "Semester grades, CGPA trend and planner.";
     Hostel => "Hostel", Building, "Room details and in/out attendance.";
     Courses => "Courses", Book, "Courses you're registered for this semester.";
     Profile => "Profile", User, "Your student record from the portal.";
@@ -258,6 +257,13 @@ detail_screens! {
     Faculty => "Faculty", Users, "Search the faculty directory.";
     Calendar => "Academic calendar", Calendar, "Holidays, CIA weeks and events.";
     Friends => "Friends", Users, "See when your friends are free.";
+}
+
+#[component]
+pub fn Grades() -> Element {
+    rsx! {
+        crate::features::cgpa::ui::CgpaScreen {}
+    }
 }
 
 #[component]
