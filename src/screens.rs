@@ -255,7 +255,6 @@ detail_screens! {
     Updates => "Updates", Bell, "Latest news and circulars from SASTRA.";
     Curriculum => "Curriculum", Book, "Programme structure and syllabus.";
     Faculty => "Faculty", Users, "Search the faculty directory.";
-    Calendar => "Academic calendar", Calendar, "Holidays, CIA weeks and events.";
     Friends => "Friends", Users, "See when your friends are free.";
 }
 
@@ -263,6 +262,8 @@ detail_screens! {
 pub fn Grades() -> Element {
     rsx! {
         crate::features::cgpa::ui::CgpaScreen {}
+pub fn Calendar() -> Element {
+        crate::features::academic_calendar::AcademicCalendarScreen {}
     }
 }
 

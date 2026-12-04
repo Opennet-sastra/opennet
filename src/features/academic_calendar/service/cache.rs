@@ -87,7 +87,7 @@ fn save_tracks_in(dir: &Path, tracks: &[TrackDto]) -> Result<(), CalendarError> 
 
 /// Creates `dir`, writes `path` via a temp file and renames it into place:
 /// a crash mid-write leaves the previous file intact, never a half-written one.
-fn write_atomic(dir: &Path, path: &Path, bytes: &[u8]) -> Result<(), CalendarError> {
+pub(super) fn write_atomic(dir: &Path, path: &Path, bytes: &[u8]) -> Result<(), CalendarError> {
     let storage = |e: std::io::Error| CalendarError::Storage(e.to_string());
     std::fs::create_dir_all(dir).map_err(storage)?;
     let tmp = path.with_extension("json.tmp");
@@ -97,7 +97,48 @@ fn write_atomic(dir: &Path, path: &Path, bytes: &[u8]) -> Result<(), CalendarErr
 
 /// Deletes every cached bundle except `keep` (after switching track).
 pub fn prune(keep: &TrackId) -> Result<(), CalendarError> {
-    todo!()
+    match cache_dir() {
+        Some(dir) => prune_in(&dir, keep),
+        None => Ok(()),
+    }
+}
+
+/// Files in the cache folder that are not track bundles.
+const RESERVED: [&str; 2] = ["tracks", "notes"];
+
+fn prune_in(dir: &Path, keep: &TrackId) -> Result<(), CalendarError> {
+    let storage = |e: std::io::Error| CalendarError::Storage(e.to_string());
+    let entries = match std::fs::read_dir(dir) {
+        Ok(entries) => entries,
+        // Nothing cached yet.
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(e) => return Err(storage(e)),
+    };
+    let Some(keep_path) = bundle_path(dir, keep) else {
+        return Ok(());
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let is_bundle = path.extension().is_some_and(|e| e == "json")
+            && path
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .is_some_and(|stem| !RESERVED.contains(&stem))
+            && bundle_path(
+                dir,
+                &TrackId(
+                    path.file_stem()
+                        .and_then(|s| s.to_str())
+                        .unwrap_or_default()
+                        .to_string(),
+                ),
+            )
+            .is_some();
+        if is_bundle && path != keep_path {
+            std::fs::remove_file(&path).map_err(storage)?;
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -218,6 +259,23 @@ pub(super) mod tests {
                 "{bad}"
             );
         }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn prune_keeps_the_chosen_track_the_track_list_and_notes() {
+        let dir = temp_dir("prune");
+        save_bundle_in(&dir, &entry("btech", "r1")).unwrap();
+        save_bundle_in(&dir, &entry("mba", "r1")).unwrap();
+        save_tracks_in(&dir, &[]).unwrap();
+        std::fs::write(dir.join("notes.json"), b"{}").unwrap();
+        prune_in(&dir, &TrackId("btech".into())).unwrap();
+        assert!(dir.join("btech.json").exists());
+        assert!(!dir.join("mba.json").exists());
+        assert!(dir.join("tracks.json").exists());
+        assert!(dir.join("notes.json").exists());
+        // A folder that doesn't exist yet is fine.
+        assert!(prune_in(&dir.join("missing"), &TrackId("btech".into())).is_ok());
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

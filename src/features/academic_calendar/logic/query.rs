@@ -42,12 +42,12 @@ pub fn day_order_for(cal: &AcademicCalendar, date: LocalDate) -> DayOrder {
 
 /// True when the date is a published holiday (not Sunday, not unknown).
 pub fn is_holiday(cal: &AcademicCalendar, date: LocalDate) -> bool {
-    todo!()
+    matches!(day_entry(cal, date), Some(e) if e.kind == DayKind::Holiday)
 }
 
 /// True when classes are published to run on `date`.
 pub fn is_instructional(cal: &AcademicCalendar, date: LocalDate) -> bool {
-    todo!()
+    matches!(day_entry(cal, date), Some(e) if e.kind == DayKind::Instructional)
 }
 
 /// Semester whose instruction window contains `date`; between
@@ -84,12 +84,20 @@ pub fn calendar_days(cal: &AcademicCalendar, from: LocalDate, to: LocalDate) -> 
 
 /// Instructional days in [from, to] (inclusive).
 pub fn working_days_between(cal: &AcademicCalendar, from: LocalDate, to: LocalDate) -> u16 {
-    todo!()
+    if from > to {
+        return 0;
+    }
+    let count = cal
+        .days
+        .range(from..=to)
+        .filter(|(_, e)| e.kind == DayKind::Instructional)
+        .count();
+    u16::try_from(count).unwrap_or(u16::MAX)
 }
 
 /// Events covering `date` (multi-day windows included), sorted.
 pub fn events_on(cal: &AcademicCalendar, date: LocalDate) -> Vec<&CalendarEvent> {
-    todo!()
+    events_between(cal, date, date)
 }
 
 /// Events overlapping [from, to], sorted by start date.
@@ -98,7 +106,12 @@ pub fn events_between(
     from: LocalDate,
     to: LocalDate,
 ) -> Vec<&CalendarEvent> {
-    todo!()
+    // `events` is sorted by start, so nothing after `to` can overlap.
+    cal.events
+        .iter()
+        .take_while(|e| e.starts_on <= to)
+        .filter(|e| e.ends_on >= from)
+        .collect()
 }
 
 #[cfg(test)]
@@ -291,5 +304,58 @@ mod tests {
     #[test]
     fn day_entry_is_none_for_an_unpublished_date() {
         assert!(day_entry(&sample(), d(2030, 1, 1)).is_none());
+    }
+
+    fn with_events() -> AcademicCalendar {
+        use crate::features::academic_calendar::model::{EventCategory, EventId};
+        let mut cal = sample();
+        let ev = |id, title: &str, a, b| CalendarEvent {
+            id: EventId(id),
+            title: title.into(),
+            category: EventCategory::Fest,
+            starts_on: a,
+            ends_on: b,
+            note: None,
+        };
+        cal.events = vec![
+            ev(1, "CIA week", d(2026, 8, 10), d(2026, 8, 12)),
+            ev(2, "Fest", d(2026, 9, 2), d(2026, 9, 2)),
+        ];
+        cal
+    }
+
+    #[test]
+    fn events_on_covers_the_middle_of_a_window() {
+        let cal = with_events();
+        assert_eq!(events_on(&cal, d(2026, 8, 11)).len(), 1);
+        assert_eq!(events_on(&cal, d(2026, 8, 12)).len(), 1);
+        assert!(events_on(&cal, d(2026, 8, 13)).is_empty());
+        assert!(events_on(&cal, d(2026, 8, 9)).is_empty());
+    }
+
+    #[test]
+    fn events_between_overlaps_and_orders() {
+        let cal = with_events();
+        let got = events_between(&cal, d(2026, 8, 12), d(2026, 9, 30));
+        assert_eq!(got.iter().map(|e| e.id.0).collect::<Vec<_>>(), vec![1, 2]);
+        assert!(events_between(&cal, d(2026, 9, 3), d(2026, 9, 1)).is_empty());
+    }
+
+    #[test]
+    fn holiday_and_instructional_flags() {
+        let cal = sample();
+        assert!(is_holiday(&cal, d(2026, 8, 15)));
+        assert!(!is_holiday(&cal, d(2026, 8, 7)));
+        assert!(!is_holiday(&cal, d(2026, 12, 25)));
+        assert!(is_instructional(&cal, d(2026, 8, 8)));
+        assert!(!is_instructional(&cal, d(2026, 8, 10)));
+    }
+
+    #[test]
+    fn working_days_count_instructional_rows_only() {
+        let cal = sample();
+        assert_eq!(working_days_between(&cal, d(2026, 8, 1), d(2026, 8, 31)), 2);
+        assert_eq!(working_days_between(&cal, d(2026, 8, 8), d(2026, 8, 8)), 1);
+        assert_eq!(working_days_between(&cal, d(2026, 8, 31), d(2026, 8, 1)), 0);
     }
 }
