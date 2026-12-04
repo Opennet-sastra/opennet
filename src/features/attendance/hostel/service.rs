@@ -6,7 +6,7 @@ use crate::features::attendance::service::AttendanceError;
 
 /// Hostel details from sastrakit (`Sastrakit::hostel`); None for day scholars.
 pub fn details_from_portal(data: &sastrakit::Sastrakit) -> Option<HostelDetails> {
-    todo!()
+    data.hostel().ok().flatten()
 }
 
 /// Fetches the hostel check-in log (current semester) when the hostel
@@ -16,7 +16,6 @@ pub fn details_from_portal(data: &sastrakit::Sastrakit) -> Option<HostelDetails>
 pub async fn fetch_log(
     session: &sastrakit::Sastrakit,
 ) -> Result<Vec<HostelLogEntry>, AttendanceError> {
-    use chrono::{Datelike, Timelike};
     let report = session
         .sync(sastrakit::SyncOptions::only([
             sastrakit::Resource::HostelLogs,
@@ -28,8 +27,17 @@ pub async fn fetch_log(
             return Err(AttendanceError::Network(e.to_string()));
         }
     }
-    Ok(rows
-        .into_iter()
+    Ok(entries_from_rows(rows))
+}
+
+/// The log as last stored by sastrakit (no network); empty if never fetched.
+pub fn stored_log(session: &sastrakit::Sastrakit) -> Vec<HostelLogEntry> {
+    entries_from_rows(session.hostel_logs().unwrap_or_default())
+}
+
+fn entries_from_rows(rows: Vec<sastrakit::HostelLogView>) -> Vec<HostelLogEntry> {
+    use chrono::{Datelike, Timelike};
+    rows.into_iter()
         .map(|r| HostelLogEntry {
             date: LocalDate {
                 year: r.log_date.year(),
@@ -45,15 +53,15 @@ pub async fn fetch_log(
             status: super::logic::parse_status(&r.direction),
             raw_status: r.direction,
         })
-        .collect())
+        .collect()
 }
 
-/// Cached log for instant/offline display.
+/// Cached log for instant/offline display. sastrakit's own store is the cache
+/// (see `stored_log`), so there is no separate app-side copy.
 pub fn load_cached_log() -> Option<Vec<HostelLogEntry>> {
-    todo!()
+    None
 }
 
-/// Caches the log after a successful fetch.
-pub fn save_cached_log(entries: &[HostelLogEntry]) {
-    todo!()
-}
+/// Caches the log after a successful fetch. sastrakit stores it itself during
+/// `fetch_log`, so there is nothing to persist here.
+pub fn save_cached_log(_entries: &[HostelLogEntry]) {}

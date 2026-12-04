@@ -201,6 +201,12 @@ pub fn More() -> Element {
                     Route::Profile {},
                 ),
                 (
+                    "Fees",
+                    "Dues, payments and receipts",
+                    IconName::FileText,
+                    Route::Fees {},
+                ),
+                (
                     "Settings",
                     "Appearance and preferences",
                     IconName::Settings,
@@ -249,7 +255,6 @@ pub fn Exams() -> Element {
 }
 
 detail_screens! {
-    Hostel => "Hostel", Building, "Room details and in/out attendance.";
     Courses => "Courses", Book, "Courses you're registered for this semester.";
     Profile => "Profile", User, "Your student record from the portal.";
     Updates => "Updates", Bell, "Latest news and circulars from SASTRA.";
@@ -264,6 +269,14 @@ pub fn Grades() -> Element {
         crate::features::cgpa::ui::CgpaScreen {}
 pub fn Calendar() -> Element {
         crate::features::academic_calendar::AcademicCalendarScreen {}
+pub fn Hostel() -> Element {
+        crate::features::attendance::hostel::ui::HostelAttendanceScreen {}
+    }
+}
+
+#[component]
+pub fn Fees() -> Element {
+        crate::features::fees::FeesScreen {}
     }
 }
 
