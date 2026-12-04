@@ -20,18 +20,37 @@ pub(super) fn parse_decimal(text: &str) -> Option<f32> {
     v.is_finite().then_some(v)
 }
 
-/// The planner's one-line answer and how to colour it.
+/// The planner's answer: a sentence, its colour, and (when there is a number to show)
+/// the figure rendered large in the result panel.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct PlanMessage {
     pub text: String,
     pub tone: Tone,
+    pub figure: Option<PlanFigure>,
+}
+
+/// The headline number of a result: "8.34 → 8.12" with a "−0.03" change pill.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct PlanFigure {
+    pub label: &'static str,
+    pub value: String,
+    /// Current value shown before the arrow (Project mode with history).
+    pub from: Option<String>,
+    /// Signed change, e.g. "+0.25" / "−0.03".
+    pub delta: Option<String>,
 }
 
 fn msg(text: impl Into<String>, tone: Tone) -> PlanMessage {
     PlanMessage {
         text: text.into(),
         tone,
+        figure: None,
     }
+}
+
+fn with_figure(mut m: PlanMessage, figure: PlanFigure) -> PlanMessage {
+    m.figure = Some(figure);
+    m
 }
 
 /// Result line for the current inputs.
@@ -77,12 +96,27 @@ pub(super) fn plan_message(
                 } else {
                     format!("Your CGPA would be {}.", format_gpa(p.cgpa, 2))
                 };
-                msg(
-                    text,
-                    if credits_now > 0 && delta < 0.0 {
-                        Tone::Warning
-                    } else {
-                        Tone::Success
+                let history = credits_now > 0;
+                with_figure(
+                    msg(
+                        text,
+                        if history && delta < 0.0 {
+                            Tone::Warning
+                        } else {
+                            Tone::Success
+                        },
+                    ),
+                    PlanFigure {
+                        label: "CGPA after next semester",
+                        value: format_gpa(p.cgpa, 2),
+                        from: history.then(|| format_gpa(cgpa_now, 2)),
+                        delta: history.then(|| {
+                            format!(
+                                "{}{}",
+                                if delta >= 0.0 { "+" } else { "\u{2212}" },
+                                format_gpa(delta.abs(), 2)
+                            )
+                        }),
                     },
                 )
             }
@@ -93,19 +127,35 @@ pub(super) fn plan_message(
                 "Already secured: even a very low SGPA keeps you at this CGPA.",
                 Tone::Success,
             ),
-            Some(RequiredSgpa::Need(r)) => msg(
-                format!(
-                    "You need an SGPA of at least {} next semester.",
-                    format_gpa(r, 2)
+            Some(RequiredSgpa::Need(r)) => with_figure(
+                msg(
+                    format!(
+                        "You need an SGPA of at least {} next semester.",
+                        format_gpa(r, 2)
+                    ),
+                    Tone::Primary,
                 ),
-                Tone::Primary,
+                PlanFigure {
+                    label: "SGPA needed next semester",
+                    value: format_gpa(r, 2),
+                    from: None,
+                    delta: None,
+                },
             ),
-            Some(RequiredSgpa::Unreachable { best_possible }) => msg(
-                format!(
-                    "Not reachable: even all S grades give a CGPA of {}.",
-                    format_gpa(best_possible, 2)
+            Some(RequiredSgpa::Unreachable { best_possible }) => with_figure(
+                msg(
+                    format!(
+                        "Not reachable: even all S grades give a CGPA of {}.",
+                        format_gpa(best_possible, 2)
+                    ),
+                    Tone::Danger,
                 ),
-                Tone::Danger,
+                PlanFigure {
+                    label: "Best CGPA you can reach",
+                    value: format_gpa(best_possible, 2),
+                    from: None,
+                    delta: None,
+                },
             ),
             None => msg("Enter a target between 0 and 10.", Tone::Neutral),
         },
@@ -190,7 +240,9 @@ pub fn TargetPlanner(state: CgpaState) -> Element {
                             credits.set(text.trim().parse::<u32>().ok().filter(|c| *c <= 60));
                         },
                     }
-                    if message.tone == Tone::Neutral {
+                    if let Some(figure) = message.figure.clone() {
+                        PlanResult { figure, tone: message.tone, text: message.text.clone() }
+                    } else if message.tone == Tone::Neutral {
                         Text { variant: TextVariant::Caption, "{message.text}" }
                     } else {
                         Banner { tone: message.tone, message: message.text.clone() }
@@ -198,6 +250,44 @@ pub fn TargetPlanner(state: CgpaState) -> Element {
                 }
             }
             CombinationTable { combinations }
+        }
+    }
+}
+
+/// Result panel: tinted strip with a tone accent on the left, the label on top,
+/// "from → value" in large type and the change as a pill on the right. Deliberately
+/// a single wide strip so it reads differently from the stat tiles above it.
+#[component]
+fn PlanResult(figure: PlanFigure, tone: Tone, text: String) -> Element {
+    let accent = tone.var();
+    let tint = format!("var(--c-{}-tint)", tone.class());
+    // The sentence repeats the figure in Project mode; elsewhere it adds the "why".
+    let note = (figure.from.is_none()).then_some(text);
+    rsx! {
+        div {
+            style: "display:flex;align-items:center;gap:{Space::Md.var()};padding:{Space::Md.var()} {Space::Lg.var()};background:{tint};border-left:4px solid {accent};border-radius:var(--radius-sm)",
+            div { style: "flex:1;min-width:0;display:flex;flex-direction:column;gap:{Space::Xs.var()}",
+                Text { variant: TextVariant::Label, "{figure.label}" }
+                div { style: "display:flex;align-items:baseline;gap:{Space::Sm.var()};flex-wrap:wrap",
+                    if let Some(from) = figure.from.clone() {
+                        span { style: "font-size:var(--fs-lg);color:var(--c-text-muted);font-variant-numeric:tabular-nums", "{from}" }
+                        span { style: "font-size:var(--fs-lg);color:var(--c-text-muted)", "\u{2192}" }
+                    }
+                    span {
+                        style: "font-size:28px;font-weight:700;line-height:1.1;color:{accent};font-variant-numeric:tabular-nums",
+                        "{figure.value}"
+                    }
+                }
+                if let Some(note) = note {
+                    Text { variant: TextVariant::Caption, "{note}" }
+                }
+            }
+            if let Some(delta) = figure.delta.clone() {
+                span {
+                    style: "flex:none;padding:{Space::Xs.var()} {Space::Md.var()};border-radius:var(--radius-full);background:{accent};color:var(--c-bg);font-size:var(--fs-md);font-weight:700;font-variant-numeric:tabular-nums",
+                    "{delta}"
+                }
+            }
         }
     }
 }
@@ -227,6 +317,23 @@ mod tests {
         let m = plan_message(PlannerMode::Project, HIST, Some(6.0), Some(20), None);
         assert_eq!(m.text, "Your CGPA would become 7.50 (-0.50 from now).");
         assert_eq!(m.tone, Tone::Warning);
+    }
+
+    #[test]
+    fn project_figure_shows_from_to_and_signed_change() {
+        let m = plan_message(PlannerMode::Project, HIST, Some(6.0), Some(20), None);
+        let f = m.figure.expect("figure");
+        assert_eq!(f.value, "7.50");
+        assert_eq!(f.from.as_deref(), Some("8.00"));
+        assert_eq!(f.delta.as_deref(), Some("\u{2212}0.50"));
+        let m = plan_message(PlannerMode::Project, (0.0, 0), Some(7.5), Some(24), None);
+        let f = m.figure.expect("figure");
+        assert_eq!((f.from, f.delta), (None, None));
+        assert!(
+            plan_message(PlannerMode::Project, HIST, None, Some(20), None)
+                .figure
+                .is_none()
+        );
     }
 
     #[test]
