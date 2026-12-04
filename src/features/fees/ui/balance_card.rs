@@ -2,11 +2,74 @@
 
 use dioxus::prelude::*;
 
+use crate::features::fees::logic;
+use crate::features::fees::service::{open_payment_portal, today_ist};
+use crate::features::fees::state::use_fees;
+use crate::ui::layout::use_toast;
+use crate::ui::primitives::{
+    Axis, Badge, Button, ButtonVariant, Card, CardVariant, Stack, Text, TextVariant,
+};
+use crate::ui::theme::{Space, Tone};
+
 /// Card(Elevated) with Text(total due), Badge(Danger "₹X overdue") when
 /// overdue > 0, Badge(Info "₹Y processing") when processing > 0, next-due
 /// line, and Button("Pay now") -> `service::open_payment_portal`.
 /// Shows "No dues" (Success) when due == 0.
 #[component]
 pub fn BalanceCard() -> Element {
-    todo!()
+    let (_, derived) = use_fees();
+    let toast = use_toast();
+    let totals = (derived.totals)();
+    let today = today_ist();
+    let has_dues = totals.due.0 > 0;
+    let next_due = totals.next_due.map(|d| {
+        let when = logic::format_date(d, today);
+        match logic::days_between(today, d) {
+            n if n < 0 => format!("Oldest due date: {when}"),
+            _ => format!("Next due: {when}"),
+        }
+    });
+    rsx! {
+        Card { variant: CardVariant::Elevated,
+            Stack { gap: Space::Md,
+                Text { variant: TextVariant::Label, "Total due" }
+                if has_dues {
+                    Text { variant: TextVariant::Title, "{logic::format_inr(totals.due)}" }
+                } else {
+                    Text { variant: TextVariant::Title, tone: Tone::Success, "No dues" }
+                }
+                Stack { axis: Axis::Horizontal, gap: Space::Sm, wrap: true,
+                    if totals.overdue.0 > 0 {
+                        Badge {
+                            label: format!("{} overdue", logic::format_inr(totals.overdue)),
+                            tone: Tone::Danger,
+                        }
+                    }
+                    if totals.processing.0 > 0 {
+                        Badge {
+                            label: format!("{} processing", logic::format_inr(totals.processing)),
+                            tone: Tone::Info,
+                        }
+                    }
+                }
+                if has_dues {
+                    if let Some(line) = next_due {
+                        Text { variant: TextVariant::Caption, "{line}" }
+                    }
+                }
+                if has_dues {
+                    Button {
+                        label: "Pay now",
+                        variant: ButtonVariant::Primary,
+                        full_width: true,
+                        onclick: move |_| {
+                            if let Err(message) = open_payment_portal() {
+                                toast.show(message, Tone::Danger);
+                            }
+                        },
+                    }
+                }
+            }
+        }
+    }
 }

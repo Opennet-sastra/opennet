@@ -44,6 +44,8 @@ pub enum Route {
         Exams {},
         #[route("/hostel")]
         Hostel {},
+        #[route("/fees")]
+        Fees {},
         #[route("/courses")]
         Courses {},
         #[route("/profile")]
@@ -92,6 +94,7 @@ impl Route {
             | Self::Marks {}
             | Self::Grades {}
             | Self::Exams {}
+            | Self::Fees {}
             | Self::Courses {}
             | Self::Profile {}
             | Self::Updates {}
