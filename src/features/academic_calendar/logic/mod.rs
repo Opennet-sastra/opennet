@@ -4,6 +4,7 @@
 //! `query` is the consumer API used by timetable, attendance and home.
 
 pub mod agenda;
+pub mod format;
 pub mod month;
 pub mod parse;
 pub mod program; // which calendar track a student follows (from the portal profile)

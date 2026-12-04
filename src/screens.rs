@@ -244,8 +244,14 @@ detail_screens! {
     Updates => "Updates", Bell, "Latest news and circulars from SASTRA.";
     Curriculum => "Curriculum", Book, "Programme structure and syllabus.";
     Faculty => "Faculty", Users, "Search the faculty directory.";
-    Calendar => "Academic calendar", Calendar, "Holidays, CIA weeks and events.";
     Friends => "Friends", Users, "See when your friends are free.";
+}
+
+#[component]
+pub fn Calendar() -> Element {
+    rsx! {
+        crate::features::academic_calendar::AcademicCalendarScreen {}
+    }
 }
 
 #[component]

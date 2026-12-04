@@ -16,4 +16,18 @@ pub mod tone;
 pub mod track_sheet;
 pub mod upcoming_card;
 
-// Website calendar list, used until the Supabase-backed `screen` is implemented.
+/// Styles for the month grid (day circles, dots) and muted past rows. Colours
+/// come only from theme variables; tints are the pre-computed `--c-*-tint`.
+pub(crate) const CSS: &str = ".cal-grid__head{text-align:center;font-size:var(--fs-sm);color:var(--c-text-secondary);padding-bottom:var(--space-xs)}\
+.cal-day{position:relative;aspect-ratio:1;min-width:0;border-radius:50%;border:1px solid var(--c-border);display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--c-text);font-size:var(--fs-md);line-height:1}\
+.cal-day--out{opacity:.35;border-color:transparent}\
+.cal-day--info{background:var(--c-info-tint);color:var(--c-info)}\
+.cal-day--warning{background:var(--c-warning-tint)}\
+.cal-day--today{box-shadow:inset 0 0 0 2px var(--c-primary)}\
+.cal-day--selected,.cal-day--selected.cal-day--info{background:var(--c-primary);color:var(--c-on-primary);border-color:transparent}\
+.cal-day__swap{position:absolute;top:3px;font-size:9px;line-height:1;color:var(--c-text-secondary)}\
+.cal-day--selected .cal-day__swap{color:var(--c-on-primary)}\
+.cal-day__dots{position:absolute;bottom:4px;display:flex;gap:2px}\
+.cal-dot{width:4px;height:4px;border-radius:50%}\
+.cal-dot--note{background:var(--c-text-secondary)}\
+.cal-past{opacity:.55}";
