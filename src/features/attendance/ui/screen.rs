@@ -10,6 +10,8 @@ use super::summary_card::SummaryCard;
 use super::view_mode_toggle::ViewModeToggle;
 use crate::features::attendance::logic;
 use crate::features::attendance::model::{AttendanceRecord, DayRecord, ViewMode};
+use crate::features::attendance::semester_progress::model::SemesterProgress;
+use crate::features::attendance::semester_progress::service as semester_service;
 use crate::features::attendance::service::{self, AttendanceError};
 use crate::features::auth::use_auth;
 use crate::ui::layout::{Screen, TopBar};
