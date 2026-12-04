@@ -13,6 +13,8 @@ build = "build.rs"
 sastrakit = { git = "https://github.com/Opennet-sastra/sastrakit", rev = "43cb02a1fbc4044ccd06473b114bf45cabe4b73b", features = ["os-vault"] }
 # On-device captcha OCR used as the sign-in captcha solver.
 sastrakit-captcha = { git = "https://github.com/Opennet-sastra/sastrakit", rev = "43cb02a1fbc4044ccd06473b114bf45cabe4b73b" }
+# Public-site scrapers (faculty directory) that sastrakit does not store or re-export.
+sastrakit-scraper = { git = "https://github.com/Opennet-sastra/sastrakit", rev = "43cb02a1fbc4044ccd06473b114bf45cabe4b73b" }
 async-trait = "0.1"
 # Today's date for DOB validation; same version sastrakit already pulls in.
 chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }

@@ -255,11 +255,7 @@ pub fn Exams() -> Element {
 }
 
 detail_screens! {
-    Courses => "Courses", Book, "Courses you're registered for this semester.";
     Profile => "Profile", User, "Your student record from the portal.";
-    Updates => "Updates", Bell, "Latest news and circulars from SASTRA.";
-    Curriculum => "Curriculum", Book, "Programme structure and syllabus.";
-    Faculty => "Faculty", Users, "Search the faculty directory.";
     Friends => "Friends", Users, "See when your friends are free.";
 }
 
@@ -271,12 +267,25 @@ pub fn Calendar() -> Element {
         crate::features::academic_calendar::AcademicCalendarScreen {}
 pub fn Hostel() -> Element {
         crate::features::attendance::hostel::ui::HostelAttendanceScreen {}
+pub fn Courses() -> Element {
+        crate::features::courses::CoursesScreen {}
     }
 }
 
 #[component]
 pub fn Fees() -> Element {
         crate::features::fees::FeesScreen {}
+pub fn Updates() -> Element {
+    rsx! {
+        crate::features::updates::UpdatesScreen {}
+    }
+}
+
+#[component]
+pub fn Curriculum() -> Element {
+        crate::features::syllabus::ui::curriculum::CurriculumScreen {}
+pub fn Faculty() -> Element {
+        crate::features::faculty::FacultyScreen {}
     }
 }
 
