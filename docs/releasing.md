@@ -10,7 +10,9 @@ variables and the release signing key set on the org repo. `v0.1.2`
 (2026-12-03) drops ONNX Runtime (captcha OCR on `tract`) and ships the Sage
 redesign. `v0.1.3` (2026-12-04) syncs the hostel log only when its screen
 opens, fetches results (grades, SGPA, CGPA) once per semester, and adds a
-temporary per-resource sync timing to the Sync status screen.
+temporary per-resource sync timing to the Sync status screen. `v0.1.4`
+(2026-12-05) adds the remaining screens, the mess menu card, friends'
+timetables, the bunk planner and the Blue colour theme.
 
 ## Making a release
 
