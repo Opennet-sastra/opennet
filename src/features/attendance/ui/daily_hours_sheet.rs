@@ -2,8 +2,76 @@
 
 use dioxus::prelude::*;
 
-/// Mon..Fri steppers (0..=8), "Use timetable" resets to daily_hours_from_timetable, Save.
+use crate::features::attendance::bunk_planner::logic::{slot, slot_mut, TEACHING_DAYS};
+use crate::features::attendance::bunk_planner::model::DailyHours;
+use crate::features::timetable::logic::weekday_short;
+use crate::ui::primitives::{Button, ButtonVariant, Sheet, Stack, Stepper, Text, TextVariant};
+use crate::ui::theme::Space;
+
+/// Most class hours in one day the editor allows.
+const MAX_HOURS: i32 = 8;
+
+/// Mon..Fri steppers (0..=8), "Use timetable" resets to the timetable's hours, Save.
+/// `on_save(None)` means "follow the timetable" (clears the saved override).
 #[component]
-pub fn DailyHoursSheet(on_close: EventHandler<()>) -> Element {
-    todo!()
+pub fn DailyHoursSheet(
+    hours: DailyHours,
+    timetable: DailyHours,
+    on_save: EventHandler<Option<DailyHours>>,
+    on_close: EventHandler<()>,
+) -> Element {
+    let mut draft = use_signal(|| hours);
+    let current = draft();
+    let from_timetable = current == timetable;
+    rsx! {
+        Sheet {
+            open: true,
+            on_close,
+            title: "Hours per day",
+            footer: rsx! {
+                Stack { gap: Space::Sm,
+                    Button {
+                        label: "Save",
+                        full_width: true,
+                        onclick: move |_| {
+                            let d = *draft.peek();
+                            on_save.call((d != timetable).then_some(d));
+                            on_close.call(());
+                        },
+                    }
+                    Button {
+                        label: "Use timetable",
+                        variant: ButtonVariant::Ghost,
+                        full_width: true,
+                        disabled: from_timetable,
+                        onclick: move |_| draft.set(timetable),
+                    }
+                }
+            },
+            Stack { gap: Space::Md,
+                Text { variant: TextVariant::Caption,
+                    "Class hours on each weekday. Saturdays that follow a weekday's order use that day's hours."
+                }
+                for day in TEACHING_DAYS {
+                    Stepper {
+                        key: "{weekday_short(day)}",
+                        label: weekday_short(day).to_string(),
+                        value: i32::try_from(slot(&current, day)).unwrap_or(0),
+                        min: 0,
+                        max: MAX_HOURS,
+                        format: if slot(&current, day) == slot(&timetable, day) {
+                            None
+                        } else {
+                            Some(format!("{} (timetable {})", slot(&current, day), slot(&timetable, day)))
+                        },
+                        onchange: move |v: i32| {
+                            if let Some(n) = slot_mut(&mut *draft.write(), day) {
+                                *n = u32::try_from(v.clamp(0, MAX_HOURS)).unwrap_or(0);
+                            }
+                        },
+                    }
+                }
+            }
+        }
+    }
 }

@@ -5,9 +5,16 @@ use dioxus::prelude::*;
 use super::banners::AttendanceBanners;
 use super::bunk_card::BunkCard;
 use super::course_list::CourseList;
+use super::daily_hours_sheet::DailyHoursSheet;
 use super::day_list::DayList;
+use super::recalibrate_sheet::RecalibrateSheet;
 use super::summary_card::SummaryCard;
 use super::view_mode_toggle::ViewModeToggle;
+use crate::features::attendance::bunk_planner::logic as bunk_logic;
+use crate::features::attendance::bunk_planner::model::{
+    DailyHours, PlannerInputs, WorkingDayCorrection,
+};
+use crate::features::attendance::bunk_planner::service as bunk_service;
 use crate::features::attendance::logic;
 use crate::features::attendance::model::{AttendanceRecord, DayRecord, ViewMode};
 use crate::features::attendance::semester_progress::model::SemesterProgress;
@@ -44,6 +51,17 @@ pub fn AttendanceScreen() -> Element {
     let mut stale_since = use_signal(|| None::<String>);
     let mut mode = use_signal(ViewMode::default);
     let mut semester = use_signal(|| None::<SemesterProgress>);
+    // Bunk planner: calendar + timetable inputs, user hours and corrections.
+    let mut planner = use_signal(|| None::<PlannerInputs>);
+    let mut custom_hours = use_signal(bunk_service::load_daily_hours);
+    let mut correction = use_signal(WorkingDayCorrection::default);
+    let mut sheet = use_signal(|| None::<PlannerSheet>);
+    let mut set_planner = move |inputs: Option<PlannerInputs>| {
+        if let Some(i) = &inputs {
+            correction.set(bunk_service::load_corrections(&i.bounds));
+        }
+        planner.set(inputs);
+    };
 
     // Semester bar: computed once per visit, not on every render. The saved
     // calendar shows at once; the update check runs in the background.
@@ -55,6 +73,7 @@ pub fn AttendanceScreen() -> Element {
         let saved = semester_service::cached(&kit);
         if let Some(cal) = &saved {
             semester.set(semester_service::progress_from(cal, &kit, today));
+            set_planner(bunk_service::inputs_from(cal, &kit, today));
         }
         spawn(async move {
             let latest = match semester_service::refresh(&kit, saved.as_ref()).await {
@@ -73,6 +92,7 @@ pub fn AttendanceScreen() -> Element {
                 semester_service::ensure_timetable(&kit).await;
             }
             semester.set(semester_service::progress_from(&cal, &kit, today));
+            set_planner(bunk_service::inputs_from(&cal, &kit, today));
         });
     });
 
@@ -120,6 +140,18 @@ pub fn AttendanceScreen() -> Element {
     let views = logic::unadjusted_courses(&courses.read());
     let summary = logic::summarize_courses(&views);
     let has_rows = !views.is_empty();
+    let inputs = planner();
+    let hours_now = inputs.map(|i| custom_hours().unwrap_or(i.timetable_hours));
+    let plan = inputs.zip(hours_now).and_then(|(i, h)| {
+        bunk_logic::plan_for(
+            &i,
+            &h,
+            &correction(),
+            summary.present,
+            summary.absent,
+            target,
+        )
+    });
 
     let body = if !has_rows && syncing() {
         rsx! {
@@ -164,7 +196,14 @@ pub fn AttendanceScreen() -> Element {
             Stack { gap: Space::Md,
                 AttendanceBanners { stale_since: stale_since(), on_retry: move |()| load(true) }
                 SummaryCard { summary, target, semester: semester() }
-                BunkCard { summary, target }
+                BunkCard {
+                    summary,
+                    target,
+                    plan,
+                    ready: inputs.is_some(),
+                    on_adjust: move |()| sheet.set(Some(PlannerSheet::Hours)),
+                    on_recalibrate: move |()| sheet.set(Some(PlannerSheet::Recalibrate)),
+                }
                 ViewModeToggle { mode: mode(), onchange: move |m| mode.set(m) }
                 if mode() == ViewMode::Coursewise {
                     CourseList { courses: views.clone(), target }
@@ -185,6 +224,44 @@ pub fn AttendanceScreen() -> Element {
                 }
             },
             {body}
+            if let (Some(i), Some(h)) = (inputs, hours_now) {
+                match sheet() {
+                    Some(PlannerSheet::Hours) => rsx! {
+                        DailyHoursSheet {
+                            hours: h,
+                            timetable: i.timetable_hours,
+                            on_save: move |saved: Option<DailyHours>| {
+                                bunk_service::save_daily_hours(saved.as_ref());
+                                custom_hours.set(saved);
+                            },
+                            on_close: move |()| sheet.set(None),
+                        }
+                    },
+                    Some(PlannerSheet::Recalibrate) => rsx! {
+                        RecalibrateSheet {
+                            working: i.working,
+                            correction: correction(),
+                            summary: plan.map_or_else(
+                                || "No teaching hours with these numbers.".to_string(),
+                                |p| format!("Semester: {} hours · {} can be missed", p.semester_hours, p.max_bunkable),
+                            ),
+                            on_change: move |c: WorkingDayCorrection| {
+                                bunk_service::save_corrections(&i.bounds, &c);
+                                correction.set(c);
+                            },
+                            on_close: move |()| sheet.set(None),
+                        }
+                    },
+                    None => rsx! {},
+                }
+            }
         }
     }
+}
+
+/// Which bunk-planner sheet is open.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum PlannerSheet {
+    Hours,
+    Recalibrate,
 }

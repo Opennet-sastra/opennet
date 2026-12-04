@@ -84,3 +84,16 @@ pub struct CourseBunkPlan {
     pub over_by: u32,
     pub gap: Option<CoursePlanGap>, // Some -> render a set-up row instead of numbers
 }
+
+/// Everything the overall plan needs from the calendar and timetable, computed
+/// once per visit; daily hours and corrections are applied on top (live).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PlannerInputs {
+    pub bounds: SemesterBounds,
+    /// Working days over the whole semester.
+    pub working: WorkingDays,
+    /// Working days from the start up to today (clamped to the semester).
+    pub working_done: WorkingDays,
+    /// Daily hours derived from the saved timetable.
+    pub timetable_hours: DailyHours,
+}

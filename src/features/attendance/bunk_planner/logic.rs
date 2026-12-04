@@ -2,13 +2,16 @@
 //! timetable entries already run through the timetable pipeline (lab
 //! preferences + slot overrides applied), and `today`. No IO, no clock.
 
+use super::model::DayOrder;
 use super::model::{
-    CalendarDay, CourseBunkPlan, DailyHours, ExamKind, LabDayPreference, OverallBunkPlan, RawEntry,
-    RotationGroup, SemesterBounds, WeeklyPeriods, WorkingDayCorrection, WorkingDays,
+    CalendarDay, CourseBunkPlan, DailyHours, ExamKind, LabDayPreference, OverallBunkPlan,
+    PlannerInputs, RawEntry, RotationGroup, SemesterBounds, WeeklyPeriods, WorkingDayCorrection,
+    WorkingDays,
 };
 use crate::features::attendance::model::{
     AttendanceRecord, LocalDate, PerWeekday, Target, Weekday,
 };
+use crate::features::timetable::logic::weekday_of;
 
 /// Parses an exam label ("CIA I", "CIA - II", "Model Exam III", "End Semester") exactly,
 /// matching whole roman numerals (no substring tricks).
@@ -45,12 +48,68 @@ pub fn semester_bounds(calendar: &[CalendarDay], today: LocalDate) -> Option<Sem
 /// Instructional days per weekday in [from, to]; Saturdays credited to the
 /// weekday they follow; holidays / exams / Unknown skipped.
 pub fn count_working_days(calendar: &[CalendarDay], from: LocalDate, to: LocalDate) -> WorkingDays {
-    todo!()
+    let mut out = WorkingDays::default();
+    for day in calendar.iter().filter(|d| from <= d.date && d.date <= to) {
+        let DayOrder::Follows(follows) = day.order else {
+            continue;
+        };
+        let bucket = if weekday_of(day.date) == Weekday::Sat {
+            &mut out.saturdays_following
+        } else {
+            &mut out.weekdays
+        };
+        if let Some(n) = slot_mut(bucket, follows) {
+            *n += 1;
+        }
+    }
+    out
 }
+
+/// Mutable Mon..Fri slot; `None` for Sat/Sun (no timetable of their own).
+pub(crate) fn slot_mut<T>(pw: &mut PerWeekday<T>, day: Weekday) -> Option<&mut T> {
+    match day {
+        Weekday::Mon => Some(&mut pw.mon),
+        Weekday::Tue => Some(&mut pw.tue),
+        Weekday::Wed => Some(&mut pw.wed),
+        Weekday::Thu => Some(&mut pw.thu),
+        Weekday::Fri => Some(&mut pw.fri),
+        Weekday::Sat | Weekday::Sun => None,
+    }
+}
+
+/// Mon..Fri slot by value; 0/default for Sat/Sun.
+pub(crate) fn slot<T: Copy + Default>(pw: &PerWeekday<T>, day: Weekday) -> T {
+    match day {
+        Weekday::Mon => pw.mon,
+        Weekday::Tue => pw.tue,
+        Weekday::Wed => pw.wed,
+        Weekday::Thu => pw.thu,
+        Weekday::Fri => pw.fri,
+        Weekday::Sat | Weekday::Sun => T::default(),
+    }
+}
+
+/// The five teaching weekdays, in order.
+pub const TEACHING_DAYS: [Weekday; 5] = [
+    Weekday::Mon,
+    Weekday::Tue,
+    Weekday::Wed,
+    Weekday::Thu,
+    Weekday::Fri,
+];
 
 /// weekdays + saturdays_following + correction, clamped at 0 per weekday.
 pub fn effective_days(days: &WorkingDays, correction: &WorkingDayCorrection) -> PerWeekday<u32> {
-    todo!()
+    let mut out = PerWeekday::<u32>::default();
+    for d in TEACHING_DAYS {
+        let base =
+            i64::from(slot(&days.weekdays, d)) + i64::from(slot(&days.saturdays_following, d));
+        let value = (base + i64::from(slot(correction, d))).clamp(0, i64::from(u32::MAX));
+        if let Some(n) = slot_mut(&mut out, d) {
+            *n = u32::try_from(value).unwrap_or(0);
+        }
+    }
+    out
 }
 
 /// Distinct periods with a class per weekday (default daily hours).
@@ -82,12 +141,17 @@ pub fn daily_hours_from_entries(entries: &[RawEntry]) -> DailyHours {
 
 /// Σ_d days[d] * hours[d].
 pub fn semester_hours(days: &PerWeekday<u32>, hours: &DailyHours) -> u32 {
-    todo!()
+    TEACHING_DAYS
+        .into_iter()
+        .map(|d| slot(days, d).saturating_mul(slot(hours, d)))
+        .fold(0u32, u32::saturating_add)
 }
 
 /// Hours that may be missed over the semester: total - ceil(total * t / 100).
 pub fn max_bunkable(total: u32, target: Target) -> u32 {
-    todo!()
+    let t = u64::from(target.0.min(100));
+    let must_attend = (u64::from(total) * t).div_ceil(100);
+    u32::try_from(u64::from(total) - must_attend).unwrap_or(0)
 }
 
 /// Overall plan. `hours_left` = semester_hours(remaining days after today).
@@ -100,7 +164,50 @@ pub fn overall_plan(
     hours_left: u32,
     target: Target,
 ) -> OverallBunkPlan {
-    todo!()
+    let max = max_bunkable(semester_hours, target);
+    let remaining = max.saturating_sub(absent);
+    let denom = u64::from(present) + u64::from(absent) + u64::from(hours_left);
+    #[allow(clippy::cast_precision_loss)]
+    let pct = |attended: u64| (denom > 0).then(|| attended as f32 * 100.0 / denom as f32);
+    let attend_all = u64::from(present) + u64::from(hours_left);
+    OverallBunkPlan {
+        semester_hours,
+        max_bunkable: max,
+        used: absent,
+        remaining,
+        over_by: absent.saturating_sub(max),
+        projected_if_attend_all: pct(attend_all),
+        projected_if_use_all: pct(attend_all - u64::from(remaining.min(hours_left))),
+    }
+}
+
+/// Overall plan for the current inputs, hours and corrections. Corrections are
+/// treated as changes still ahead (unplanned holidays / extra days), so they
+/// move both the semester total and the hours left. `None` when the semester
+/// has no teaching hours (no timetable, or every day corrected away).
+pub fn plan_for(
+    inputs: &PlannerInputs,
+    hours: &DailyHours,
+    correction: &WorkingDayCorrection,
+    present: u32,
+    absent: u32,
+    target: Target,
+) -> Option<OverallBunkPlan> {
+    let total = semester_hours(&effective_days(&inputs.working, correction), hours);
+    if total == 0 {
+        return None;
+    }
+    let done = semester_hours(
+        &effective_days(&inputs.working_done, &WorkingDayCorrection::default()),
+        hours,
+    );
+    Some(overall_plan(
+        total,
+        present,
+        absent,
+        total.saturating_sub(done),
+        target,
+    ))
 }
 
 /// Union-find over (day, period) slots that hold more than one course.
@@ -201,6 +308,99 @@ mod tests {
             }
         );
         assert_eq!(daily_hours_from_entries(&[]), PerWeekday::default());
+    }
+
+    fn day(y: i32, m: u8, d: u8, order: DayOrder) -> CalendarDay {
+        CalendarDay {
+            date: LocalDate {
+                year: y,
+                month: m,
+                day: d,
+            },
+            order,
+        }
+    }
+
+    fn date(y: i32, m: u8, d: u8) -> LocalDate {
+        LocalDate {
+            year: y,
+            month: m,
+            day: d,
+        }
+    }
+
+    #[test]
+    fn working_days_credit_saturdays_to_the_day_they_follow() {
+        use crate::features::timetable::model::NoClassReason;
+        // 2026-12-07 is a Monday; 2026-12-12 a Saturday.
+        let cal = [
+            day(2026, 12, 7, DayOrder::Follows(Weekday::Mon)),
+            day(2026, 12, 8, DayOrder::Follows(Weekday::Tue)),
+            day(
+                2026,
+                12,
+                9,
+                DayOrder::NoClasses(NoClassReason::Holiday(String::new())),
+            ),
+            day(2026, 12, 10, DayOrder::Unknown),
+            day(2026, 12, 12, DayOrder::Follows(Weekday::Wed)),
+            // Outside the range.
+            day(2026, 12, 14, DayOrder::Follows(Weekday::Mon)),
+        ];
+        let w = count_working_days(&cal, date(2026, 12, 7), date(2026, 12, 13));
+        assert_eq!((w.weekdays.mon, w.weekdays.tue, w.weekdays.wed), (1, 1, 0));
+        assert_eq!(w.saturdays_following.wed, 1);
+        let fix = PerWeekday {
+            mon: -3,
+            tue: 0,
+            wed: 2,
+            thu: 0,
+            fri: 0,
+        };
+        let e = effective_days(&w, &fix);
+        // Clamped at 0, Saturday added to Wednesday, correction applied.
+        assert_eq!((e.mon, e.tue, e.wed), (0, 1, 3));
+    }
+
+    #[test]
+    fn semester_hours_and_budget() {
+        let days = PerWeekday {
+            mon: 10,
+            tue: 10,
+            wed: 10,
+            thu: 10,
+            fri: 9,
+        };
+        let hours = PerWeekday {
+            mon: 2,
+            tue: 2,
+            wed: 2,
+            thu: 2,
+            fri: 1,
+        };
+        assert_eq!(semester_hours(&days, &hours), 89);
+        // H not divisible by 4: 87 - ceil(65.25) = 21.
+        assert_eq!(max_bunkable(87, Target(75)), 21);
+        assert_eq!(max_bunkable(100, Target(75)), 25);
+        assert_eq!(max_bunkable(100, Target(100)), 0);
+        assert_eq!(max_bunkable(100, Target(0)), 100);
+        assert_eq!(max_bunkable(0, Target(75)), 0);
+    }
+
+    #[test]
+    fn overall_plan_tracks_remaining_and_projections() {
+        let p = overall_plan(400, 150, 30, 200, Target(75));
+        assert_eq!((p.max_bunkable, p.remaining, p.over_by), (100, 70, 0));
+        let all = p.projected_if_attend_all.unwrap_or_default();
+        assert!((all - 350.0 * 100.0 / 380.0).abs() < 1e-3);
+        let use_all = p.projected_if_use_all.unwrap_or_default();
+        assert!((use_all - 280.0 * 100.0 / 380.0).abs() < 1e-3);
+
+        let over = overall_plan(100, 50, 40, 10, Target(75));
+        assert_eq!((over.remaining, over.over_by), (0, 15));
+        assert!(overall_plan(0, 0, 0, 0, Target(75))
+            .projected_if_attend_all
+            .is_none());
     }
 
     #[test]
