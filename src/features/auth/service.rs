@@ -18,9 +18,13 @@ use crate::ui::theme::prefs::data_dir;
 /// slowest resource by far.
 pub const ON_OPEN_ONLY: [Resource; 1] = [Resource::HostelLogs];
 
-/// Options for a general sync (sign-in, launch, pull-to-refresh, "Sync now"):
-/// every resource except [`ON_OPEN_ONLY`]. `force` also refreshes fresh data.
-pub fn general_sync(force: bool) -> SyncOptions {
+/// Results-page resources (portal page 28: grades, SGPA and CGPA). They
+/// change once a semester, when results are published, so general syncs
+/// fetch them only while that semester's results are missing.
+pub const PER_SEMESTER: [Resource; 2] = [Resource::Grades, Resource::SemesterResults];
+
+/// The first sync after sign-in: everything except [`ON_OPEN_ONLY`].
+pub fn login_sync() -> SyncOptions {
     SyncOptions {
         resources: Some(
             SYNC_PRIORITY
@@ -29,8 +33,41 @@ pub fn general_sync(force: bool) -> SyncOptions {
                 .filter(|r| !ON_OPEN_ONLY.contains(r))
                 .collect(),
         ),
-        force,
+        force: false,
     }
+}
+
+/// Options for a general sync (pull-to-refresh, "Sync now"): like
+/// [`login_sync`], but [`PER_SEMESTER`] only while results are due.
+/// `force` also refreshes fresh data.
+pub fn general_sync(kit: &Sastrakit, force: bool) -> SyncOptions {
+    let current = kit
+        .profile()
+        .ok()
+        .flatten()
+        .and_then(|p| p.current_semester);
+    let latest = kit.semester_results().ok().and_then(|rows| {
+        rows.iter()
+            .filter(|r| r.sgpa.is_some())
+            .map(|r| r.semester_no)
+            .max()
+    });
+    let due = results_due(current, latest);
+    let mut options = login_sync();
+    if let Some(list) = options.resources.as_mut() {
+        list.retain(|r| due || !PER_SEMESTER.contains(r));
+    }
+    options.force = force;
+    options
+}
+
+/// Results are due when the last finished semester (`current - 1`) has no
+/// SGPA stored yet. Unknown current semester: due (fetch to find out).
+pub fn results_due(current_semester: Option<u8>, latest_with_sgpa: Option<u8>) -> bool {
+    let Some(current) = current_semester else {
+        return true;
+    };
+    latest_with_sgpa.unwrap_or(0) < current.saturating_sub(1)
 }
 
 const VAULT_SERVICE: &str = "opennet";
@@ -141,6 +178,18 @@ pub fn delete_slot(slot: &str) {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn results_due_only_until_last_semester_is_stored() {
+        // 5th semester running: 4th-semester results are expected.
+        assert!(results_due(Some(5), Some(3)));
+        assert!(!results_due(Some(5), Some(4)));
+        assert!(results_due(Some(5), None));
+        // First semester: nothing published yet.
+        assert!(!results_due(Some(1), None));
+        // Profile not synced: fetch to find out.
+        assert!(results_due(None, Some(4)));
+    }
     use super::*;
 
     /// A 30×10 all-white PNG: decodes, runs the model, reads no text.

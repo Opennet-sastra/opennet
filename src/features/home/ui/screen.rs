@@ -39,7 +39,7 @@ pub fn HomeScreen() -> Element {
         let Some(kit) = auth.kit() else { return };
         refreshing.set(true);
         spawn(async move {
-            let options = crate::features::auth::service::general_sync(true);
+            let options = crate::features::auth::service::general_sync(&kit, true);
             if let Err(e) = kit.sync(options).await {
                 log::warn!("home: pull-to-refresh sync failed: {e}");
             }

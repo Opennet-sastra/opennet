@@ -52,7 +52,7 @@ pub fn SyncStatus() -> Element {
         message.set(None);
         spawn(async move {
             let text = match kit
-                .sync(crate::features::auth::service::general_sync(false))
+                .sync(crate::features::auth::service::general_sync(&kit, false))
                 .await
             {
                 Ok(r) => format!(
