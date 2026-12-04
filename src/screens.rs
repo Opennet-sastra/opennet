@@ -227,15 +227,6 @@ pub fn More() -> Element {
 
 // ── Pushed detail screens ──────────────────────────────────────────────────
 
-macro_rules! detail_screens {
-    ($($name:ident => $title:literal, $icon:ident, $blurb:literal;)*) => {$(
-        #[component]
-        pub fn $name() -> Element {
-            rsx! { Detail { title: $title, icon: IconName::$icon, blurb: $blurb } }
-        }
-    )*};
-}
-
 #[component]
 pub fn Marks() -> Element {
     rsx! {
@@ -250,8 +241,11 @@ pub fn Exams() -> Element {
     }
 }
 
-detail_screens! {
-    Friends => "Friends", Users, "See when your friends are free.";
+#[component]
+pub fn Friends() -> Element {
+    rsx! {
+        crate::features::timetable::ui::screen::FriendsScreen {}
+    }
 }
 
 #[component]

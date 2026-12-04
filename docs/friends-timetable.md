@@ -5,9 +5,14 @@ and when you're both free. Each timetable is fetched **by your own phone**
 from SASTRA's parent portal and stored only on your phone. There's no opennet
 server and no shared database of timetables.
 
-> Status: **planned, not started.** This document records the agreed design
-> (2026-11-30) and the work needed in sastrakit and in this app. Sections
-> marked **TBD** depend on inspecting the parent portal.
+> Status: **built in the app (2026-12-04), untested against the live parent
+> portal.** sastrakit already had what the plan below asked for: a parent
+> `PortalClient` (`PortalKind::Parent`, `Credentials::parent(reg, dob)`) and
+> the timetable page parser, so `src/features/friends/` calls them directly
+> and stores friends itself in `friends.json` (app data dir). The UI is the
+> **Friends** tab of the timetable screen (replacing the unbuilt week grid)
+> and the More → Friends route. Remaining gaps: manual captcha fallback, and
+> confirming the parent portal serves `academy/frmStudentTimetable.jsp`.
 
 ---
 

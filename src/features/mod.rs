@@ -24,6 +24,7 @@ pub mod cgpa;
 pub mod exam_schedule;
 #[allow(unused, clippy::all, clippy::pedantic)]
 pub mod fees;
+pub mod friends;
 #[allow(unused, clippy::all, clippy::pedantic)]
 pub mod home;
 #[allow(unused, clippy::all, clippy::pedantic)]

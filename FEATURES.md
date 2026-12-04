@@ -22,7 +22,7 @@ whenever a feature is added, planned, changed or dropped.
 | 3 | Captcha auto-solve | ✅ desktop · 🧪 Android | [README](README.md#building) |
 | 4 | Offline campus map + "which building am I in" | 🧪 | [campus-map.md](docs/campus-map.md) |
 | 5 | Friends on the map (live presence) | 🚧 backend written, app pending | [map-friends.md](docs/features/map-friends.md) |
-| 6 | Friends' timetables | 📋 | [friends-timetable.md](docs/friends-timetable.md) |
+| 6 | Friends' timetables | 🧪 | [friends-timetable.md](docs/friends-timetable.md) |
 | 7 | Data kept between launches | ✅ store · 🔨 features (sastrakit store opened at startup; each feature reads it as it lands) | [auth.md](docs/features/auth.md) |
 | 7a | Sign in, session redirect, sign out | 🧪 (untested against the live portal) | [auth.md](docs/features/auth.md) |
 | 7b | Student details (hosteller, gender, DOB) | 🧪 (asked after sign-in, editable in Settings) | [student-details.md](docs/features/student-details.md) |
@@ -74,14 +74,19 @@ See which building your friends are in right now.
   yet.
 - Open: friend requests/QR pairing, how often to poll, how stale data is shown.
 
-## 6. Friends' timetables 📋
+## 6. Friends' timetables 🧪
 
 Add a friend with their reg no + DOB. Your phone logs into SASTRA's parent
 portal, scrapes their timetable and stores it locally. There's no opennet
 server.
-- Views: what each friend has right now, a weekly grid, "free together".
-- Needs in sastrakit: a parent-portal login, a timetable scraper, friend
-  storage.
+- Lives in the Timetable tab as **Day | Friends** (also More → Friends):
+  "Free right now", what each friend has now, a friend's day-by-day
+  timetable, "free together" with you today, refresh and remove.
+- Uses sastrakit's existing parent-portal client and timetable parser; friends
+  are kept in `friends.json` in the app data dir (`src/features/friends/`).
+- Unverified: that the parent portal serves the same timetable page as the
+  student portal (sastrakit assumes so). Test with your own reg no + DOB.
+- Not yet: manual captcha fallback (OCR only, 2 attempts).
 - Optional link with the map: current class room → building hint, without
   sharing location.
 
