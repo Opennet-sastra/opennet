@@ -234,10 +234,22 @@ macro_rules! detail_screens {
     )*};
 }
 
+#[component]
+pub fn Marks() -> Element {
+    rsx! {
+        crate::features::internal_marks::ui::InternalMarksScreen {}
+    }
+}
+
+#[component]
+pub fn Exams() -> Element {
+    rsx! {
+        crate::features::exam_schedule::ExamScheduleScreen {}
+    }
+}
+
 detail_screens! {
-    Marks => "Internal marks", FileText, "CIA, assignment and lab marks per course.";
     Grades => "Grades & CGPA", Award, "Semester grades, CGPA trend and planner.";
-    Exams => "Exam schedule", Clipboard, "Dates, sessions and venues for your exams.";
     Hostel => "Hostel", Building, "Room details and in/out attendance.";
     Courses => "Courses", Book, "Courses you're registered for this semester.";
     Profile => "Profile", User, "Your student record from the portal.";

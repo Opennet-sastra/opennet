@@ -3,7 +3,28 @@
 
 use dioxus::prelude::*;
 
+use crate::ui::{EmptyState, IconName, Tone};
+
 #[component]
-pub fn MarksEmpty(failed: bool) -> Element {
-    todo!()
+pub fn MarksEmpty(failed: bool, on_retry: EventHandler<()>) -> Element {
+    if failed {
+        rsx! {
+            EmptyState {
+                icon: IconName::Alert,
+                title: "Couldn't load marks",
+                message: "Check your connection and try again.",
+                tone: Tone::Danger,
+                action_label: "Retry",
+                on_action: on_retry,
+            }
+        }
+    } else {
+        rsx! {
+            EmptyState {
+                icon: IconName::FileText,
+                title: "No marks yet",
+                message: "Internal marks appear here as soon as they are published.",
+            }
+        }
+    }
 }
