@@ -65,7 +65,11 @@ pub fn use_auth_provider() -> AuthState {
         let mut events = kit.subscribe();
         let mut flag = state.credentials_invalid;
         loop {
-            match events.recv().await {
+            let event = events.recv().await;
+            if let Ok(e) = &event {
+                super::timing::on_event(e);
+            }
+            match event {
                 Ok(Event::CredentialsInvalid) => flag.set(true),
                 Ok(_) | Err(RecvError::Lagged(_)) => {}
                 Err(RecvError::Closed) => break,
@@ -127,9 +131,10 @@ impl AuthState {
                 existing.reg_no
             )));
         }
-        kit.login(reg_no, password)
-            .await
-            .map_err(|e| LoginFailure::from_error(&e))?;
+        let started = std::time::Instant::now();
+        let login = kit.login(reg_no, password).await;
+        super::timing::record_login(started.elapsed().as_millis());
+        login.map_err(|e| LoginFailure::from_error(&e))?;
         service::save_last_reg_no(reg_no);
         self.registry.with_mut(|r| {
             r.upsert(&active, reg_no.trim(), None);
