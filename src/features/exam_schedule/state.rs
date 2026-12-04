@@ -162,7 +162,7 @@ fn use_exam_state() -> ExamScheduleState {
 
     // Dropped with the scope; no-op without a session.
     use_hook(move || {
-        kit.map(|k| {
+        std::rc::Rc::new(kit.map(|k| {
             service::subscribe(&k, move |update| {
                 let (mut exams, mut load, mut stale_error) = (exams, load, stale_error);
                 match update {
@@ -183,7 +183,7 @@ fn use_exam_state() -> ExamScheduleState {
                     }
                 }
             })
-        })
+        }))
     });
 
     ExamScheduleState {

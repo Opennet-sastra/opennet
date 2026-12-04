@@ -4,7 +4,8 @@
 
 use std::collections::HashMap;
 
-use dioxus::prelude::{spawn, Task};
+use dioxus::dioxus_core::Task;
+use dioxus::prelude::spawn;
 use sastrakit::{Event, Freshness, InternalMarkView, Resource, Sastrakit, SyncOptions};
 
 use super::logic::parse;

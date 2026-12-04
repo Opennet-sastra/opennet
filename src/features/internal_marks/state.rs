@@ -81,12 +81,15 @@ pub fn use_new_marks_toasts() -> Signal<HashSet<String>> {
     use_hook(move || {
         let kit = auth.kit()?;
         let mut unseen = unseen;
-        Some(service::subscribe_changes(&kit, move |list| {
-            if let Some(msg) = changes::toast_message(&list) {
-                toast.show(msg, Tone::Info);
-            }
-            unseen.write().extend(changes::unseen_courses(&list));
-        }))
+        Some(std::rc::Rc::new(service::subscribe_changes(
+            &kit,
+            move |list| {
+                if let Some(msg) = changes::toast_message(&list) {
+                    toast.show(msg, Tone::Info);
+                }
+                unseen.write().extend(changes::unseen_courses(&list));
+            },
+        )))
     });
     unseen
 }

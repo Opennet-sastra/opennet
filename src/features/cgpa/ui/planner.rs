@@ -121,7 +121,8 @@ pub fn TargetPlanner(state: CgpaState) -> Element {
     let mut target = state.planner_target;
     let mut credits = state.planner_credits;
     // Keeps what the user is typing ("8." stays "8.").
-    let mut target_text = use_signal(|| target.peek().map(|v| v.to_string()).unwrap_or_default());
+    let mut target_text =
+        use_signal(|| (*target.peek()).map(|v| v.to_string()).unwrap_or_default());
 
     let current_mode = mode();
     let rows = state.rows.read().clone();
@@ -148,6 +149,12 @@ pub fn TargetPlanner(state: CgpaState) -> Element {
         Vec::new()
     };
 
+    let selected_tab = if current_mode == PlannerMode::Project {
+        PROJECT
+    } else {
+        REQUIRED
+    }
+    .to_owned();
     rsx! {
         Section { title: "Target planner",
             Card {
@@ -155,7 +162,7 @@ pub fn TargetPlanner(state: CgpaState) -> Element {
                     Tabs {
                         variant: TabsVariant::Pill,
                         equal_width: true,
-                        selected: if current_mode == PlannerMode::Project { PROJECT } else { REQUIRED }.to_owned(),
+                        selected: selected_tab,
                         items: vec![
                             TabItem { key: PROJECT.to_owned(), label: "Project".to_owned() },
                             TabItem { key: REQUIRED.to_owned(), label: "Required".to_owned() },

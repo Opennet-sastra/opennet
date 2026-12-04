@@ -2,7 +2,8 @@
 //! events. Per user spec this service never fetches, caches or schedules
 //! refreshes itself; sastrakit owns all of that.
 
-use dioxus::prelude::{spawn, Task};
+use dioxus::dioxus_core::Task;
+use dioxus::prelude::spawn;
 use sastrakit::{ErrorKind, Event, Resource, Sastrakit, SyncOptions};
 
 use super::logic;
