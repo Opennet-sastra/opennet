@@ -1,6 +1,8 @@
 //! One switch for the loading / empty / error / content states every screen
 //! and card repeats.
 
+use crate::ui::primitives::{Banner, EmptyState, IconName};
+use crate::ui::theme::Tone;
 use dioxus::prelude::*;
 
 /// Phase of one data source, mapped from a feature's own state enum.
@@ -30,5 +32,29 @@ pub fn AsyncView(
     on_retry: Option<EventHandler<()>>,
     children: Element,
 ) -> Element {
-    todo!()
+    match phase {
+        LoadPhase::Loading => loading,
+        LoadPhase::Empty => empty,
+        LoadPhase::Failed { message } => rsx! {
+            EmptyState {
+                icon: IconName::Alert,
+                title: "Something went wrong",
+                message,
+                tone: Tone::Danger,
+                action_label: on_retry.map(|_| "Retry".to_string()),
+                on_action: on_retry,
+            }
+        },
+        LoadPhase::Ready { stale } => rsx! {
+            if let Some(when) = stale {
+                Banner {
+                    tone: Tone::Warning,
+                    message: format!("Couldn't refresh \u{b7} showing {when}"),
+                    action_label: on_retry.map(|_| "Retry".to_string()),
+                    on_action: on_retry,
+                }
+            }
+            {children}
+        },
+    }
 }

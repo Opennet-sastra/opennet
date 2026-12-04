@@ -35,7 +35,7 @@ pub struct SemesterResult {
 impl SemesterResult {
     /// Portal SGPA when published, else the computed one.
     pub fn sgpa(&self) -> Option<f32> {
-        todo!()
+        self.portal_sgpa.or(self.computed_sgpa)
     }
 }
 

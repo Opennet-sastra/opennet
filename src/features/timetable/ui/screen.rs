@@ -39,9 +39,20 @@ impl PartialEq for KitProp {
 /// day card, lab-days prompt.
 #[component]
 pub fn TimetableScreen() -> Element {
+    rsx! { TimetableEntry { start: ViewMode::Day } }
+}
+
+/// The Friends route: the same screen, opened on the Friends tab.
+#[component]
+pub fn FriendsScreen() -> Element {
+    rsx! { TimetableEntry { start: ViewMode::Friends } }
+}
+
+#[component]
+fn TimetableEntry(start: ViewMode) -> Element {
     match use_auth().kit() {
         Some(kit) => rsx! {
-            TimetableRoot { kit: KitProp(kit) }
+            TimetableRoot { kit: KitProp(kit), start }
         },
         None => rsx! {
             Screen { header: rsx! { TopBar { title: "Timetable" } },
@@ -55,9 +66,10 @@ pub fn TimetableScreen() -> Element {
 }
 
 #[component]
-fn TimetableRoot(kit: KitProp) -> Element {
+fn TimetableRoot(kit: KitProp, start: ViewMode) -> Element {
     let service = use_hook(|| TimetableService::new(kit.0.clone()));
     let state = use_timetable_provider(service.clone());
+    use_hook(move || state.set_view(start));
     use_context_provider({
         let service = service.clone();
         || service
@@ -125,13 +137,8 @@ fn TimetableBody() -> Element {
                 view: *state.view.read(),
                 on_view: move |mode| state.set_view(mode),
             }
-            if *state.view.read() == ViewMode::Week {
-                // TODO(timetable): week grid.
-                EmptyState {
-                    icon: IconName::Grid,
-                    title: "Week view is coming soon",
-                    message: "Use the Day view for now.",
-                }
+            if *state.view.read() == ViewMode::Friends {
+                crate::features::friends::FriendsTab {}
             } else {
                 DayContent {}
             }

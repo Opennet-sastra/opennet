@@ -13,8 +13,10 @@
 
 pub mod logic;
 pub mod model;
+pub mod profile;
 pub mod service;
 pub mod state;
 pub mod ui;
 
+pub use profile::ProfileScreen;
 pub use state::{use_details, use_details_provider};

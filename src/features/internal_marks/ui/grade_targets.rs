@@ -3,8 +3,32 @@
 
 use dioxus::prelude::*;
 
+use crate::features::internal_marks::logic::end_sem;
+use crate::ui::{Axis, Card, CardVariant, Space, Stack, Text, TextVariant};
+
 /// `internal` is the (actual or predicted) total out of 50, unrounded.
 #[component]
 pub fn GradeTargets(internal: f32) -> Element {
-    todo!()
+    let targets = end_sem::targets(internal);
+    rsx! {
+        Stack { gap: Space::Sm,
+            Text { variant: TextVariant::Heading, "Grade targets" }
+            Stack { axis: Axis::Horizontal, gap: Space::Sm, wrap: true,
+                for t in targets {
+                    Card { key: "{t.grade}", variant: CardVariant::Tinted,
+                        Stack { gap: Space::Xs,
+                            Text { variant: TextVariant::Heading, muted: !t.attainable, "{t.grade}" }
+                            if !t.attainable {
+                                Text { variant: TextVariant::Caption, muted: true, "not reachable" }
+                            } else if t.secured {
+                                Text { variant: TextVariant::Caption, "secured" }
+                            } else {
+                                Text { variant: TextVariant::Caption, "need {t.required} in end-sem" }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }

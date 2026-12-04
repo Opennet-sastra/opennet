@@ -6,16 +6,48 @@ use crate::ui::Tone;
 /// Holiday = Info, Fest = Success, Deadline = Warning,
 /// Academic = Primary, Notice = Neutral.
 pub fn category_tone(category: EventCategory) -> Tone {
-    todo!()
+    match category {
+        EventCategory::Holiday => Tone::Info,
+        EventCategory::Fest => Tone::Success,
+        EventCategory::Deadline => Tone::Warning,
+        EventCategory::Academic => Tone::Primary,
+        EventCategory::Notice => Tone::Neutral,
+    }
 }
 
 /// Day-number tint: Holiday = Info, NoClasses = Warning,
 /// Instructional = Neutral.
 pub fn day_kind_tone(kind: DayKind) -> Tone {
-    todo!()
+    match kind {
+        DayKind::Holiday => Tone::Info,
+        DayKind::NoClasses => Tone::Warning,
+        DayKind::Instructional => Tone::Neutral,
+    }
 }
 
 /// Short label for badges ("Holiday", "Fest", "Deadline").
 pub fn category_label(category: EventCategory) -> &'static str {
-    todo!()
+    match category {
+        EventCategory::Holiday => "Holiday",
+        EventCategory::Fest => "Fest",
+        EventCategory::Deadline => "Deadline",
+        EventCategory::Academic => "Academic",
+        EventCategory::Notice => "Notice",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn categories_map_to_the_documented_tones() {
+        assert_eq!(category_tone(EventCategory::Holiday), Tone::Info);
+        assert_eq!(category_tone(EventCategory::Fest), Tone::Success);
+        assert_eq!(category_tone(EventCategory::Deadline), Tone::Warning);
+        assert_eq!(category_tone(EventCategory::Academic), Tone::Primary);
+        assert_eq!(category_tone(EventCategory::Notice), Tone::Neutral);
+        assert_eq!(day_kind_tone(DayKind::NoClasses), Tone::Warning);
+        assert_eq!(day_kind_tone(DayKind::Instructional), Tone::Neutral);
+    }
 }

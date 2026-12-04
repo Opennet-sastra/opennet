@@ -1,11 +1,11 @@
-//! Day/Week switch under the title bar.
+//! Day/Friends switch under the title bar.
 
 use dioxus::prelude::*;
 
 use crate::features::timetable::model::ViewMode;
 use crate::ui::{TabItem, Tabs, TabsVariant};
 
-/// Day/Week toggle: `Tabs` (`Pill`, `equal_width`). The title and the round
+/// Day/Friends toggle: `Tabs` (`Pill`, `equal_width`). The title and the round
 /// actions live in the screen's `TopBar`.
 #[component]
 pub fn TimetableHeader(view: ViewMode, on_view: EventHandler<ViewMode>) -> Element {
@@ -15,13 +15,13 @@ pub fn TimetableHeader(view: ViewMode, on_view: EventHandler<ViewMode>) -> Eleme
             label: "Day".into(),
         },
         TabItem {
-            key: "week".into(),
-            label: "Week".into(),
+            key: "friends".into(),
+            label: "Friends".into(),
         },
     ];
     let selected = match view {
         ViewMode::Day => "day",
-        ViewMode::Week => "week",
+        ViewMode::Friends => "friends",
     };
     rsx! {
         Tabs {
@@ -30,7 +30,7 @@ pub fn TimetableHeader(view: ViewMode, on_view: EventHandler<ViewMode>) -> Eleme
             variant: TabsVariant::Pill,
             equal_width: true,
             onchange: move |key: String| {
-                on_view.call(if key == "week" { ViewMode::Week } else { ViewMode::Day });
+                on_view.call(if key == "friends" { ViewMode::Friends } else { ViewMode::Day });
             },
         }
     }

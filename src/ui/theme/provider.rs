@@ -3,6 +3,7 @@
 
 use dioxus::prelude::*;
 
+use super::palette::ThemeFamily;
 use super::prefs;
 
 /// User-selectable appearance. Exactly three modes; no other variants,
@@ -50,6 +51,8 @@ impl ThemeMode {
 pub struct ThemeHandle {
     /// Active mode; read it to render a settings selector.
     pub mode: Signal<ThemeMode>,
+    /// Active colour family (Sage / Blue).
+    pub family: Signal<ThemeFamily>,
 }
 
 impl ThemeHandle {
@@ -58,6 +61,13 @@ impl ThemeHandle {
         if *self.mode.peek() != mode {
             self.mode.set(mode);
             prefs::save_mode(mode);
+        }
+    }
+    /// Sets the colour family and persists it.
+    pub fn set_family(&mut self, family: ThemeFamily) {
+        if *self.family.peek() != family {
+            self.family.set(family);
+            prefs::save_family(family);
         }
     }
     /// Cycles to `ThemeMode::next` and persists.
@@ -73,9 +83,15 @@ impl ThemeHandle {
 #[component]
 pub fn ThemeProvider(children: Element) -> Element {
     let mode = use_signal(prefs::load_mode);
-    use_context_provider(|| ThemeHandle { mode });
+    let family = use_signal(prefs::load_family);
+    use_context_provider(|| ThemeHandle { mode, family });
     rsx! {
-        div { class: "ui-theme", "data-theme": mode().attr(), {children} }
+        div {
+            class: "ui-theme",
+            "data-theme": mode().attr(),
+            "data-family": family().attr(),
+            {children}
+        }
     }
 }
 

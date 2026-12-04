@@ -4,9 +4,11 @@
 
 use std::path::PathBuf;
 
+use super::palette::ThemeFamily;
 use super::provider::ThemeMode;
 
 const FILE: &str = "theme-mode";
+const FAMILY_FILE: &str = "theme-family";
 
 /// Per-app writable directory.
 /// - Android: the app's internal files dir, `/data/data/<package>/files`
@@ -70,5 +72,26 @@ mod tests {
         }
         assert_eq!(parse("light\n"), ThemeMode::Light);
         assert_eq!(parse("garbage"), ThemeMode::Auto);
+    }
+}
+
+/// Reads the saved colour family; `Sage` when absent/corrupt.
+pub fn load_family() -> ThemeFamily {
+    data_dir()
+        .and_then(|d| std::fs::read_to_string(d.join(FAMILY_FILE)).ok())
+        .and_then(|t| ThemeFamily::ALL.into_iter().find(|f| f.attr() == t.trim()))
+        .unwrap_or_default()
+}
+
+/// Writes the colour family. Errors are logged, never surfaced to the UI.
+pub fn save_family(family: ThemeFamily) {
+    let Some(dir) = data_dir() else {
+        log::warn!("theme: no data dir; family not saved");
+        return;
+    };
+    let result = std::fs::create_dir_all(&dir)
+        .and_then(|()| std::fs::write(dir.join(FAMILY_FILE), family.attr()));
+    if let Err(e) = result {
+        log::warn!("theme: could not save family: {e}");
     }
 }

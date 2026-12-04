@@ -110,6 +110,8 @@ pub struct StorageUsage {
 #[derive(Clone, Debug, PartialEq)]
 pub struct SyllabusRow {
     pub key: SyllabusKey,
+    /// A course of this semester (false: an index row matching no course).
+    pub is_current: bool,
     pub course: Course,
     pub kind: Option<CourseKind>,
     pub remote: Option<RemoteSyllabus>,

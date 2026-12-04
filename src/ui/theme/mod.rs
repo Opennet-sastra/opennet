@@ -12,6 +12,6 @@ pub mod prefs;
 pub mod provider;
 pub mod tokens;
 
-pub use palette::{Palette, Tone};
+pub use palette::{Palette, ThemeFamily, Tone};
 pub use provider::{use_theme, ThemeHandle, ThemeMode, ThemeProvider};
 pub use tokens::{Elevation, FontSize, FontWeight, Radius, Space};

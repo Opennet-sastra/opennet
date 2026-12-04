@@ -10,6 +10,8 @@ use crate::features::attendance::model::{Standing, Target};
 use crate::features::attendance::service as att_service;
 use crate::features::auth::use_auth;
 use crate::features::home::logic;
+use crate::features::mess::service::MessService;
+use crate::features::mess::use_mess_provider;
 use crate::features::student_details::use_details;
 use crate::features::timetable::logic::today_schedule;
 use crate::features::timetable::service::{local_now, TimetableService};
@@ -180,37 +182,51 @@ fn ClassesSection() -> Element {
     }
 }
 
+/// Props wrapper: the kit handle doesn't change while home is mounted.
+#[derive(Clone)]
+struct KitProp(Sastrakit);
+
+impl PartialEq for KitProp {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+
+/// Mess card (docs/features/mess.md): current / next meal from the Supabase
+/// menu, tap for the week sheet. Needs a session and the menu server config.
 #[component]
 fn MessCard() -> Element {
     let kit = use_auth().kit();
-    let menu = kit.as_ref().and_then(|k| {
-        let mess = k.hostel().ok().flatten()?.mess_name?;
-        let now = chrono::Local::now();
-        let meals = k.mess_menu(&mess, now.date_naive()).ok()?;
-        let hour = chrono::Timelike::hour(&now);
-        logic::pick_meal(&meals, hour).map(|m| (m.meal.clone(), logic::items_line(&m.items)))
-    });
-    // TODO(mess): tap opens MessWeekSheet, and the odd/even week badge needs
-    // the mess feature's anchors (its service is still todo!()).
-    match menu {
-        Some((meal, items)) => rsx! {
+    match (kit, MessService::new()) {
+        (Some(kit), Ok(service)) => {
+            rsx! { MessRoot { kit: KitProp(kit), service: ServiceProp(service) } }
+        }
+        _ => rsx! {
             Card { variant: CardVariant::Tinted,
                 Stack { gap: Space::Sm,
-                    Text { variant: TextVariant::Heading, "Mess menu · {meal}" }
-                    Text { variant: TextVariant::Caption, "{items}" }
+                    Text { variant: TextVariant::Heading, "Mess menu" }
+                    Text { variant: TextVariant::Caption, "Sign in to see today's menu here." }
                 }
             }
         },
-        None => rsx! {
-            Card { variant: CardVariant::Tinted,
-                Stack { gap: Space::Sm,
-                    Text { variant: TextVariant::Heading, "Choose your mess" }
-                    Text { variant: TextVariant::Caption,
-                        "Pick a mess to see today's menu here."
-                    }
-                }
-            }
-        },
+    }
+}
+
+#[derive(Clone)]
+struct ServiceProp(MessService);
+
+impl PartialEq for ServiceProp {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+
+#[component]
+fn MessRoot(kit: KitProp, service: ServiceProp) -> Element {
+    use_mess_provider(service.0.clone(), kit.0.clone());
+    rsx! {
+        crate::features::mess::MessCard {}
+        crate::features::mess::MessWeekSheet {}
     }
 }
 
@@ -292,9 +308,21 @@ fn StatRow() -> Element {
     });
     rsx! {
         Grid { columns: 3,
-            StatTile { value: cgpa, label: "CGPA" }
-            StatTile { value: day, label: "Today" }
-            StatTile { value: fee, label: "Fee due" }
+            StatTile {
+                value: cgpa,
+                label: "CGPA",
+                onclick: move |_| { navigator().push(Route::Grades {}); },
+            }
+            StatTile {
+                value: day,
+                label: "Today",
+                onclick: move |_| { navigator().push(Route::Timetable {}); },
+            }
+            StatTile {
+                value: fee,
+                label: "Fee due",
+                onclick: move |_| { navigator().push(Route::Fees {}); },
+            }
         }
     }
 }

@@ -11,3 +11,13 @@ pub mod receipt_row; // one receipt
 pub mod screen; // FeesScreen
 
 pub use screen::FeesScreen;
+
+/// DOM id of a demand/receipt row, used to scroll a toast-tapped item into view.
+/// Non-alphanumerics become `_` so any portal key is a valid id.
+pub(crate) fn dom_id(kind: &str, raw: &str) -> String {
+    let clean: String = raw
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
+        .collect();
+    format!("fee-{kind}-{clean}")
+}

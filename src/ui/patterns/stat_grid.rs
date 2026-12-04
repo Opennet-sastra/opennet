@@ -1,7 +1,7 @@
 //! Grid of StatTiles (home: CGPA / Today / Fee; attendance: present / absent /
 //! total; grades: credits / CGPA / SGPA).
 
-use crate::ui::primitives::IconName;
+use crate::ui::primitives::{Grid, IconName, Skeleton, StatTile};
 use crate::ui::theme::Tone;
 use dioxus::prelude::*;
 
@@ -29,5 +29,33 @@ pub fn StatGrid(
     #[props(default)] loading: bool,
     onselect: Option<EventHandler<&'static str>>,
 ) -> Element {
-    todo!()
+    rsx! {
+        Grid { columns,
+            for item in items.iter() {
+                if loading {
+                    div { key: "{item.key}", class: "ui-statgrid__skel",
+                        Skeleton { width: "60%", height: 32 }
+                        Skeleton { width: "80%", height: 13 }
+                    }
+                } else {
+                    {
+                        let key = item.key;
+                        rsx! {
+                            StatTile {
+                                key: "{item.key}",
+                                value: item.value.clone(),
+                                label: item.label.clone(),
+                                hint: item.hint.clone(),
+                                icon: item.icon,
+                                tone: item.tone,
+                                onclick: onselect.map(|h| EventHandler::new(move |_: MouseEvent| h.call(key))),
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
+
+pub(crate) const CSS: &str = ".ui-statgrid__skel{display:flex;flex-direction:column;gap:var(--space-sm);padding:var(--space-lg);border-radius:var(--radius-md);background:var(--c-surface)}";

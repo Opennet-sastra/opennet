@@ -33,9 +33,6 @@ pub struct Palette {
 
 impl Palette {
     /// Light-mode palette: Sage (handoff `UI/UI-HANDOFF.md`).
-    /// Blue alternative: bg #F3F8FD, surface #FFFFFF, surface_alt #E4EEF8,
-    /// primary #355982, on_primary #FFFFFF, text #223A5E, text_secondary
-    /// #355982, text_muted #506887, border #D0E1F2.
     pub const fn light() -> Self {
         Self {
             bg: "#E3EED4",
@@ -55,10 +52,47 @@ impl Palette {
         }
     }
 
+    /// Blue light (handoff palette table, blue-light column).
+    pub const fn blue_light() -> Self {
+        Self {
+            bg: "#F3F8FD",
+            surface: "#FFFFFF",
+            surface_alt: "#E4EEF8",
+            primary: "#355982",
+            on_primary: "#FFFFFF",
+            text: "#223A5E",
+            text_secondary: "#355982",
+            text_muted: "#506887",
+            border: "#D0E1F2",
+            success: "#146C35",
+            warning: "#875000",
+            danger: "#B42323",
+            info: "#1F4FC0",
+            scrim: "rgba(34, 58, 94, 0.45)",
+        }
+    }
+
+    /// Blue dark (handoff palette table, blue-dark column).
+    pub const fn blue_dark() -> Self {
+        Self {
+            bg: "#06141B",
+            surface: "#11212D",
+            surface_alt: "#253745",
+            primary: "#CCD0CF",
+            on_primary: "#06141B",
+            text: "#E8ECEB",
+            text_secondary: "#B6C1C3",
+            text_muted: "#9BA8AB",
+            border: "#253745",
+            success: "#4ADE9B",
+            warning: "#FCD34D",
+            danger: "#FF8A8A",
+            info: "#7DB4FF",
+            scrim: "rgba(2, 8, 12, 0.62)",
+        }
+    }
+
     /// Dark-mode palette (default): Sage dark.
-    /// Blue alternative: bg #06141B, surface #11212D, surface_alt #253745,
-    /// primary #CCD0CF, on_primary #06141B, text #E8ECEB, text_secondary
-    /// #B6C1C3, text_muted #9BA8AB, border #253745.
     pub const fn dark() -> Self {
         Self {
             bg: "#051F20",
@@ -75,6 +109,45 @@ impl Palette {
             danger: "#FF8A8A",
             info: "#7DB4FF",
             scrim: "rgba(2, 12, 12, 0.62)",
+        }
+    }
+}
+
+/// Colour family. Each has a light and a dark palette (handoff palette table).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ThemeFamily {
+    /// Green (the default family).
+    #[default]
+    Sage,
+    Blue,
+}
+
+impl ThemeFamily {
+    /// All families in picker order.
+    pub const ALL: [ThemeFamily; 2] = [Self::Sage, Self::Blue];
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Sage => "Sage",
+            Self::Blue => "Blue",
+        }
+    }
+    /// Value of the root `data-family` attribute (and the saved pref).
+    pub const fn attr(self) -> &'static str {
+        match self {
+            Self::Sage => "sage",
+            Self::Blue => "blue",
+        }
+    }
+    pub const fn light(self) -> Palette {
+        match self {
+            Self::Sage => Palette::light(),
+            Self::Blue => Palette::blue_light(),
+        }
+    }
+    pub const fn dark(self) -> Palette {
+        match self {
+            Self::Sage => Palette::dark(),
+            Self::Blue => Palette::blue_dark(),
         }
     }
 }

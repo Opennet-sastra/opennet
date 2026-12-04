@@ -54,10 +54,10 @@ pub struct LabChoice {
     pub allowed_days: Vec<Weekday>,
     pub current: Option<Weekday>,
 }
-/// Day list vs week grid.
+/// Own day list vs friends' timetables.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum ViewMode {
     #[default]
     Day,
-    Week,
+    Friends,
 }

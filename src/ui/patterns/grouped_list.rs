@@ -16,7 +16,19 @@ pub fn GroupedList(
     empty: Option<Element>,
     children: Element,
 ) -> Element {
-    todo!()
+    let no_groups = children == VNode::empty();
+    rsx! {
+        div { class: "ui-glist", style: "--gap:{gap.var()}",
+            if no_groups {
+                if let Some(e) = empty {
+                    {e}
+                }
+            } else {
+                {children}
+            }
+        }
+    }
 }
 
-pub(crate) const CSS: &str = "";
+pub(crate) const CSS: &str =
+    ".ui-glist{display:flex;flex-direction:column;gap:var(--gap,var(--space-lg));min-width:0}";

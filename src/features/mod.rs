@@ -7,7 +7,10 @@
 pub mod account;
 pub mod auth;
 pub mod campus_map;
+pub mod courses;
+pub mod faculty;
 pub mod student_details;
+pub mod updates;
 
 // Designed features: skeletons (`todo!()` bodies). Lints for unfinished code are
 // relaxed until each feature is implemented; remove the allow then.
@@ -21,6 +24,7 @@ pub mod cgpa;
 pub mod exam_schedule;
 #[allow(unused, clippy::all, clippy::pedantic)]
 pub mod fees;
+pub mod friends;
 #[allow(unused, clippy::all, clippy::pedantic)]
 pub mod home;
 #[allow(unused, clippy::all, clippy::pedantic)]

@@ -17,7 +17,29 @@ pub fn Stepper(
     format: Option<String>,
     onchange: EventHandler<i32>,
 ) -> Element {
-    todo!()
+    let shown = format.clone().unwrap_or_else(|| value.to_string());
+    let can_dec = value > min;
+    let can_inc = value < max;
+    let step = step.max(1);
+    rsx! {
+        div { class: "ui-stepper", role: "group", "aria-label": "{label}",
+            button {
+                class: "ui-stepper__btn ui-press",
+                disabled: !can_dec,
+                "aria-label": "Decrease {label}",
+                onclick: move |_| onchange.call((value - step).max(min)),
+                "\u{2212}"
+            }
+            span { class: "ui-stepper__value", "{shown}" }
+            button {
+                class: "ui-stepper__btn ui-press",
+                disabled: !can_inc,
+                "aria-label": "Increase {label}",
+                onclick: move |_| onchange.call((value + step).min(max)),
+                "+"
+            }
+        }
+    }
 }
 
-pub(crate) const CSS: &str = "";
+pub(crate) const CSS: &str = ".ui-stepper{display:inline-flex;align-items:center;gap:var(--space-xs)}.ui-stepper__btn{width:var(--m-touch-min);height:var(--m-touch-min);display:inline-flex;align-items:center;justify-content:center;border-radius:var(--radius-full);background:var(--c-surface-alt);color:var(--c-primary);font-size:var(--fs-lg);font-weight:600}.ui-stepper__btn:disabled{opacity:.4;cursor:default}.ui-stepper__value{min-width:32px;text-align:center;font-size:var(--fs-md);font-weight:600}";
