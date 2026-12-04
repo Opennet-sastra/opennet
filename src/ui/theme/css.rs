@@ -3,7 +3,7 @@
 use std::fmt::Write as _;
 
 use super::metrics::metric_vars;
-use super::palette::Palette;
+use super::palette::{Palette, ThemeFamily};
 use super::tokens::{Elevation, FontSize, Radius, Space};
 
 /// Tint alpha for tinted backgrounds (Badge, Banner, active tab pill).
@@ -100,13 +100,30 @@ pub fn theme_css() -> String {
     let light = palette_block(&Palette::light(), TINT_LIGHT);
     let dark_shadows = shadow_vars(false);
     let light_shadows = shadow_vars(true);
-    format!(
+    let mut css = format!(
         ":root{{{tokens}{dark}{dark_shadows}color-scheme:dark;}}\
          [data-theme=\"dark\"]{{{dark}{dark_shadows}color-scheme:dark;}}\
          [data-theme=\"light\"]{{{light}{light_shadows}color-scheme:light;}}\
          @media (prefers-color-scheme: light){{[data-theme=\"auto\"]{{{light}{light_shadows}color-scheme:light;}}}}",
         tokens = token_vars(),
-    )
+    );
+    // Other families: same three rules scoped by `data-family` (two attribute
+    // selectors outrank the default family's one, so order doesn't matter).
+    for family in ThemeFamily::ALL
+        .into_iter()
+        .filter(|f| *f != ThemeFamily::Sage)
+    {
+        let f = family.attr();
+        let dark = palette_block(&family.dark(), TINT_DARK);
+        let light = palette_block(&family.light(), TINT_LIGHT);
+        let _ = write!(
+            css,
+            "[data-family=\"{f}\"][data-theme]{{{dark}{dark_shadows}color-scheme:dark;}}\
+             [data-family=\"{f}\"][data-theme=\"light\"]{{{light}{light_shadows}color-scheme:light;}}\
+             @media (prefers-color-scheme: light){{[data-family=\"{f}\"][data-theme=\"auto\"]{{{light}{light_shadows}color-scheme:light;}}}}"
+        );
+    }
+    css
 }
 
 #[cfg(test)]
@@ -130,5 +147,13 @@ mod tests {
         assert!(css.contains("prefers-color-scheme: light"));
         assert!(css.contains("--space-lg:16px"));
         assert!(css.contains("--m-tab-bar-h:60px"));
+    }
+
+    #[test]
+    fn theme_css_has_the_blue_family() {
+        let css = theme_css();
+        assert!(css.contains("[data-family=\"blue\"][data-theme=\"light\"]{--c-bg:#F3F8FD"));
+        assert!(css.contains("[data-family=\"blue\"][data-theme]{--c-bg:#06141B"));
+        assert!(css.contains("[data-family=\"blue\"][data-theme=\"auto\"]"));
     }
 }
