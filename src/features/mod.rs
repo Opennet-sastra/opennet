@@ -7,7 +7,10 @@
 pub mod account;
 pub mod auth;
 pub mod campus_map;
+pub mod courses;
+pub mod faculty;
 pub mod student_details;
+pub mod updates;
 
 // Designed features: skeletons (`todo!()` bodies). Lints for unfinished code are
 // relaxed until each feature is implemented; remove the allow then.

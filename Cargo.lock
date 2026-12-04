@@ -4047,6 +4047,7 @@ dependencies = [
  "reqwest",
  "sastrakit",
  "sastrakit-captcha",
+ "sastrakit-scraper",
  "serde",
  "serde_json",
  "sha2",

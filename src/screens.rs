@@ -239,13 +239,37 @@ detail_screens! {
     Grades => "Grades & CGPA", Award, "Semester grades, CGPA trend and planner.";
     Exams => "Exam schedule", Clipboard, "Dates, sessions and venues for your exams.";
     Hostel => "Hostel", Building, "Room details and in/out attendance.";
-    Courses => "Courses", Book, "Courses you're registered for this semester.";
     Profile => "Profile", User, "Your student record from the portal.";
-    Updates => "Updates", Bell, "Latest news and circulars from SASTRA.";
-    Curriculum => "Curriculum", Book, "Programme structure and syllabus.";
-    Faculty => "Faculty", Users, "Search the faculty directory.";
     Calendar => "Academic calendar", Calendar, "Holidays, CIA weeks and events.";
     Friends => "Friends", Users, "See when your friends are free.";
+}
+
+#[component]
+pub fn Courses() -> Element {
+    rsx! {
+        crate::features::courses::CoursesScreen {}
+    }
+}
+
+#[component]
+pub fn Updates() -> Element {
+    rsx! {
+        crate::features::updates::UpdatesScreen {}
+    }
+}
+
+#[component]
+pub fn Curriculum() -> Element {
+    rsx! {
+        crate::features::syllabus::ui::curriculum::CurriculumScreen {}
+    }
+}
+
+#[component]
+pub fn Faculty() -> Element {
+    rsx! {
+        crate::features::faculty::FacultyScreen {}
+    }
 }
 
 #[component]
