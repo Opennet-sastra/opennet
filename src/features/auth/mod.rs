@@ -14,6 +14,7 @@ pub mod accounts;
 pub mod logic;
 pub mod service;
 pub mod state;
+pub mod timing;
 pub mod ui;
 
 pub use state::{use_auth, use_auth_provider};

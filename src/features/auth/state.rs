@@ -3,7 +3,7 @@
 //! active at a time (see [`super::accounts`]).
 
 use dioxus::prelude::*;
-use sastrakit::{Event, Sastrakit, SyncOptions};
+use sastrakit::{Event, Sastrakit};
 use tokio::sync::broadcast::error::RecvError;
 
 use super::accounts::{self, AccountEntry, Registry};
@@ -65,7 +65,11 @@ pub fn use_auth_provider() -> AuthState {
         let mut events = kit.subscribe();
         let mut flag = state.credentials_invalid;
         loop {
-            match events.recv().await {
+            let event = events.recv().await;
+            if let Ok(e) = &event {
+                super::timing::on_event(e);
+            }
+            match event {
                 Ok(Event::CredentialsInvalid) => flag.set(true),
                 Ok(_) | Err(RecvError::Lagged(_)) => {}
                 Err(RecvError::Closed) => break,
@@ -127,9 +131,10 @@ impl AuthState {
                 existing.reg_no
             )));
         }
-        kit.login(reg_no, password)
-            .await
-            .map_err(|e| LoginFailure::from_error(&e))?;
+        let started = std::time::Instant::now();
+        let login = kit.login(reg_no, password).await;
+        super::timing::record_login(started.elapsed().as_millis());
+        login.map_err(|e| LoginFailure::from_error(&e))?;
         service::save_last_reg_no(reg_no);
         self.registry.with_mut(|r| {
             r.upsert(&active, reg_no.trim(), None);
@@ -151,7 +156,7 @@ impl AuthState {
         let slot = self.active_id();
         // Not tied to the calling screen: Login unmounts right after sign-in.
         dioxus::core::spawn_forever(async move {
-            if let Err(e) = kit.sync(SyncOptions::default()).await {
+            if let Err(e) = kit.sync(service::login_sync()).await {
                 log::warn!("auth: background sync failed: {e}");
             }
             // The user may have switched accounts meanwhile: this result

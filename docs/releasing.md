@@ -6,7 +6,11 @@ as a GitHub Release.
 
 **Status:** working. `v0.1.0` was published on 2026-12-02 (no Supabase config,
 debug-key APK). `v0.1.1` (2026-12-03) is the first release with the Supabase
-variables and the release signing key set on the org repo.
+variables and the release signing key set on the org repo. `v0.1.2`
+(2026-12-03) drops ONNX Runtime (captcha OCR on `tract`) and ships the Sage
+redesign. `v0.1.3` (2026-12-04) syncs the hostel log only when its screen
+opens, fetches results (grades, SGPA, CGPA) once per semester, and adds a
+temporary per-resource sync timing to the Sync status screen.
 
 ## Making a release
 
