@@ -3,7 +3,7 @@
 //! active at a time (see [`super::accounts`]).
 
 use dioxus::prelude::*;
-use sastrakit::{Event, Sastrakit, SyncOptions};
+use sastrakit::{Event, Sastrakit};
 use tokio::sync::broadcast::error::RecvError;
 
 use super::accounts::{self, AccountEntry, Registry};
@@ -151,7 +151,7 @@ impl AuthState {
         let slot = self.active_id();
         // Not tied to the calling screen: Login unmounts right after sign-in.
         dioxus::core::spawn_forever(async move {
-            if let Err(e) = kit.sync(SyncOptions::default()).await {
+            if let Err(e) = kit.sync(service::general_sync(false)).await {
                 log::warn!("auth: background sync failed: {e}");
             }
             // The user may have switched accounts meanwhile: this result

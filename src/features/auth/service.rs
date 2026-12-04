@@ -6,11 +6,32 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use sastrakit::{
-    CaptchaImage, CaptchaSolver, KitConfig, OsVault, PortalError, Sastrakit, Vault, VaultConfig,
+    CaptchaImage, CaptchaSolver, KitConfig, OsVault, PortalError, Resource, Sastrakit, SyncOptions,
+    Vault, VaultConfig, SYNC_PRIORITY,
 };
 
 use super::accounts;
 use crate::ui::theme::prefs::data_dir;
+
+/// Resources never pulled by a general sync, only when their screen opens.
+/// `HostelLogs` asks the portal for a whole semester of check-ins and is the
+/// slowest resource by far.
+pub const ON_OPEN_ONLY: [Resource; 1] = [Resource::HostelLogs];
+
+/// Options for a general sync (sign-in, launch, pull-to-refresh, "Sync now"):
+/// every resource except [`ON_OPEN_ONLY`]. `force` also refreshes fresh data.
+pub fn general_sync(force: bool) -> SyncOptions {
+    SyncOptions {
+        resources: Some(
+            SYNC_PRIORITY
+                .iter()
+                .copied()
+                .filter(|r| !ON_OPEN_ONLY.contains(r))
+                .collect(),
+        ),
+        force,
+    }
+}
 
 const VAULT_SERVICE: &str = "opennet";
 const VAULT_ACCOUNT: &str = "default";
