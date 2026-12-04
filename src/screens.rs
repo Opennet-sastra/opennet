@@ -236,7 +236,6 @@ macro_rules! detail_screens {
 
 detail_screens! {
     Marks => "Internal marks", FileText, "CIA, assignment and lab marks per course.";
-    Grades => "Grades & CGPA", Award, "Semester grades, CGPA trend and planner.";
     Exams => "Exam schedule", Clipboard, "Dates, sessions and venues for your exams.";
     Hostel => "Hostel", Building, "Room details and in/out attendance.";
     Courses => "Courses", Book, "Courses you're registered for this semester.";
@@ -246,6 +245,13 @@ detail_screens! {
     Faculty => "Faculty", Users, "Search the faculty directory.";
     Calendar => "Academic calendar", Calendar, "Holidays, CIA weeks and events.";
     Friends => "Friends", Users, "See when your friends are free.";
+}
+
+#[component]
+pub fn Grades() -> Element {
+    rsx! {
+        crate::features::cgpa::ui::CgpaScreen {}
+    }
 }
 
 #[component]
