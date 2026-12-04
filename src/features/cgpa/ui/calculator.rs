@@ -174,7 +174,10 @@ mod tests {
             hint(&evaluate(&rows, None, 0), &rows).as_deref(),
             Some("Enter credits for: Maths, Course.")
         );
-        let rows = [row(2, "Physics", Some(3), None), row(4, "Lab", Some(1), None)];
+        let rows = [
+            row(2, "Physics", Some(3), None),
+            row(4, "Lab", Some(1), None),
+        ];
         assert_eq!(
             hint(&evaluate(&rows, None, 0), &rows).as_deref(),
             Some("Pick an expected grade for: Physics, Lab.")

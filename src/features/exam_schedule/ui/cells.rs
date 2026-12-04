@@ -53,11 +53,19 @@ pub fn ExamCell(row: ExamRow, col: ExamColumn, compact: bool) -> Element {
         ExamColumn::Time => {
             let session = logic::session_label(exam.time.session);
             if compact {
-                let text = if session.is_empty() { "\u{2014}" } else { session };
+                let text = if session.is_empty() {
+                    "\u{2014}"
+                } else {
+                    session
+                };
                 rsx! { Text { variant: TextVariant::Body, "{text}" } }
             } else {
                 let range = logic::time_range_label(&exam.time);
-                let range = if range.is_empty() { "\u{2014}".to_string() } else { range };
+                let range = if range.is_empty() {
+                    "\u{2014}".to_string()
+                } else {
+                    range
+                };
                 rsx! {
                     Stack { axis: Axis::Horizontal, gap: Space::Xs,
                         Text { variant: TextVariant::Body, "{range}" }

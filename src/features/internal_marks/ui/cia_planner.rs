@@ -16,22 +16,25 @@ pub fn CiaPlanner(course: CourseMarks, target: u8, on_target: EventHandler<u8>) 
     let state = use_context::<MarksState>();
     let code = course.code.clone();
 
-    let portal_has_assignment = course.components.iter().any(|c| {
-        c.kind == ComponentKind::Assignment && !matches!(c.value, MarkValue::NotEntered)
-    });
+    let portal_has_assignment = course
+        .components
+        .iter()
+        .any(|c| c.kind == ComponentKind::Assignment && !matches!(c.value, MarkValue::NotEntered));
     let a_max = assignment_max(mid_max(&course.components));
-    let assignment = state
-        .what_if
-        .read()
-        .get(&code)
-        .and_then(|w| w.assignment);
+    let assignment = state.what_if.read().get(&code).and_then(|w| w.assignment);
     let ceiling = max_reachable(&course.components, assignment);
     let result = next_cia(&course.components, target, assignment);
 
     let (text, tone) = match result {
         NextCia::Achieved => ("Already reached".to_string(), Tone::Success),
-        NextCia::Need { paper } => (format!("Score {paper} / 50 on the next mid-term"), Tone::Info),
-        NextCia::Unreachable => (format!("Out of reach (best possible {ceiling})"), Tone::Danger),
+        NextCia::Need { paper } => (
+            format!("Score {paper} / 50 on the next mid-term"),
+            Tone::Info,
+        ),
+        NextCia::Unreachable => (
+            format!("Out of reach (best possible {ceiling})"),
+            Tone::Danger,
+        ),
         NextCia::NoneLeft => ("All mid-terms written".to_string(), Tone::Neutral),
     };
 

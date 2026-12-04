@@ -175,8 +175,14 @@ mod tests {
 
     #[test]
     fn caption_combines_code_and_internal_mark() {
-        assert_eq!(caption(&row(Some("CSE301"), Some(38))).as_deref(), Some("CSE301 · 38/50"));
-        assert_eq!(caption(&row(Some("CSE301"), None)).as_deref(), Some("CSE301"));
+        assert_eq!(
+            caption(&row(Some("CSE301"), Some(38))).as_deref(),
+            Some("CSE301 · 38/50")
+        );
+        assert_eq!(
+            caption(&row(Some("CSE301"), None)).as_deref(),
+            Some("CSE301")
+        );
         assert_eq!(caption(&row(None, Some(40))).as_deref(), Some("40/50"));
         assert_eq!(caption(&row(None, None)), None);
     }

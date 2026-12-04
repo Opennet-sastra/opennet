@@ -6,9 +6,7 @@
 use std::cmp::Ordering;
 
 use super::grade::{points, step};
-use crate::features::cgpa::model::{
-    CombinationRow, CombinationStrategy, Grade, GradeCombination,
-};
+use crate::features::cgpa::model::{CombinationRow, CombinationStrategy, Grade, GradeCombination};
 
 /// Grades the search may hand out, worst first.
 const LADDER: [Grade; 6] = [

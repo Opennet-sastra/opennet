@@ -74,7 +74,10 @@ fn published(v: Option<f64>) -> Option<f32> {
 /// Rows whose semester is unknown (0) are left out of the list but still count in the CGPA.
 pub fn semesters(attempts: &[CourseAttempt], gpa: &[SemesterResultView]) -> Vec<SemesterResult> {
     let latest = latest_per_course(attempts);
-    let owner: BTreeMap<&str, u32> = latest.iter().map(|a| (a.code.as_str(), a.semester)).collect();
+    let owner: BTreeMap<&str, u32> = latest
+        .iter()
+        .map(|a| (a.code.as_str(), a.semester))
+        .collect();
 
     let mut numbers: Vec<u32> = latest
         .iter()
@@ -346,7 +349,10 @@ mod tests {
     fn snapshot_prefers_portal_cgpa() {
         let s = snapshot(
             two_semesters(),
-            &[result(1, Some(8.0), Some(8.1)), result(2, Some(8.0), Some(8.4521))],
+            &[
+                result(1, Some(8.0), Some(8.1)),
+                result(2, Some(8.0), Some(8.4521)),
+            ],
         );
         close(s.cgpa, 8.4521);
         assert_eq!(s.cgpa_source, Some(CgpaSource::Portal));

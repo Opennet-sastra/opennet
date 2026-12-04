@@ -149,7 +149,10 @@ mod tests {
             visible_columns(GroupBy::None, true, true),
             [Date, Time, Course, Countdown]
         );
-        assert_eq!(visible_columns(GroupBy::Date, true, true), [Time, Course, Countdown]);
+        assert_eq!(
+            visible_columns(GroupBy::Date, true, true),
+            [Time, Course, Countdown]
+        );
     }
 
     #[test]

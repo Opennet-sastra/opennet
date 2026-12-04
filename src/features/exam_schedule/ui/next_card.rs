@@ -17,7 +17,10 @@ fn summary(hint: &ExamHint) -> Option<(String, Exam)> {
         ExamHint::Today(exams) => {
             let first = exams.first()?.clone();
             let text = if let [only] = exams.as_slice() {
-                format!("Today: {} \u{b7} {}", only.key.course_code, only.course_name)
+                format!(
+                    "Today: {} \u{b7} {}",
+                    only.key.course_code, only.course_name
+                )
             } else {
                 format!("Today: {} exams", exams.len())
             };

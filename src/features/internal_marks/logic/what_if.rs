@@ -157,7 +157,11 @@ mod tests {
 
     #[test]
     fn entered_marks_are_never_replaced() {
-        let c = course(vec![mid(1, 16.0, 20.0), mid(2, 12.0, 20.0), mid(3, 0.0, 20.0)]);
+        let c = course(vec![
+            mid(1, 16.0, 20.0),
+            mid(2, 12.0, 20.0),
+            mid(3, 0.0, 20.0),
+        ]);
         let p = predict(
             &c,
             &WhatIf {

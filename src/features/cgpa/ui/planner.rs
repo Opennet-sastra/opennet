@@ -77,7 +77,14 @@ pub(super) fn plan_message(
                 } else {
                     format!("Your CGPA would be {}.", format_gpa(p.cgpa, 2))
                 };
-                msg(text, if credits_now > 0 && delta < 0.0 { Tone::Warning } else { Tone::Success })
+                msg(
+                    text,
+                    if credits_now > 0 && delta < 0.0 {
+                        Tone::Warning
+                    } else {
+                        Tone::Success
+                    },
+                )
             }
             None => msg("Enter next semester's credits.", Tone::Neutral),
         },
@@ -87,7 +94,10 @@ pub(super) fn plan_message(
                 Tone::Success,
             ),
             Some(RequiredSgpa::Need(r)) => msg(
-                format!("You need an SGPA of at least {} next semester.", format_gpa(r, 2)),
+                format!(
+                    "You need an SGPA of at least {} next semester.",
+                    format_gpa(r, 2)
+                ),
                 Tone::Primary,
             ),
             Some(RequiredSgpa::Unreachable { best_possible }) => msg(
@@ -227,7 +237,10 @@ mod tests {
             Some(20),
             Some(RequiredSgpa::Need(9.5)),
         );
-        assert_eq!(need.text, "You need an SGPA of at least 9.50 next semester.");
+        assert_eq!(
+            need.text,
+            "You need an SGPA of at least 9.50 next semester."
+        );
         let secured = plan_message(
             PlannerMode::Required,
             HIST,

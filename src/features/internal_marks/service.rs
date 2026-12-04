@@ -149,8 +149,7 @@ pub fn decode_what_if(text: &str) -> HashMap<String, WhatIf> {
     let mut map = HashMap::new();
     for line in text.lines() {
         let mut parts = line.split('\t');
-        let (Some(code), Some(papers), Some(a)) = (parts.next(), parts.next(), parts.next())
-        else {
+        let (Some(code), Some(papers), Some(a)) = (parts.next(), parts.next(), parts.next()) else {
             continue;
         };
         if code.is_empty() {

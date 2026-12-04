@@ -34,8 +34,8 @@ pub struct ExamScheduleState {
     pub today: Signal<LocalDate>,                       // updated at local midnight
     pub group_by: Signal<GroupBy>,                      // remembered per device
     pub sort: Signal<(SortKey, SortDir)>,
-    pub show_past: Signal<bool>, // past rows collapsed by default
-    pub refreshing: Signal<bool>, // pull-to-refresh in flight ("Updating...")
+    pub show_past: Signal<bool>,        // past rows collapsed by default
+    pub refreshing: Signal<bool>,       // pull-to-refresh in flight ("Updating...")
     pub kit: Signal<Option<Sastrakit>>, // handle `refresh` talks to
 }
 
@@ -255,12 +255,8 @@ pub fn use_exam_hint() -> Memo<ExamHint> {
 
 /// Pull-to-refresh: asks sastrakit for priority refresh; sets `stale_error` on failure.
 pub async fn refresh(state: ExamScheduleState) {
-    let (mut exams, mut load, mut stale_error, mut refreshing) = (
-        state.exams,
-        state.load,
-        state.stale_error,
-        state.refreshing,
-    );
+    let (mut exams, mut load, mut stale_error, mut refreshing) =
+        (state.exams, state.load, state.stale_error, state.refreshing);
     let Some(kit) = state.kit.peek().clone() else {
         stale_error.set(Some(ExamScheduleError::NoSession));
         return;

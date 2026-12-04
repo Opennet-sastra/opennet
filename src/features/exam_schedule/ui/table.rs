@@ -111,7 +111,10 @@ pub fn ExamTable() -> Element {
 
     let render_cell = use_callback(move |ctx: CellCtx| -> Element {
         let rows = derived.groups.read();
-        match (find_row(&rows, &ctx.row_key), ExamColumn::from_key(ctx.column)) {
+        match (
+            find_row(&rows, &ctx.row_key),
+            ExamColumn::from_key(ctx.column),
+        ) {
             (Some(row), Some(col)) => rsx! { ExamCell { row, col, compact: ctx.compact } },
             _ => rsx! {},
         }

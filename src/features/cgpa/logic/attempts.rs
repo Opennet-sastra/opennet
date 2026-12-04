@@ -149,12 +149,7 @@ pub fn latest_per_course(attempts: &[CourseAttempt]) -> Vec<CourseAttempt> {
                 }
             }
             let mut chosen = best.clone();
-            if let Some(first) = group
-                .iter()
-                .map(|a| a.semester)
-                .filter(|s| *s > 0)
-                .min()
-            {
+            if let Some(first) = group.iter().map(|a| a.semester).filter(|s| *s > 0).min() {
                 chosen.semester = first;
             }
             Some(chosen)
@@ -219,10 +214,34 @@ mod tests {
 
     #[test]
     fn exam_month_display() {
-        assert_eq!(format_exam_month(ExamMonth { year: 2026, month: 5 }), "May 2026");
-        assert_eq!(format_exam_month(ExamMonth { year: 2025, month: 11 }), "Nov 2025");
-        assert_eq!(format_exam_month(ExamMonth { year: 2025, month: 13 }), "? 2025");
-        assert_eq!(format_exam_month(ExamMonth { year: 2025, month: 0 }), "? 2025");
+        assert_eq!(
+            format_exam_month(ExamMonth {
+                year: 2026,
+                month: 5
+            }),
+            "May 2026"
+        );
+        assert_eq!(
+            format_exam_month(ExamMonth {
+                year: 2025,
+                month: 11
+            }),
+            "Nov 2025"
+        );
+        assert_eq!(
+            format_exam_month(ExamMonth {
+                year: 2025,
+                month: 13
+            }),
+            "? 2025"
+        );
+        assert_eq!(
+            format_exam_month(ExamMonth {
+                year: 2025,
+                month: 0
+            }),
+            "? 2025"
+        );
     }
 
     #[test]

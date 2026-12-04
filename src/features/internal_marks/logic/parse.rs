@@ -19,7 +19,10 @@ pub fn normalize_code(raw: &str) -> String {
 /// blank/"-" -> NotEntered. Never coerces text to 0.
 pub fn parse_value(raw: &str) -> MarkValue {
     let t = raw.trim();
-    if t.is_empty() || t.chars().all(|c| matches!(c, '-' | '\u{2013}' | '\u{2014}')) {
+    if t.is_empty()
+        || t.chars()
+            .all(|c| matches!(c, '-' | '\u{2013}' | '\u{2014}'))
+    {
         return MarkValue::NotEntered;
     }
     let upper = t.to_ascii_uppercase();
@@ -63,7 +66,10 @@ fn numeric(raw: &str) -> Option<f32> {
 /// Assignment words win over "mid"/"cia" so "CIA assignment" is an Assignment.
 pub fn classify(label: &str) -> ComponentKind {
     let l = label.to_ascii_lowercase();
-    if ["assignment", "seminar", "quiz"].iter().any(|w| l.contains(w)) {
+    if ["assignment", "seminar", "quiz"]
+        .iter()
+        .any(|w| l.contains(w))
+    {
         return ComponentKind::Assignment;
     }
     if has_word(&l, "practical") || has_word(&l, "laboratory") || has_word(&l, "lab") {
@@ -211,7 +217,10 @@ pub fn group(rows: &[InternalMarkView]) -> Vec<CourseMarks> {
 /// assignments the leftover budget, practicals the full internal.
 fn fill_missing_max(components: &mut [Component]) {
     let known: Vec<Component> = components.iter().filter(|c| c.max > 0.0).cloned().collect();
-    let m = if known.iter().any(|c| matches!(c.kind, ComponentKind::MidTerm { .. })) {
+    let m = if known
+        .iter()
+        .any(|c| matches!(c.kind, ComponentKind::MidTerm { .. }))
+    {
         mid_max(&known)
     } else {
         DEFAULT_MID_MAX
@@ -230,7 +239,14 @@ fn fill_missing_max(components: &mut [Component]) {
 mod tests {
     use super::*;
 
-    fn row(code: &str, title: &str, comp: &str, raw: &str, got: Option<f64>, max: Option<f64>) -> InternalMarkView {
+    fn row(
+        code: &str,
+        title: &str,
+        comp: &str,
+        raw: &str,
+        got: Option<f64>,
+        max: Option<f64>,
+    ) -> InternalMarkView {
         InternalMarkView {
             item_key: format!("{code}::{comp}"),
             course_code: code.into(),
@@ -266,7 +282,10 @@ mod tests {
 
     #[test]
     fn classification() {
-        assert_eq!(classify("1st Mid-term Test"), ComponentKind::MidTerm { n: Some(1) });
+        assert_eq!(
+            classify("1st Mid-term Test"),
+            ComponentKind::MidTerm { n: Some(1) }
+        );
         assert_eq!(classify("CIA-II"), ComponentKind::MidTerm { n: Some(2) });
         assert_eq!(classify("CIA 3"), ComponentKind::MidTerm { n: Some(3) });
         assert_eq!(classify("Mid Term"), ComponentKind::MidTerm { n: None });
@@ -281,15 +300,24 @@ mod tests {
     #[test]
     fn course_kinds() {
         assert_eq!(course_kind("Chemistry Laboratory", &[]), CourseKind::Lab);
-        assert_eq!(course_kind("Data Structures", &[ComponentKind::Practical]), CourseKind::Lab);
+        assert_eq!(
+            course_kind("Data Structures", &[ComponentKind::Practical]),
+            CourseKind::Lab
+        );
         assert_eq!(course_kind("Collaborative Design", &[]), CourseKind::Theory);
         assert_eq!(course_kind("Syllabus", &[]), CourseKind::Theory);
     }
 
     #[test]
     fn labels() {
-        assert_eq!(display_label(ComponentKind::MidTerm { n: Some(2) }, "CIA-II"), "Mid-term 2");
-        assert_eq!(display_label(ComponentKind::Assignment, "Assignment"), "Assignment");
+        assert_eq!(
+            display_label(ComponentKind::MidTerm { n: Some(2) }, "CIA-II"),
+            "Mid-term 2"
+        );
+        assert_eq!(
+            display_label(ComponentKind::Assignment, "Assignment"),
+            "Assignment"
+        );
     }
 
     #[test]
@@ -297,10 +325,24 @@ mod tests {
         let rows = vec![
             row("Sub Code", "Description", "Component", "Marks", None, None),
             row("", "X", "CIA 1", "10", Some(10.0), Some(20.0)),
-            row("cse 101", "Data Structures", "CIA 1", "14", Some(14.0), Some(20.0)),
+            row(
+                "cse 101",
+                "Data Structures",
+                "CIA 1",
+                "14",
+                Some(14.0),
+                Some(20.0),
+            ),
             row("CSE101", "Data Structures", "CIA 2", "AB", None, Some(20.0)),
             row("CSE101", "Data Structures", "CIA 3", "", None, None),
-            row("CSE101", "Data Structures", "Assignment", "9", Some(9.0), Some(10.0)),
+            row(
+                "CSE101",
+                "Data Structures",
+                "Assignment",
+                "9",
+                Some(9.0),
+                Some(10.0),
+            ),
         ];
         let courses = group(&rows);
         assert_eq!(courses.len(), 1);
@@ -318,7 +360,14 @@ mod tests {
 
     #[test]
     fn lab_course_detected_from_component() {
-        let rows = vec![row("CSE110", "Programming", "Practical", "40", Some(40.0), Some(50.0))];
+        let rows = vec![row(
+            "CSE110",
+            "Programming",
+            "Practical",
+            "40",
+            Some(40.0),
+            Some(50.0),
+        )];
         assert_eq!(group(&rows)[0].kind, CourseKind::Lab);
     }
 }

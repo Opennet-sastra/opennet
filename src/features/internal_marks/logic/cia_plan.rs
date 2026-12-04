@@ -142,7 +142,11 @@ mod tests {
     #[test]
     fn absent_mid_counts_as_zero_written() {
         let cs = vec![
-            comp(ComponentKind::MidTerm { n: Some(1) }, MarkValue::Absent, 20.0),
+            comp(
+                ComponentKind::MidTerm { n: Some(1) },
+                MarkValue::Absent,
+                20.0,
+            ),
             mid(2, 16.0, 20.0),
         ];
         // two written (16, 0): x = 39.5 - 16 - 0 = 23.5 > 0 -> P = ceil(58.75) > 50.

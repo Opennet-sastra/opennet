@@ -13,8 +13,8 @@ use crate::ui::primitives::{Badge, Card, ListRow, Sheet, Text, TextVariant};
 /// How a listed sitting relates to the counted one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Mark {
-    Single,        // the only sitting
-    ReAttempt,     // the counted sitting of a course with earlier sittings
+    Single,         // the only sitting
+    ReAttempt,      // the counted sitting of a course with earlier sittings
     EarlierAttempt, // replaced by a later sitting (not in the GPA)
 }
 
@@ -32,7 +32,9 @@ pub(super) fn sheet_rows(s: &SemesterResult) -> Vec<SheetRow> {
         let mut earlier: Vec<&CourseAttempt> = s
             .attempts
             .iter()
-            .filter(|a| a.code == counted.code && !(a.exam == counted.exam && a.grade == counted.grade))
+            .filter(|a| {
+                a.code == counted.code && !(a.exam == counted.exam && a.grade == counted.grade)
+            })
             .collect();
         earlier.sort_by_key(|a| a.exam);
         let mark = if earlier.is_empty() {
@@ -87,7 +89,9 @@ pub fn SemesterSheet(semester: Option<SemesterResult>, on_close: EventHandler<()
     };
     let rows = sheet_rows(&s);
     let footer = {
-        let sgpa = s.sgpa().map_or_else(|| "–".to_owned(), |v| format_gpa(v, 2));
+        let sgpa = s
+            .sgpa()
+            .map_or_else(|| "–".to_owned(), |v| format_gpa(v, 2));
         format!(
             "{} · {} credit points · SGPA {sgpa}",
             plural(s.credits_registered, "credit"),
@@ -186,6 +190,9 @@ mod tests {
             attempt: a,
             mark: Mark::ReAttempt,
         };
-        assert_eq!(row_subtitle(&r), "A1 · 4 credits · CIA 38 · Nov 2022 · re-attempt");
+        assert_eq!(
+            row_subtitle(&r),
+            "A1 · 4 credits · CIA 38 · Nov 2022 · re-attempt"
+        );
     }
 }

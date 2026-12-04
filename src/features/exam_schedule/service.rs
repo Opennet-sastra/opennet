@@ -48,7 +48,9 @@ fn map_kind(kind: ErrorKind, message: &str) -> ExamScheduleError {
         ErrorKind::SessionExpired | ErrorKind::InvalidCredentials | ErrorKind::Auth => {
             ExamScheduleError::NoSession
         }
-        ErrorKind::LayoutChanged | ErrorKind::Parse => ExamScheduleError::Parse(message.to_string()),
+        ErrorKind::LayoutChanged | ErrorKind::Parse => {
+            ExamScheduleError::Parse(message.to_string())
+        }
         _ => ExamScheduleError::Network(message.to_string()),
     }
 }

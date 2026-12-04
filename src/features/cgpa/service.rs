@@ -22,9 +22,7 @@ pub fn snapshot(portal: &Sastrakit) -> CgpaSnapshot {
 /// Home stat tile value: portal CGPA string as published, else the computed CGPA to 2 dp;
 /// `None` before the first grades sync. Home's `stat_tiles` calls this.
 pub fn home_tile_cgpa(portal: &Sastrakit) -> Option<String> {
-    snapshot(portal)
-        .cgpa
-        .map(|value| gpa::format_gpa(value, 2))
+    snapshot(portal).cgpa.map(|value| gpa::format_gpa(value, 2))
 }
 
 /// Current-semester courses as calculator rows, credits from `course_history`
@@ -38,7 +36,11 @@ pub fn registered_rows(portal: &Sastrakit, current_semester: u32) -> Vec<CalcRow
     let mut rows: Vec<CalcRow> = Vec::with_capacity(courses.len());
     for (index, c) in courses.iter().enumerate() {
         let code = normalize_code(&c.course_code);
-        if code.is_empty() || rows.iter().any(|r| r.code.as_deref() == Some(code.as_str())) {
+        if code.is_empty()
+            || rows
+                .iter()
+                .any(|r| r.code.as_deref() == Some(code.as_str()))
+        {
             continue;
         }
         let name = c
@@ -162,7 +164,9 @@ fn encode(draft: &Draft) -> Option<String> {
 
 /// Decode JSON written by [`encode`]; `None` if it is corrupt.
 fn decode(text: &str) -> Option<Draft> {
-    serde_json::from_str::<DraftFile>(text).ok().map(Draft::from)
+    serde_json::from_str::<DraftFile>(text)
+        .ok()
+        .map(Draft::from)
 }
 
 /// Load the calculator draft (rows + planner inputs) from local app storage.
@@ -182,7 +186,8 @@ pub fn save_draft(draft: &Draft) {
         log::warn!("cgpa: could not encode the draft");
         return;
     };
-    let result = std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(dir.join(DRAFT_FILE), json));
+    let result =
+        std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(dir.join(DRAFT_FILE), json));
     if let Err(e) = result {
         log::warn!("cgpa: could not save the draft: {e}");
     }

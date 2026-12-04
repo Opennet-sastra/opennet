@@ -258,18 +258,38 @@ detail_screens! {
 pub fn Grades() -> Element {
     rsx! {
         crate::features::cgpa::ui::CgpaScreen {}
+    }
+}
+
+#[component]
 pub fn Calendar() -> Element {
+    rsx! {
         crate::features::academic_calendar::AcademicCalendarScreen {}
+    }
+}
+
+#[component]
 pub fn Hostel() -> Element {
+    rsx! {
         crate::features::attendance::hostel::ui::HostelAttendanceScreen {}
-pub fn Courses() -> Element {
-        crate::features::courses::CoursesScreen {}
     }
 }
 
 #[component]
 pub fn Fees() -> Element {
+    rsx! {
         crate::features::fees::FeesScreen {}
+    }
+}
+
+#[component]
+pub fn Courses() -> Element {
+    rsx! {
+        crate::features::courses::CoursesScreen {}
+    }
+}
+
+#[component]
 pub fn Updates() -> Element {
     rsx! {
         crate::features::updates::UpdatesScreen {}
@@ -278,8 +298,14 @@ pub fn Updates() -> Element {
 
 #[component]
 pub fn Curriculum() -> Element {
+    rsx! {
         crate::features::syllabus::ui::curriculum::CurriculumScreen {}
+    }
+}
+
+#[component]
 pub fn Faculty() -> Element {
+    rsx! {
         crate::features::faculty::FacultyScreen {}
     }
 }

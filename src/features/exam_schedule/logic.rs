@@ -28,7 +28,8 @@ fn days_in_month(year: i32, month: u8) -> u8 {
 
 /// Builds a validated date.
 pub fn make_date(year: i32, month: u8, day: u8) -> Option<LocalDate> {
-    (1..=12).contains(&month)
+    (1..=12)
+        .contains(&month)
         .then(|| days_in_month(year, month))
         .filter(|max| (1..=*max).contains(&day))
         .map(|_| LocalDate { year, month, day })
@@ -134,7 +135,11 @@ pub fn day_month_label(date: LocalDate) -> String {
 
 /// "Mon 08 Dec" (toasts, compact rows).
 pub fn date_label(date: LocalDate) -> String {
-    format!("{} {}", weekday_short(weekday_of(date)), day_month_label(date))
+    format!(
+        "{} {}",
+        weekday_short(weekday_of(date)),
+        day_month_label(date)
+    )
 }
 
 // ── times ──────────────────────────────────────────────────────────────────
@@ -176,7 +181,9 @@ fn parse_clock(segment: &str) -> Option<(u16, u16, Option<bool>)> {
     let upper = segment.to_ascii_uppercase();
     let start = upper.find(|c: char| c.is_ascii_digit())?;
     let rest = &upper[start..];
-    let hour_len = rest.find(|c: char| !c.is_ascii_digit()).unwrap_or(rest.len());
+    let hour_len = rest
+        .find(|c: char| !c.is_ascii_digit())
+        .unwrap_or(rest.len());
     let hour: u16 = rest[..hour_len].parse().ok()?;
     let after = &rest[hour_len..];
     let (minute, tail) = match after.strip_prefix([':', '.']) {
@@ -323,9 +330,10 @@ pub fn normalize(raw: &[sastrakit::ExamView], lab_codes: &[String]) -> Vec<Exam>
 
 /// Stable table row key: course, kind and date.
 pub fn row_key(exam: &Exam) -> String {
-    let date = exam
-        .date
-        .map_or_else(|| "tba".to_string(), |d| format!("{:04}{:02}{:02}", d.year, d.month, d.day));
+    let date = exam.date.map_or_else(
+        || "tba".to_string(),
+        |d| format!("{:04}{:02}{:02}", d.year, d.month, d.day),
+    );
     format!("{}:{:?}:{date}", exam.key.course_code, exam.key.kind)
 }
 
@@ -380,8 +388,9 @@ pub fn sort_rows(rows: &mut [ExamRow], key: SortKey, dir: SortDir) {
             SortKey::Date => flip(by_date_time_code(a, b)),
             SortKey::Course => flip(a.exam.key.course_code.cmp(&b.exam.key.course_code))
                 .then_with(|| by_date_time_code(a, b)),
-            SortKey::Kind => flip(a.exam.key.kind.cmp(&b.exam.key.kind))
-                .then_with(|| by_date_time_code(a, b)),
+            SortKey::Kind => {
+                flip(a.exam.key.kind.cmp(&b.exam.key.kind)).then_with(|| by_date_time_code(a, b))
+            }
         })
     });
 }
@@ -541,7 +550,9 @@ pub fn change_toast(changes: &[ExamChange], exams: &[Exam]) -> Option<String> {
                     .unwrap_or_default();
                 format!("New exam: {}{date}", key.course_code)
             }
-            ExamChange::Rescheduled { key, to: Some(d), .. } => {
+            ExamChange::Rescheduled {
+                key, to: Some(d), ..
+            } => {
                 format!("{} moved to {}", key.course_code, date_label(*d))
             }
             ExamChange::Rescheduled { key, to: None, .. } => {
@@ -822,7 +833,10 @@ mod tests {
 
         let ch = diff(&[a.clone(), b.clone()], &[a2, c]);
         assert_eq!(ch.len(), 3);
-        assert_eq!(change_toast(&ch, &[]).as_deref(), Some("3 exam dates changed"));
+        assert_eq!(
+            change_toast(&ch, &[]).as_deref(),
+            Some("3 exam dates changed")
+        );
         assert_eq!(change_toast(&[], &[]), None);
 
         let mut t = a.clone();

@@ -4,7 +4,9 @@ use dioxus::prelude::*;
 
 use crate::features::internal_marks::logic::totals::format_mark;
 use crate::features::internal_marks::model::{Component, MarkValue};
-use crate::ui::{Align, Axis, Badge, BadgeFill, ProgressBar, Space, Stack, Text, TextVariant, Tone};
+use crate::ui::{
+    Align, Axis, Badge, BadgeFill, ProgressBar, Space, Stack, Text, TextVariant, Tone,
+};
 
 #[component]
 pub fn BreakdownRow(component: Component) -> Element {

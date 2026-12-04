@@ -27,7 +27,11 @@ pub(super) fn breakdown(bucket: &GradeBucket) -> String {
 #[component]
 pub fn GradeDistributionChart(distribution: GradeDistribution) -> Element {
     let mut open = use_signal(|| None::<Grade>);
-    let shown: Vec<&GradeBucket> = distribution.buckets.iter().filter(|b| b.total > 0).collect();
+    let shown: Vec<&GradeBucket> = distribution
+        .buckets
+        .iter()
+        .filter(|b| b.total > 0)
+        .collect();
     rsx! {
         Card {
             Stack { gap: Space::Md,

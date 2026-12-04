@@ -226,7 +226,9 @@ mod tests {
         ];
         assert_eq!(
             evaluate(&rows, None, 0),
-            CalcOutcome::MissingCredits { row_ids: vec![1, 3] }
+            CalcOutcome::MissingCredits {
+                row_ids: vec![1, 3]
+            }
         );
     }
 
@@ -239,7 +241,9 @@ mod tests {
         ];
         assert_eq!(
             evaluate(&rows, None, 0),
-            CalcOutcome::MissingGrades { row_ids: vec![2, 5] }
+            CalcOutcome::MissingGrades {
+                row_ids: vec![2, 5]
+            }
         );
     }
 
@@ -264,10 +268,7 @@ mod tests {
 
     #[test]
     fn zero_credit_rows_need_no_grade_and_do_not_count() {
-        let rows = [
-            row(1, Some(4), Some(Grade::B)),
-            row(2, Some(0), None),
-        ];
+        let rows = [row(1, Some(4), Some(Grade::B)), row(2, Some(0), None)];
         let (sgpa, credits, _) = ready(&evaluate(&rows, None, 0));
         close(sgpa, 7.0);
         assert_eq!(credits, 4);

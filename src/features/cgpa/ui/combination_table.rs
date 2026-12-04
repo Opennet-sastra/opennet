@@ -13,7 +13,12 @@ use crate::ui::theme::{Space, Tone};
 
 /// "2 x 4-credit at A+".
 pub(super) fn describe(row: &CombinationRow) -> String {
-    format!("{} × {}-credit at {}", row.count, row.credits, label(&row.grade))
+    format!(
+        "{} × {}-credit at {}",
+        row.count,
+        row.credits,
+        label(&row.grade)
+    )
 }
 
 #[component]

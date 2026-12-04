@@ -65,6 +65,9 @@ mod tests {
 
     #[test]
     fn unseen_is_distinct_codes() {
-        assert_eq!(unseen_courses(&[ch("A", "A", "x"), ch("A", "A", "y")]).len(), 1);
+        assert_eq!(
+            unseen_courses(&[ch("A", "A", "x"), ch("A", "A", "y")]).len(),
+            1
+        );
     }
 }

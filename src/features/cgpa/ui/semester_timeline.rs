@@ -4,10 +4,10 @@ use dioxus::prelude::*;
 
 use super::{grade_tone, plural};
 use crate::features::cgpa::logic::attempts::format_exam_month;
+use crate::features::cgpa::logic::attempts::latest_per_course;
 use crate::features::cgpa::logic::distribution::semester_pills;
 use crate::features::cgpa::logic::gpa::format_gpa;
 use crate::features::cgpa::logic::grade::label;
-use crate::features::cgpa::logic::attempts::latest_per_course;
 use crate::features::cgpa::model::SemesterResult;
 use crate::ui::primitives::{Align, Axis, Badge, Card, ListRow, Stack, Text, TextVariant};
 use crate::ui::theme::Space;
