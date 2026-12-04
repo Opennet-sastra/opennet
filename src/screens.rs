@@ -6,13 +6,9 @@
 
 use dioxus::prelude::*;
 
-use crate::features::account::ui::GoogleAccountSection;
-use crate::features::auth::ui::SignOutSection;
 use crate::features::campus_map;
-use crate::features::student_details::ui::DetailsSection;
 use crate::ui::layout::{Route, Screen, TopBar};
 use crate::ui::primitives::{Card, EmptyState, IconName, ListRow, Section};
-use crate::ui::ThemeModePicker;
 
 /// Placeholder body for a screen whose feature is not built yet.
 #[component]
@@ -132,7 +128,7 @@ pub fn More() -> Element {
                 ),
                 (
                     "Grades & CGPA",
-                    "Semester results and calculator",
+                    "Results and calculator",
                     IconName::Award,
                     Route::Grades {},
                 ),
@@ -144,19 +140,19 @@ pub fn More() -> Element {
                 ),
                 (
                     "Courses",
-                    "This semester's registered courses",
+                    "Registered this semester",
                     IconName::Book,
                     Route::Courses {},
                 ),
                 (
                     "Curriculum",
-                    "Programme syllabus by semester",
+                    "Syllabus by semester",
                     IconName::Book,
                     Route::Curriculum {},
                 ),
                 (
                     "Academic calendar",
-                    "Holidays, CIAs and events",
+                    "Holidays, CIAs, events",
                     IconName::Calendar,
                     Route::Calendar {},
                 ),
@@ -240,7 +236,6 @@ detail_screens! {
     Exams => "Exam schedule", Clipboard, "Dates, sessions and venues for your exams.";
     Hostel => "Hostel", Building, "Room details and in/out attendance.";
     Courses => "Courses", Book, "Courses you're registered for this semester.";
-    Profile => "Profile", User, "Your student record from the portal.";
     Updates => "Updates", Bell, "Latest news and circulars from SASTRA.";
     Curriculum => "Curriculum", Book, "Programme structure and syllabus.";
     Faculty => "Faculty", Users, "Search the faculty directory.";
@@ -251,30 +246,13 @@ detail_screens! {
 #[component]
 pub fn Settings() -> Element {
     rsx! {
-        Screen {
-            header: rsx! { TopBar { title: "Settings", back: true } },
-            Section { title: "Appearance",
-                Card { ThemeModePicker {} }
-            }
-            GoogleAccountSection {}
-            DetailsSection {}
-            SignOutSection {}
-            Section { title: "Developer",
-                Card { padded: false,
-                    ListRow {
-                        title: "Sync status",
-                        subtitle: "What the last sync stored, per resource.",
-                        leading: IconName::Refresh,
-                        onclick: move |_| { navigator().push(Route::SyncStatus {}); },
-                    }
-                }
-            }
-            Section { title: "About",
-                Card { padded: false,
-                    ListRow { title: "Version", value: env!("CARGO_PKG_VERSION") }
-                    ListRow { title: "Built on", value: "sastrakit" }
-                }
-            }
-        }
+        crate::features::settings::SettingsScreen {}
+    }
+}
+
+#[component]
+pub fn Profile() -> Element {
+    rsx! {
+        crate::features::student_details::ProfileScreen {}
     }
 }

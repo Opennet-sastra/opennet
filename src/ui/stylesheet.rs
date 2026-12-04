@@ -13,9 +13,9 @@ use super::layout::{
 };
 use super::patterns::{link_grid, theme_mode_picker};
 use super::primitives::{
-    badge, banner, button, card, confirm_dialog, empty_state, grid, icon, list_row, progress_bar,
-    progress_ring, section, section_header, sheet, spinner, stack, stat_tile, tabs, text,
-    text_field, toast,
+    avatar, badge, banner, button, card, confirm_dialog, empty_state, grid, icon, list_row,
+    progress_bar, progress_ring, section, section_header, sheet, spinner, stack, stat_tile, tabs,
+    text, text_field, toast,
 };
 use super::theme::css::theme_css;
 
@@ -53,6 +53,7 @@ const PARTS: &[&str] = &[
     section::CSS,
     section_header::CSS,
     list_row::CSS,
+    avatar::CSS,
     button::CSS,
     spinner::CSS,
     empty_state::CSS,
