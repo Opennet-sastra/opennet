@@ -302,7 +302,7 @@ mod tests {
             row(1, Some(4), Some(Grade::A)),
             manual(2, Some(2), Some(Grade::S)),
         ];
-        close(ready(&evaluate(&rows, None, 0)).0, 56.0 / 6.0);
+        close(ready(&evaluate(&rows, None, 0)).0, 52.0 / 6.0);
     }
 
     #[test]

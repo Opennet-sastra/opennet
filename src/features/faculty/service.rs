@@ -106,7 +106,7 @@ mod tests {
         assert_eq!(search(&all, "").len(), 2);
         assert_eq!(search(&all, "asha comp").len(), 1);
         assert_eq!(search(&all, "SCHOOL").len(), 2);
-        assert!(search(&all, "zzz").is_empty());
+        assert_eq!(search(&all, "zzz").len(), 0);
     }
 
     #[test]

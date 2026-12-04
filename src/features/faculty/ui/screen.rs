@@ -14,8 +14,8 @@ const MAX_ROWS: usize = 150;
 
 /// Fetches the directory when opened (once per session), then filters it as
 /// the user types. Tapping a row with an email opens the mail app.
-/// States: Loading (Skeleton), Failed (EmptyState + Retry), no match
-/// (EmptyState), Ready.
+/// States: Loading (Skeleton), Failed (`EmptyState` + Retry), no match
+/// (`EmptyState`), Ready.
 #[component]
 pub fn FacultyScreen() -> Element {
     let toast = use_toast();
@@ -63,7 +63,7 @@ pub fn FacultyScreen() -> Element {
                                     key: "{m.id}",
                                     title: m.name.clone(),
                                     subtitle: service::subtitle(&m),
-                                    initial: m.name.chars().next().map(|c| c.to_uppercase().to_string()).unwrap_or_default(),
+                                    initial: m.name.chars().next().map_or_default(|c| c.to_uppercase().to_string()),
                                     chevron: mail.is_some(),
                                     onclick: move |_| {
                                         if let Some(addr) = &mail {

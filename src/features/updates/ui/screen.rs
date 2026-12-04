@@ -13,7 +13,7 @@ use crate::ui::theme::{Space, Tone};
 /// Cached announcements at once; syncs when the cache is empty or on
 /// Retry / pull-to-refresh. Tapping a row opens its URL in the browser.
 /// States: Loading (Skeleton), Ready, stale (content + warning Banner),
-/// Failed with no cache (EmptyState + Retry), empty feed (EmptyState).
+/// Failed with no cache (`EmptyState` + Retry), empty feed (`EmptyState`).
 #[component]
 pub fn UpdatesScreen() -> Element {
     let auth = use_auth();

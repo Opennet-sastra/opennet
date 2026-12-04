@@ -45,7 +45,7 @@ pub fn read(kit: &Sastrakit) -> Result<Vec<AnnouncementView>, String> {
 
 /// Whether the latest announcements sync attempt failed.
 pub fn last_failed(kit: &Sastrakit) -> bool {
-    kit.sync_status().ok().is_some_and(|rows| {
+    kit.sync_status().is_ok_and(|rows| {
         rows.into_iter()
             .any(|s| s.resource == Resource::Announcements && s.freshness == Freshness::Failed)
     })
@@ -74,7 +74,7 @@ pub fn for_feed(all: &[AnnouncementView], feed: Feed) -> Vec<AnnouncementView> {
         .filter(|a| (a.kind == KIND_ACADEMIC) == (feed == Feed::Academic))
         .cloned()
         .collect();
-    items.sort_by(|a, b| b.published_on.cmp(&a.published_on));
+    items.sort_by_key(|a| std::cmp::Reverse(a.published_on));
     items
 }
 
@@ -97,8 +97,7 @@ pub fn initial(title: &str) -> String {
     title
         .chars()
         .find(|c| c.is_alphanumeric())
-        .map(|c| c.to_uppercase().to_string())
-        .unwrap_or_default()
+        .map_or_default(|c| c.to_uppercase().to_string())
 }
 
 #[cfg(test)]

@@ -181,7 +181,9 @@ mod tests {
         MonthCursor { year, month }
     }
 
-    fn cal(days: Vec<DayEntry>, events: Vec<CalendarEvent>) -> AcademicCalendar {
+    fn cal(days: Vec<DayEntry>, mut events: Vec<CalendarEvent>) -> AcademicCalendar {
+        // Same invariant `parse` guarantees: events sorted by start, then id.
+        events.sort_by_key(|e| (e.starts_on, e.id.0));
         AcademicCalendar {
             track: CalendarTrack {
                 id: TrackId("btech".into()),

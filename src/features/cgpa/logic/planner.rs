@@ -128,8 +128,9 @@ mod tests {
 
     #[test]
     fn already_secured_when_required_is_not_positive() {
+        // (6*80 - 9*60) / 20 = -3: even an SGPA of 0 keeps CGPA >= 6.
         assert_eq!(
-            required_sgpa(9.0, 60, 8.0, 20),
+            required_sgpa(9.0, 60, 6.0, 20),
             Some(RequiredSgpa::AlreadySecured)
         );
         // Exactly 0 needed.

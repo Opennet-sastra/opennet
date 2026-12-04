@@ -13,7 +13,7 @@ use crate::ui::theme::{Space, Tone};
 /// Reads the cached courses at once; syncs only when the cache is empty or
 /// the user retries / pulls to refresh.
 /// States: Loading (Skeleton), Ready, stale (content + warning Banner),
-/// Failed with no cache (EmptyState + Retry), no rows (EmptyState).
+/// Failed with no cache (`EmptyState` + Retry), no rows (`EmptyState`).
 #[component]
 pub fn CoursesScreen() -> Element {
     let auth = use_auth();

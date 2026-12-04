@@ -52,7 +52,7 @@ impl StatusRow {
     }
 }
 
-/// "internal_marks" -> "Internal marks".
+/// "`internal_marks`" -> "Internal marks".
 fn label(resource: &str) -> String {
     let spaced = resource.replace(['_', '-'], " ");
     let mut chars = spaced.chars();

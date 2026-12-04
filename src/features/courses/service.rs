@@ -10,7 +10,7 @@ pub fn read(kit: &Sastrakit) -> Result<Vec<CourseView>, String> {
 
 /// Whether the latest courses sync attempt failed.
 pub fn last_failed(kit: &Sastrakit) -> bool {
-    kit.sync_status().ok().is_some_and(|rows| {
+    kit.sync_status().is_ok_and(|rows| {
         rows.into_iter()
             .any(|s| s.resource == Resource::Courses && s.freshness == Freshness::Failed)
     })
@@ -45,8 +45,7 @@ pub fn initial(course: &CourseView) -> String {
         .unwrap_or(&course.course_code)
         .chars()
         .find(|c| c.is_alphanumeric())
-        .map(|c| c.to_uppercase().to_string())
-        .unwrap_or_default()
+        .map_or_default(|c| c.to_uppercase().to_string())
 }
 
 #[cfg(test)]
