@@ -81,6 +81,20 @@ pub fn classify(label: &str) -> ComponentKind {
     ComponentKind::Other
 }
 
+/// True for the portal's own summary rows ("CIA Mark", "Internal Total"). They repeat the
+/// internal total, so counting them as a component double-counts it.
+pub fn is_summary_row(label: &str) -> bool {
+    let l = label.to_ascii_lowercase();
+    let plain = matches!(
+        classify(label),
+        ComponentKind::MidTerm { n: None } | ComponentKind::Other
+    );
+    plain
+        && !l.contains("mid")
+        && !l.contains("test")
+        && (has_word(&l, "total") || has_word(&l, "mark"))
+}
+
 fn words(s: &str) -> impl Iterator<Item = &str> {
     s.split(|c: char| !c.is_ascii_alphanumeric())
         .filter(|w| !w.is_empty())
@@ -157,7 +171,7 @@ pub fn group(rows: &[InternalMarkView]) -> Vec<CourseMarks> {
 
     for row in rows {
         let code = normalize_code(&row.course_code);
-        if code.is_empty() || is_header_row(row) {
+        if code.is_empty() || is_header_row(row) || is_summary_row(&row.component) {
             continue;
         }
         let kind = classify(&row.component);
@@ -257,6 +271,60 @@ mod tests {
             marks_obtained: got,
             max_marks: max,
         }
+    }
+
+    #[test]
+    fn summary_rows_are_not_components() {
+        for l in [
+            "CIA Mark",
+            "CIA Marks",
+            "Internal Total",
+            "Total",
+            "CIA total",
+        ] {
+            assert!(is_summary_row(l), "{l}");
+        }
+        for l in [
+            "Mid-term 1",
+            "CIA 1 Mark",
+            "Mid Term Mark",
+            "Assignment Mark",
+            "Lab Mark",
+            "ASSIGNMENT/SEMINAR/QUIZ",
+        ] {
+            assert!(!is_summary_row(l), "{l}");
+        }
+    }
+
+    /// Real portal shape: three mids, an assignment, and the portal's "CIA Mark" total row.
+    #[test]
+    fn portal_total_row_is_not_double_counted() {
+        let c = "CSE405R02";
+        let t = "NATURAL LANGUAGE PROCESSING";
+        let rows = [
+            row(c, t, "Mid-term 1", "7.2", Some(7.2), Some(20.0)),
+            row(c, t, "Mid-term 2", "13.2", Some(13.2), Some(20.0)),
+            row(c, t, "Mid-term 3", "16.8", Some(16.8), Some(20.0)),
+            row(
+                c,
+                t,
+                "ASSIGNMENT/SEMINAR/QUIZ",
+                "10",
+                Some(10.0),
+                Some(10.0),
+            ),
+            row(c, t, "CIA Mark", "40", Some(40.0), None),
+        ];
+        let got = group(&rows);
+        assert_eq!(got.len(), 1);
+        assert_eq!(got[0].components.len(), 4);
+        // Best two mids 16.8 + 13.2, plus assignment 10.
+        assert!(
+            (got[0].total.scored - 40.0).abs() < 1e-4,
+            "{:?}",
+            got[0].total
+        );
+        assert!((got[0].total.max - 50.0).abs() < 1e-4);
     }
 
     #[test]
