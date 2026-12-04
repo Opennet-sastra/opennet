@@ -18,6 +18,51 @@ struct StatusRow {
     rows: String,
 }
 
+impl StatusRow {
+    fn is_ok(&self) -> bool {
+        matches!(self.status.to_lowercase().as_str(), "ok" | "success")
+    }
+
+    fn badge(&self) -> String {
+        if self.is_ok() {
+            "OK".to_owned()
+        } else if self.status == "never" {
+            "Never".to_owned()
+        } else {
+            "Failed".to_owned()
+        }
+    }
+
+    fn tone(&self) -> Tone {
+        if self.is_ok() {
+            Tone::Success
+        } else if self.status == "never" {
+            Tone::Neutral
+        } else {
+            Tone::Danger
+        }
+    }
+
+    fn detail(&self) -> String {
+        match (self.status.as_str(), self.rows.as_str()) {
+            ("never", _) => "Not synced yet".to_owned(),
+            (_, "-") => "Stored".to_owned(),
+            (_, n) => format!("Stored, {n} rows"),
+        }
+    }
+}
+
+/// "internal_marks" -> "Internal marks".
+fn label(resource: &str) -> String {
+    let spaced = resource.replace(['_', '-'], " ");
+    let mut chars = spaced.chars();
+    chars.next().map_or_else(String::new, |c| {
+        c.to_uppercase()
+            .chain(chars.flat_map(char::to_lowercase))
+            .collect()
+    })
+}
+
 fn status_rows(kit: &Sastrakit) -> Vec<StatusRow> {
     kit.sync_status().map_or_else(
         |_| Vec::new(),
@@ -81,7 +126,6 @@ pub fn SyncStatus() -> Element {
                 if let Some(message) = message() {
                     Banner { tone: Tone::Info, message }
                 }
-                TimingCard { report: timing(), on_reload: move |()| timing.set(timing::report()) }
                 if rows().is_empty() {
                     EmptyState {
                         icon: IconName::Info,
@@ -93,13 +137,16 @@ pub fn SyncStatus() -> Element {
                         for row in rows() {
                             ListRow {
                                 key: "{row.resource}",
-                                title: row.resource.clone(),
-                                subtitle: row.status.clone(),
-                                value: row.rows.clone(),
+                                title: label(&row.resource),
+                                subtitle: row.detail(),
+                                leading: if row.is_ok() { IconName::Check } else { IconName::Alert },
+                                value: row.badge(),
+                                status_tone: row.tone(),
                             }
                         }
                     }
                 }
+                TimingCard { report: timing(), on_reload: move |()| timing.set(timing::report()) }
             }
         }
     }
@@ -143,5 +190,16 @@ fn TimingCard(report: timing::Report, on_reload: EventHandler<()>) -> Element {
             full_width: true,
             onclick: move |_| on_reload.call(()),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::label;
+
+    #[test]
+    fn labels_resources() {
+        assert_eq!(label("internal_marks"), "Internal marks");
+        assert_eq!(label("attendance"), "Attendance");
     }
 }
