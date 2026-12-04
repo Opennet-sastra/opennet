@@ -10,5 +10,14 @@ pub const COMPACT_BELOW_PX: u16 = 480;
 /// the first measurement — the table renders non-compact meanwhile) and the
 /// handler to attach as the root's `onresize`.
 pub fn use_table_width() -> (ReadSignal<Option<f64>>, EventHandler<Event<ResizeData>>) {
-    todo!()
+    let mut width = use_signal(|| None::<f64>);
+    let handler = use_callback(move |e: Event<ResizeData>| {
+        if let Ok(size) = e.data().get_border_box_size() {
+            let w = size.width;
+            if width.peek().is_none_or(|old| (old - w).abs() > 0.5) {
+                width.set(Some(w));
+            }
+        }
+    });
+    (width.into(), handler)
 }

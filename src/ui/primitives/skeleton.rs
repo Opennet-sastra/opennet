@@ -17,7 +17,28 @@ pub fn Skeleton(
     #[props(default = Radius::Sm)] radius: Radius,
     #[props(default = 1)] lines: u8,
 ) -> Element {
-    todo!()
+    let lines = usize::from(lines.max(1));
+    let r = radius.css();
+    let widths: Vec<String> = (0..lines)
+        .map(|i| {
+            if lines > 1 && i + 1 == lines {
+                "60%".to_string()
+            } else {
+                width.clone()
+            }
+        })
+        .collect();
+    rsx! {
+        div { class: "ui-skel-wrap", "aria-hidden": "true",
+            for (i , w) in widths.iter().enumerate() {
+                span {
+                    key: "{i}",
+                    class: "ui-skel",
+                    style: "width:{w};height:{height}px;border-radius:{r}",
+                }
+            }
+        }
+    }
 }
 
-pub(crate) const CSS: &str = "";
+pub(crate) const CSS: &str = ".ui-skel-wrap{display:flex;flex-direction:column;gap:var(--space-sm);min-width:0}.ui-skel{display:block;max-width:100%;background:linear-gradient(90deg,var(--c-surface-alt) 0%,var(--c-border) 50%,var(--c-surface-alt) 100%);background-size:200% 100%;animation:ui-skel-shimmer 1.4s ease-in-out infinite}@keyframes ui-skel-shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}@media (prefers-reduced-motion: reduce){.ui-skel{animation:none;background:var(--c-surface-alt)}}";

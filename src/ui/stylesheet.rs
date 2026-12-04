@@ -11,11 +11,15 @@ use dioxus::prelude::*;
 use super::layout::{
     crash_screen, offline_banner, pull_refresh, screen, shell, tab_bar, toast_host, top_bar,
 };
-use super::patterns::{link_grid, theme_mode_picker};
+use super::patterns::data_table::{body as table_body, header as table_header, table};
+use super::patterns::{
+    action_menu, chip_row, date_header, expandable_card, grouped_list, key_value_list, link_grid,
+    stat_grid, theme_mode_picker,
+};
 use super::primitives::{
-    badge, banner, button, card, confirm_dialog, empty_state, grid, icon, list_row, progress_bar,
-    progress_ring, section, section_header, sheet, spinner, stack, stat_tile, tabs, text,
-    text_field, toast,
+    avatar, badge, banner, button, card, chip, confirm_dialog, count_badge, empty_state, fab, grid,
+    icon, list_row, progress_bar, progress_ring, section, section_header, segmented_bar, sheet,
+    skeleton, spinner, stack, stat_tile, stepper, switch, tabs, text, text_field, toast,
 };
 use super::theme::css::theme_css;
 
@@ -66,8 +70,26 @@ const PARTS: &[&str] = &[
     progress_ring::CSS,
     stat_tile::CSS,
     tabs::CSS,
+    avatar::CSS,
+    chip::CSS,
+    count_badge::CSS,
+    fab::CSS,
+    segmented_bar::CSS,
+    skeleton::CSS,
+    stepper::CSS,
+    switch::CSS,
     // patterns
     link_grid::CSS,
+    action_menu::CSS,
+    chip_row::CSS,
+    date_header::CSS,
+    expandable_card::CSS,
+    grouped_list::CSS,
+    key_value_list::CSS,
+    stat_grid::CSS,
+    table::CSS,
+    table_header::CSS,
+    table_body::CSS,
     theme_mode_picker::CSS,
     // layout
     shell::CSS,
