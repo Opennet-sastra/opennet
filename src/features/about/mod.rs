@@ -1,5 +1,5 @@
 //! About opennet: what the app is for, what it promises, what is coming next,
-//! a word of advice and why it exists, plus a link to the official website.
+//! how to build with us and why it exists, plus a link to the official website.
 //! Static copy only; edit the constants below to change the text.
 
 use dioxus::prelude::*;
@@ -14,36 +14,36 @@ pub const WEBSITE_URL: &str = "https://opennet.punith.tech";
 /// Source code and releases.
 pub const SOURCE_URL: &str = "https://github.com/Opennet-sastra/opennet";
 
-const TAGLINE: &str = "An open-source student app for SASTRA, built by students.";
+const TAGLINE: &str = "Built by the Opennet-sastra community, for SASTRA students.";
 
 const FOCUS: &[&str] = &[
-    "Everything you check on the student portal, in one fast app: attendance, internal marks, grades and CGPA, exam schedule, fees and hostel.",
-    "Daily campus life: your timetable, the mess menu, the academic calendar, syllabus, updates and the faculty directory.",
-    "Planning ahead: the bunk planner, the CGPA target planner and your friends' free hours.",
+    "Your portal in one fast app: attendance, internal marks, grades and CGPA, exam schedule, fees and hostel.",
+    "Daily campus life: timetable, mess menu, academic calendar, updates and the faculty directory.",
+    "Built for students, not for anyone else's sake. It is a project we do for ourselves and for you.",
 ];
 
 const PROMISES: &[&str] = &[
-    "Your password only ever goes to SASTRA's own portal. Never to us, never anywhere else.",
-    "Your data stays on your phone. No ads, no tracking, no selling anything.",
-    "Free, and open source: anyone can read the code and check these promises.",
-    "Your location never leaves the phone as coordinates, only as a campus zone, and only if you turn sharing on.",
+    "Stable versions only. No constant updates, no half-finished features pushed to you.",
+    "No constant push notifications. The app speaks when you open it.",
+    "Calendar and attendance come first: if something there is wrong, we fix it before building anything new.",
+    "Your portal data (attendance, marks, grades, timetable) stays on your phone. We have no server that receives it and no database that stores it; everything runs on your mobile.",
+    "Your password only ever goes to SASTRA's own portal.",
+    "We don't track or spy on your location. When you share with friends, only a campus zone id (like \"library\") is sent, never GPS coordinates. Only friends you accept can see it, and they stop seeing it after 30 minutes without an update.",
 ];
 
 const FUTURE: &[&str] = &[
-    "Friends on the campus map, with privacy controls (ghost mode, hide from someone).",
-    "Reminders before classes and exams, and alerts when marks or attendance change.",
-    "More of campus life: OD tracking, attendance streaks and a fuller hostel log.",
-    "A final name for the app.",
+    "Friends on the campus map, with privacy controls.",
+    "Syllabus for every course, offline.",
+    "More of campus life, added only when it is stable.",
 ];
 
-const ADVICE: &[&str] = &[
-    "Use the app to plan, not to cut it fine. Keep a margin above the attendance limit.",
-    "Always double-check important dates and marks on the official portal; this app reads from it but can lag behind.",
-    "Never share your portal password or OTP with anyone, including apps that ask for it on their own servers.",
-    "Found a bug or have an idea? Tell us. That is how the app gets better.",
+const BUILD_WITH_US: &[&str] = &[
+    "We are not a competition. The code is open so everyone can use it, learn from it and build on it.",
+    "Interested students can fork our GitHub repository, add new features and ship their own app.",
+    "Or build with us: join the Opennet-sastra community and open a pull request. We'll ship your work in the public app and you get to showcase your talent.",
 ];
 
-const WHY: &str = "The official portal works, but checking one thing takes too many taps, it is slow on a phone and forgets you every time. We wanted an app that opens instantly, works offline and respects your privacy. So we built it in the open, for every SASTRA student, and anyone can help make it better.";
+const WHY: &str = "Other apps store your data on their servers. We don't. We want to be the reliable option: software that just works and keeps your data with you. We don't push anyone to use our app; we simply offer it, and whoever wants to use it can.";
 
 /// About route body.
 #[component]
@@ -60,11 +60,11 @@ pub fn AboutScreen() -> Element {
                         Text { variant: TextVariant::Caption, muted: true, "Version {version}" }
                     }
                 }
-                Points { title: "What this app focuses on", icon: IconName::Grid, points: FOCUS }
+                Points { title: "What this app is", icon: IconName::Grid, points: FOCUS }
                 Points { title: "Our promises", icon: IconName::Check, points: PROMISES }
                 Points { title: "Future plans", icon: IconName::Compass, points: FUTURE }
-                Points { title: "Advice", icon: IconName::Info, points: ADVICE }
-                Section { title: "Why all this",
+                Points { title: "Build with us", icon: IconName::Users, points: BUILD_WITH_US }
+                Section { title: "Why we built it",
                     Card {
                         Text { variant: TextVariant::Body, "{WHY}" }
                     }
