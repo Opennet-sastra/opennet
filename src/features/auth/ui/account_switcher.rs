@@ -22,13 +22,18 @@ pub fn ProfileButton(on_open: EventHandler<()>) -> Element {
     }
 }
 
-/// Lists accounts (active one marked), "Add account" and "View profile".
+/// Lists accounts (active one first and marked), "Add account" and "View
+/// profile". Any number of accounts fits: the list scrolls inside a capped
+/// area (about five rows) while the two actions stay in view below it.
 #[component]
 pub fn AccountSheet(open: bool, on_close: EventHandler<()>) -> Element {
     let auth = use_auth();
     let toast = use_toast();
     let active = auth.active_id();
-    let accounts = auth.accounts();
+    let mut accounts = auth.accounts();
+    // Stable sort: the current account first, the rest in saved order.
+    accounts.sort_by_key(|a| a.id != active);
+    let count = accounts.len();
 
     let rows = accounts.into_iter().map(|account| {
         let current = account.id == active;
@@ -62,9 +67,13 @@ pub fn AccountSheet(open: bool, on_close: EventHandler<()>) -> Element {
     });
 
     rsx! {
-        Sheet { open, on_close, title: "Accounts",
+        Sheet { open, on_close, title: if count > 1 { format!("Accounts ({count})") } else { "Accounts".to_string() },
             Stack { gap: Space::Md,
-                Card { padded: false, {rows} }
+                Card { padded: false,
+                    div { style: "max-height:min(46vh, 340px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch",
+                        {rows}
+                    }
+                }
                 Card { padded: false,
                     ListRow {
                         title: "Add account",

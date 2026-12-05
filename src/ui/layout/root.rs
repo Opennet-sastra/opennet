@@ -32,6 +32,7 @@ const VIEWPORT: &str =
 #[component]
 pub fn AppRoot() -> Element {
     use_context_provider(ToastHandle::new);
+    use_context_provider(crate::ui::primitives::OverlayStack::new);
     use_context_provider(|| Connectivity {
         online: Signal::new(true),
     });
