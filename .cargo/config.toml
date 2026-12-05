@@ -7,3 +7,6 @@
 [env]
 SUPABASE_URL = "https://bxvjxstnsjuizsieqeuu.supabase.co"
 SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ4dmp4c3Ruc2p1aXpzaWVxZXV1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyMDMxMjEsImV4cCI6MjExMTc3OTEyMX0.UJNCRYQHeY82ZjTzC5XzOnW6pfn9bg_Gw6xnBZob_94"
+# Google OAuth "Web" client that Supabase's Google provider uses. Android's
+# native sign-in sheet asks Google for an ID token for this client. Public.
+GOOGLE_WEB_CLIENT_ID = "765913290610-84i88278ie6mk9nnmkc8caa94depeflh.apps.googleusercontent.com"

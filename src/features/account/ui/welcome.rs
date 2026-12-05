@@ -11,8 +11,9 @@ use crate::ui::layout::{Route, Screen};
 use crate::ui::primitives::{Align, Banner, Button, ButtonVariant, Stack, Text, TextVariant};
 use crate::ui::theme::{Space, Tone};
 
-/// "Continue with Google" opens the browser; the screen waits until the
-/// browser comes back (or Cancel). Then the redirect moves on to the portal
+/// "Continue with Google" opens Google's account sheet (Android) or the
+/// browser; the screen waits until it
+/// comes back (or Cancel). Then the redirect moves on to the portal
 /// login, or Home when that is already signed in.
 #[component]
 pub fn Welcome() -> Element {
@@ -71,7 +72,7 @@ pub fn Welcome() -> Element {
                     }
                     if busy() {
                         Text { variant: TextVariant::Caption,
-                            "Finish signing in in your browser, then come back here."
+                            "Pick your Google account. If a browser opens instead, finish there and come back."
                         }
                         Button {
                             label: "Cancel",
