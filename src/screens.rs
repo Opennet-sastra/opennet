@@ -208,6 +208,12 @@ pub fn More() -> Element {
                     IconName::Settings,
                     Route::Settings {},
                 ),
+                (
+                    "About opennet",
+                    "Our promises, plans and website",
+                    IconName::Info,
+                    Route::About {},
+                ),
             ],
         ),
     ];
@@ -308,6 +314,13 @@ pub fn Faculty() -> Element {
 pub fn Settings() -> Element {
     rsx! {
         crate::features::settings::SettingsScreen {}
+    }
+}
+
+#[component]
+pub fn About() -> Element {
+    rsx! {
+        crate::features::about::AboutScreen {}
     }
 }
 
