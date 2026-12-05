@@ -7,10 +7,11 @@ use sastrakit::{
     Error as KitError, ErrorKind, PeriodTimeView, Resource, Sastrakit, SyncOptions, TimetableView,
 };
 
-use super::logic::{normalize_text, title_case};
+use super::logic::{normalize_text, title_case, weekday_of, weekday_short};
 use super::model::{
-    BellSchedule, CalendarDay, ClockTime, Course, LocalDate, LocalDateTime, Owner, PeriodNo,
-    PeriodSlot, RawEntry, Reminder, Timetable, UserEdits, Weekday,
+    BellSchedule, CalendarDay, ClockTime, Course, DayOrder, LabDayPreference, LocalDate,
+    LocalDateTime, NoClassReason, Owner, PeriodNo, PeriodSlot, RawEntry, Reminder, Timetable,
+    UserEdits, Weekday, TEACHING_DAYS,
 };
 
 /// Errors surfaced to the timetable state.
@@ -118,20 +119,39 @@ impl TimetableService {
 
     /// Loads user edits (lab days, overrides, day orders, notes, reminders).
     pub fn load_edits(&self) -> UserEdits {
-        // TODO(timetable edits): local persistence of lab days, overrides, notes.
-        UserEdits::default()
+        // Only the split-batch picks are stored so far (per account); slot
+        // overrides, notes and day-order fixes are not built yet.
+        let lab_days = self
+            .sync
+            .student_id()
+            .and_then(|student| self.sync.store().setting(student, KEY_BATCH).ok().flatten())
+            .map(|raw| decode_picks(&raw))
+            .unwrap_or_default();
+        UserEdits {
+            lab_days,
+            ..UserEdits::default()
+        }
     }
 
-    /// Persists user edits atomically (write temp + rename).
+    /// Persists the user edits that are stored (split-batch picks).
     pub fn save_edits(&self, edits: &UserEdits) -> Result<(), TimetableError> {
-        todo!()
+        let student = self
+            .sync
+            .student_id()
+            .ok_or_else(|| TimetableError::Storage("not signed in".into()))?;
+        self.sync
+            .store()
+            .set_setting(student, KEY_BATCH, &encode_picks(&edits.lab_days))
+            .map_err(|e| TimetableError::Storage(e.to_string()))
     }
 
-    /// Dated day orders from the academic calendar source (holidays,
-    /// exam days, Saturday working orders). Empty until a source exists.
+    /// Dated day orders from the saved academic calendar: holidays and
+    /// no-class days, and working Saturdays with the weekday they follow.
+    /// Empty when no calendar has been saved yet (then Saturdays are off).
     pub fn calendar_days(&self) -> Vec<CalendarDay> {
-        // TODO(academic calendar): dated day orders. Saturdays stay "unknown".
-        Vec::new()
+        crate::features::attendance::semester_progress::service::cached(&self.sync)
+            .map(|cal| calendar_to_days(cal.days.values()))
+            .unwrap_or_default()
     }
 
     /// Replaces all scheduled class reminders with `reminders`.
@@ -144,6 +164,61 @@ impl TimetableService {
     pub fn cancel_reminders(&self) -> Result<(), TimetableError> {
         todo!()
     }
+}
+
+/// Per-account setting holding the split-batch picks: `"Tue:PHY101;Thu:CHE101"`.
+const KEY_BATCH: &str = "timetable.batch";
+
+fn encode_picks(picks: &[LabDayPreference]) -> String {
+    picks
+        .iter()
+        .map(|p| format!("{}:{}", weekday_short(p.day), p.course_code))
+        .collect::<Vec<_>>()
+        .join(";")
+}
+
+fn decode_picks(raw: &str) -> Vec<LabDayPreference> {
+    raw.split(';')
+        .filter_map(|part| {
+            let (day, code) = part.split_once(':')?;
+            let day = TEACHING_DAYS
+                .iter()
+                .copied()
+                .find(|d| weekday_short(*d) == day)?;
+            let code = code.trim();
+            (!code.is_empty()).then(|| LabDayPreference {
+                course_code: code.to_string(),
+                day,
+            })
+        })
+        .collect()
+}
+
+/// Academic-calendar days -> timetable day orders.
+pub fn calendar_to_days<'a>(
+    days: impl Iterator<Item = &'a crate::features::academic_calendar::model::DayEntry>,
+) -> Vec<CalendarDay> {
+    use crate::features::academic_calendar::model::DayKind;
+    days.map(|d| CalendarDay {
+        date: d.date,
+        order: match d.kind {
+            DayKind::Instructional => match d.follows {
+                Some(wd) => DayOrder::Follows(wd),
+                None => match weekday_of(d.date) {
+                    Weekday::Sun => DayOrder::NoClasses(NoClassReason::Sunday),
+                    // A working Saturday without a stated order: Saturday's own grid.
+                    wd => DayOrder::Follows(wd),
+                },
+            },
+            DayKind::Holiday => DayOrder::NoClasses(NoClassReason::Holiday(
+                d.label.clone().unwrap_or_else(|| "Holiday".into()),
+            )),
+            DayKind::NoClasses => DayOrder::NoClasses(NoClassReason::Event(
+                d.label.clone().unwrap_or_else(|| "No classes".into()),
+            )),
+        },
+    })
+    .collect()
 }
 
 /// Reads the device's local date/time (the only clock access in the feature).
@@ -275,6 +350,25 @@ mod tests {
             start_time: None,
             end_time: None,
         }
+    }
+
+    #[test]
+    fn batch_picks_round_trip() {
+        let picks = vec![
+            LabDayPreference {
+                course_code: "PHY101".into(),
+                day: Weekday::Tue,
+            },
+            LabDayPreference {
+                course_code: "CHE101".into(),
+                day: Weekday::Sat,
+            },
+        ];
+        let text = encode_picks(&picks);
+        assert_eq!(text, "Tue:PHY101;Sat:CHE101");
+        assert_eq!(decode_picks(&text), picks);
+        assert!(decode_picks("").is_empty());
+        assert!(decode_picks("Xyz:A;Mon:").is_empty());
     }
 
     #[test]

@@ -255,7 +255,10 @@ impl TimetableState {
 
     /// Saves lab day preferences; persists edits and reschedules reminders.
     pub fn set_lab_days(mut self, service: &TimetableService, prefs: Vec<LabDayPreference>) {
-        todo!()
+        self.edits.write().lab_days = prefs;
+        if let Err(e) = service.save_edits(&self.edits.peek()) {
+            log::warn!("timetable: cannot save the batch choice: {e:?}");
+        }
     }
 
     /// Sets/clears a per-date day order correction.

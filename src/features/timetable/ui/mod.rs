@@ -1,6 +1,7 @@
 //! Timetable UI. Components only: they read `state` and call its actions;
 //! no time logic or IO here. Built on the shared design system in `crate::ui`.
 
+pub mod batch_sheet;
 pub mod class_card;
 pub mod course_note_sheet;
 pub mod day_note;

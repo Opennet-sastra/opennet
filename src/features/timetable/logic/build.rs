@@ -85,12 +85,16 @@ pub fn resolve_day(
                 }),
         )
     };
-    // One class per period: the first non-placeholder entry for that cell.
+    // One class per period. A cell listing several courses (split-batch
+    // labs) shows the one the student's batch attends (`batch::choose_code`).
     let mut classes: Vec<(PeriodNo, ClassInfo)> = Vec::new();
     for p in &bell.periods {
+        let codes = super::batch::cell_codes(entries, order_day, p.no);
+        let wanted = super::batch::choose_code(&codes, order_day, p.no, entries, &edits.lab_days);
         let Some((entry, course)) = entries
             .iter()
             .filter(|e| e.day == order_day && e.period == p.no)
+            .filter(|e| wanted.as_deref() == Some(normalize_text(&e.subject_raw).as_str()))
             .find_map(|e| resolve(&e.subject_raw).map(|c| (e, c)))
         else {
             continue;
@@ -343,7 +347,7 @@ mod tests {
         assert_eq!(w.days[3].weekday, Weekday::Thu);
         assert_eq!(w.days[3].date.day, 3);
         assert!(!w.days[3].slots.is_empty());
-        assert_eq!(w.days[5].order, DayOrder::Unknown);
+        assert!(matches!(w.days[5].order, DayOrder::NoClasses(_)));
         assert!(w.days[5].slots.is_empty());
     }
 

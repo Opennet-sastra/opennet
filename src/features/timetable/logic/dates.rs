@@ -79,9 +79,13 @@ pub fn parse_weekday_label(text: &str) -> Option<Weekday> {
     todo!()
 }
 
+/// Holiday name used for a Saturday the academic calendar doesn't list as a
+/// working day (Saturday classes are rare and always on the calendar).
+pub const SATURDAY_HOLIDAY: &str = "Saturday";
+
 /// Day order for a date. Precedence: user `day_orders` override, then the
 /// calendar source, then the default (weekday follows itself Mon–Fri,
-/// Sunday = no classes, Saturday = `Unknown`). Applies to every date, not
+/// Sunday = no classes, Saturday = holiday). Applies to every date, not
 /// only Saturdays, so weekday holidays are respected too.
 pub fn day_order_for(
     date: LocalDate,
@@ -97,7 +101,7 @@ pub fn day_order_for(
     }
     match weekday_of(date) {
         Weekday::Sun => DayOrder::NoClasses(NoClassReason::Sunday),
-        Weekday::Sat => DayOrder::Unknown,
+        Weekday::Sat => DayOrder::NoClasses(NoClassReason::Holiday(SATURDAY_HOLIDAY.into())),
         wd => DayOrder::Follows(wd),
     }
 }
@@ -136,7 +140,10 @@ mod tests {
     #[test]
     fn day_order_precedence() {
         let date = d(2026, 12, 5); // Saturday
-        assert_eq!(day_order_for(date, &[], &[]), DayOrder::Unknown);
+        assert_eq!(
+            day_order_for(date, &[], &[]),
+            DayOrder::NoClasses(NoClassReason::Holiday(SATURDAY_HOLIDAY.into()))
+        );
         let cal = [CalendarDay {
             date,
             order: DayOrder::Follows(Weekday::Wed),
