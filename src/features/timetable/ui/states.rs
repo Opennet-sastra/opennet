@@ -21,6 +21,7 @@ pub fn TimetableEmpty(on_retry: EventHandler<()>) -> Element {
         EmptyState {
             icon: IconName::Calendar,
             title: "No timetable yet",
+            pull_hint: true,
             message: "The portal has not published a timetable for this semester.",
             action_label: "Retry",
             on_action: move |_| on_retry.call(()),

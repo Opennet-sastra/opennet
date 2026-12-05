@@ -12,6 +12,7 @@ pub fn MarksEmpty(failed: bool, on_retry: EventHandler<()>) -> Element {
             EmptyState {
                 icon: IconName::Alert,
                 title: "Couldn't load marks",
+                pull_hint: true,
                 message: "Check your connection and try again.",
                 tone: Tone::Danger,
                 action_label: "Retry",
@@ -23,6 +24,7 @@ pub fn MarksEmpty(failed: bool, on_retry: EventHandler<()>) -> Element {
             EmptyState {
                 icon: IconName::FileText,
                 title: "No marks yet",
+                pull_hint: true,
                 message: "Internal marks appear here as soon as they are published.",
             }
         }

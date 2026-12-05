@@ -161,6 +161,7 @@ fn Overview(
                 EmptyState {
                     icon: IconName::Award,
                     title: "Couldn't load grades",
+                    pull_hint: true,
                     message: "Check your connection and try again.",
                     tone: Tone::Danger,
                     action_label: "Retry",
@@ -172,6 +173,7 @@ fn Overview(
                 EmptyState {
                     icon: IconName::Award,
                     title: "No grades yet",
+                    pull_hint: true,
                     message: "Results show up here once the portal publishes them. The calculator tab works meanwhile.",
                     action_label: "Refresh",
                     on_action: move |()| on_retry.call(()),

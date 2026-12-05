@@ -72,6 +72,7 @@ pub fn UpdatesScreen() -> Element {
             EmptyState {
                 icon: IconName::Bell,
                 title: if failed { "Couldn't load updates" } else { "No updates yet" },
+                pull_hint: true,
                 message: error().unwrap_or_else(|| "Circulars and news from SASTRA will show here.".into()),
                 tone: if failed { Tone::Danger } else { Tone::Neutral },
                 action_label: "Retry",

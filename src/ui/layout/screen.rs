@@ -2,6 +2,11 @@
 
 use dioxus::prelude::*;
 
+/// Whether the enclosing `Screen` has pull-to-refresh; `EmptyState` reads it
+/// to show its "Pull down to refresh" hint only where pulling works.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct PullRefreshAvailable(pub bool);
+
 /// Full-height column on `bg`:
 /// - `header`: usually a `TopBar`; stays fixed while content scrolls, and
 ///   gets a `surface` fill + hairline once the body is scrolled.
@@ -22,6 +27,11 @@ pub fn Screen(
     children: Element,
 ) -> Element {
     let mut scrolled = use_signal(|| false);
+    let available = PullRefreshAvailable(scroll && on_refresh.is_some());
+    let mut pull = use_context_provider(|| Signal::new(available));
+    if *pull.peek() != available {
+        pull.set(available);
+    }
     let header_class = if scrolled() {
         "ui-screen__header ui-screen__header--scrolled"
     } else {
