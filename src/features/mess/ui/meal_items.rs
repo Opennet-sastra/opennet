@@ -22,18 +22,18 @@ fn dot(diet: Diet) -> Option<&'static str> {
 pub fn MealItems(items: Vec<MenuItem>, limit: Option<usize>) -> Element {
     if items.is_empty() {
         return rsx! {
-            Text { variant: TextVariant::Caption, muted: true, "Not listed" }
+            Text { variant: TextVariant::Body, muted: true, "Not listed" }
         };
     }
     let shown = limit.unwrap_or(items.len()).min(items.len());
     let more = items.len() - shown;
-    let pill = "display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:var(--radius-full);background:var(--c-surface);color:var(--c-text);font-size:var(--fs-sm);line-height:1.3";
+    let pill = "display:inline-flex;align-items:center;gap:6px;padding:7px 13px;border-radius:var(--radius-full);background:var(--c-surface);color:var(--c-text);font-size:17px;font-weight:500;line-height:1.35";
     rsx! {
         div { style: "display:flex;flex-wrap:wrap;gap:{Space::Xs.var()}",
             for (i, item) in items.into_iter().take(shown).enumerate() {
                 span { key: "{i}", style: "{pill}",
                     if let Some(color) = dot(item.diet) {
-                        span { style: "width:8px;height:8px;border-radius:50%;background:{color};flex:none" }
+                        span { style: "width:10px;height:10px;border-radius:50%;background:{color};flex:none" }
                     }
                     "{item.name}"
                 }

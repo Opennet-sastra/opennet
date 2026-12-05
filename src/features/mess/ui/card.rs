@@ -68,7 +68,7 @@ pub fn MessCard() -> Element {
             }
         }
     };
-    let selected = state.prefs.read().mess_override.clone();
+    let selected = state.active_override();
     rsx! {
         {body}
         MessPickerSheet {
@@ -102,10 +102,10 @@ fn ReadyBody(view: MessCardView) -> Element {
                 Text { variant: TextVariant::Heading, "{title}" }
                 PhaseBadge { phase: view.phase, start: view.slot.window.start }
             }
-            Text { variant: TextVariant::Caption, "{meta}" }
+            Text { variant: TextVariant::Body, muted: true, "{meta}" }
             MealItems { items: view.items.clone(), limit: Some(6) }
             if let Some(special) = view.special.clone() {
-                Text { variant: TextVariant::Caption, tone: Tone::Primary, "Special: {special}" }
+                Text { variant: TextVariant::Body, tone: Tone::Primary, "Special: {special}" }
             }
         }
     }

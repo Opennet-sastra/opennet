@@ -58,6 +58,11 @@ impl DetailsState {
         self.details.read().clone()
     }
 
+    /// The stated gender (`None` until answered).
+    pub fn gender(&self) -> Option<super::model::Gender> {
+        self.details.read().as_ref().and_then(|d| d.gender)
+    }
+
     pub fn editing(&self) -> bool {
         *self.editing.read()
     }

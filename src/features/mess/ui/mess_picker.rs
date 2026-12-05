@@ -7,8 +7,9 @@ use crate::features::mess::state::use_mess;
 use crate::ui::theme::Space;
 use crate::ui::{Card, ListRow, Sheet, Stack, Text, TextVariant};
 
-/// One `ListRow` per directory entry, check on `selected`, plus "Use my
-/// hostel's mess" (clears the override). Calls `MessState::choose_mess`.
+/// One `ListRow` per directory entry, check on `selected`, plus "Automatic"
+/// (clears the hand pick: the mess follows the gender in your details, else
+/// the portal hostel). Calls `MessState::choose_mess`.
 #[component]
 pub fn MessPickerSheet(
     open: bool,
@@ -18,6 +19,18 @@ pub fn MessPickerSheet(
 ) -> Element {
     let state = use_mess();
     let has_portal = state.portal_hostel.read().is_some();
+    let has_gender = matches!(
+        state.details.gender(),
+        Some(
+            crate::features::student_details::model::Gender::Male
+                | crate::features::student_details::model::Gender::Female
+        )
+    );
+    let auto_subtitle = if has_gender {
+        "From the gender in your details (Settings)"
+    } else {
+        "From your hostel details on the portal"
+    };
     rsx! {
         Sheet { open, on_close, title: "Choose your mess",
             Stack { gap: Space::Md,
@@ -42,10 +55,10 @@ pub fn MessPickerSheet(
                             }
                         }
                     }
-                    if has_portal {
+                    if has_portal || has_gender {
                         ListRow {
-                            title: "Use my hostel's mess",
-                            subtitle: "From your hostel details on the portal",
+                            title: "Automatic",
+                            subtitle: auto_subtitle,
                             value: if selected.is_none() { Some("Selected".to_string()) } else { None },
                             onclick: move |_| {
                                 state.choose_mess(None);

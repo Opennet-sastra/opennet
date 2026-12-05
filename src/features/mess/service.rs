@@ -15,8 +15,8 @@ use crate::core::supabase::http;
 use crate::features::academic_calendar::service::supabase::SupabaseConfig;
 use crate::features::mess::logic::default_directory;
 use crate::features::mess::model::{
-    ClockTime, DayMenu, Diet, LocalDate, Meal, MealKind, MealTimings, MealWindow, MenuItem, MessId,
-    MessInfo, MessMenu, MessPrefs, RemoteAnchors, UserPin, WeekAnchor, WeekParity, Weekday,
+    ClockTime, DayMenu, Diet, Gender, LocalDate, Meal, MealKind, MealTimings, MealWindow, MenuItem,
+    MessId, MessInfo, MessMenu, MessPrefs, RemoteAnchors, UserPin, WeekAnchor, WeekParity, Weekday,
 };
 use crate::features::timetable::logic::weekday_of;
 
@@ -419,7 +419,59 @@ fn date_text(d: LocalDate) -> String {
     format!("{:04}-{:02}-{:02}", d.year, d.month, d.day)
 }
 
-/// Load persisted prefs (default when missing or unreadable).
+/// Per-account setting holding the hand-picked mess: `"<mess id>|<gender key>"`.
+const KEY_OVERRIDE: &str = "mess.override";
+
+/// `"girls_mess|female"` -> (mess, gender it was picked under). Empty = none.
+fn parse_override(raw: &str) -> (Option<MessId>, Option<Gender>) {
+    let (id, gender) = raw.split_once('|').unwrap_or((raw, ""));
+    let id = id.trim();
+    if id.is_empty() {
+        return (None, None);
+    }
+    (
+        Some(MessId(id.to_string())),
+        Gender::from_key(gender.trim()),
+    )
+}
+
+fn override_text(mess: Option<&MessId>, gender: Option<Gender>) -> String {
+    mess.map(|m| format!("{}|{}", m.0, gender.map_or("", Gender::key)))
+        .unwrap_or_default()
+}
+
+/// The signed-in student's hand-picked mess and the gender it was picked
+/// under (`(None, None)` when there is none or no one is signed in).
+pub fn load_override(kit: &sastrakit::Sastrakit) -> (Option<MessId>, Option<Gender>) {
+    let Some(student) = kit.student_id() else {
+        return (None, None);
+    };
+    match kit.store().setting(student, KEY_OVERRIDE) {
+        Ok(Some(raw)) => parse_override(&raw),
+        Ok(None) => (None, None),
+        Err(e) => {
+            log::warn!("mess: cannot read the chosen mess: {e}");
+            (None, None)
+        }
+    }
+}
+
+/// Saves (or with `mess: None`, clears) the signed-in student's hand-picked mess.
+pub fn save_override(
+    kit: &sastrakit::Sastrakit,
+    mess: Option<&MessId>,
+    gender: Option<Gender>,
+) -> Result<(), MessError> {
+    let student = kit
+        .student_id()
+        .ok_or_else(|| MessError::Storage("not signed in".into()))?;
+    kit.store()
+        .set_setting(student, KEY_OVERRIDE, &override_text(mess, gender))
+        .map_err(|e| MessError::Storage(e.to_string()))
+}
+
+/// Load persisted device prefs (the week pin; default when missing or
+/// unreadable). The hand-picked mess is per account: see `load_override`.
 pub fn load_prefs() -> MessPrefs {
     let Some(dto) = cache_dir()
         .and_then(|d| std::fs::read_to_string(d.join("prefs.json")).ok())
@@ -436,8 +488,11 @@ pub fn load_prefs() -> MessPrefs {
             set_on: parse_date(&p.set_on)?,
         })
     });
+    // `dto.mess_override` is the old device-wide choice; it is ignored so one
+    // account's pick never leaks into another (gender now picks the default).
     MessPrefs {
-        mess_override: dto.mess_override.map(MessId),
+        mess_override: None,
+        override_gender: None,
         pin,
     }
 }
@@ -445,7 +500,7 @@ pub fn load_prefs() -> MessPrefs {
 /// Persist prefs atomically.
 pub fn save_prefs(prefs: &MessPrefs) -> Result<(), MessError> {
     let dto = PrefsDto {
-        mess_override: prefs.mess_override.as_ref().map(|m| m.0.clone()),
+        mess_override: None,
         pin: prefs.pin.map(|p| PinDto {
             monday: date_text(p.anchor.monday),
             parity: match p.anchor.parity {
@@ -477,6 +532,20 @@ pub fn now_ist() -> crate::features::mess::model::LocalDateTime {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn override_round_trips() {
+        let id = MessId("girls_mess".into());
+        let text = override_text(Some(&id), Some(Gender::Female));
+        assert_eq!(text, "girls_mess|female");
+        assert_eq!(
+            parse_override(&text),
+            (Some(id.clone()), Some(Gender::Female))
+        );
+        assert_eq!(parse_override("girls_mess|"), (Some(id), None));
+        assert_eq!(parse_override(""), (None, None));
+        assert_eq!(override_text(None, Some(Gender::Male)), "");
+    }
 
     fn bundle(anchor_monday: &str, drop_day: Option<u8>) -> String {
         let timings = r#"{"regular":{"breakfast":["07:00","08:45"],"lunch":["11:45","14:00"],"snacks":["17:30","18:30"],"dinner":["19:15","20:45"]},"holiday":{"breakfast":["08:00","10:00"],"lunch":["11:45","14:00"],"snacks":["17:30","18:30"],"dinner":["19:15","20:45"]}}"#;

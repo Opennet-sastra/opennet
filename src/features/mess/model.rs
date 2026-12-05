@@ -1,6 +1,7 @@
 //! Plain data types for the mess menu. No IO, no Dioxus, no clock.
 //! Dates and times reuse the timetable primitives and are IST wall-clock.
 
+pub use crate::features::student_details::model::Gender;
 pub use crate::features::timetable::model::{ClockTime, LocalDate, LocalDateTime, Weekday};
 
 mod view;
@@ -131,7 +132,12 @@ pub struct MessMenu {
 /// Persisted user choices.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct MessPrefs {
-    /// Overrides the portal-derived mess (also how day scholars opt in).
+    /// Mess picked by hand (also how day scholars opt in). Stored per
+    /// account, and only honoured while the gender it was picked under is
+    /// still the gender in the student's details.
     pub mess_override: Option<MessId>,
+    /// Gender in the student's details when `mess_override` was picked.
+    pub override_gender: Option<Gender>,
+    /// Campus-wide week parity pin (per device).
     pub pin: Option<UserPin>,
 }
