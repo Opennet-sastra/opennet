@@ -22,7 +22,7 @@ use crate::features::attendance::semester_progress::service as semester_service;
 use crate::features::attendance::service::{self, AttendanceError};
 use crate::features::auth::use_auth;
 use crate::ui::layout::{Screen, TopBar};
-use crate::ui::primitives::{Card, EmptyState, IconName, Skeleton, Stack};
+use crate::ui::primitives::{Button, ButtonVariant, Card, EmptyState, IconName, Skeleton, Stack};
 use crate::ui::theme::{Space, Tone};
 
 /// "03 Dec, 14:05" in local time.
@@ -37,7 +37,8 @@ fn when(unix: i64) -> String {
     )
 }
 
-/// Layout: stale Banner -> SummaryCard -> BunkCard -> ViewModeToggle ->
+/// Layout: stale Banner -> SummaryCard -> "Bunk planner" toggle (BunkCard
+/// hidden until revealed) -> ViewModeToggle ->
 /// CourseList | Hour-wise EmptyState.
 /// States: Loading (Skeleton), Ready, stale (content + warning Banner),
 /// Failed with no cache (EmptyState + Retry), no rows (EmptyState).
@@ -56,6 +57,7 @@ pub fn AttendanceScreen() -> Element {
     let mut custom_hours = use_signal(bunk_service::load_daily_hours);
     let mut correction = use_signal(WorkingDayCorrection::default);
     let mut sheet = use_signal(|| None::<PlannerSheet>);
+    let mut show_bunk = use_signal(|| false);
     let mut set_planner = move |inputs: Option<PlannerInputs>| {
         if let Some(i) = &inputs {
             correction.set(bunk_service::load_corrections(&i.bounds));
@@ -185,6 +187,7 @@ pub fn AttendanceScreen() -> Element {
             EmptyState {
                 icon: IconName::Chart,
                 title,
+                pull_hint: true,
                 message,
                 tone,
                 action_label: "Retry",
@@ -196,13 +199,22 @@ pub fn AttendanceScreen() -> Element {
             Stack { gap: Space::Md,
                 AttendanceBanners { stale_since: stale_since(), on_retry: move |()| load(true) }
                 SummaryCard { summary, target, semester: semester() }
-                BunkCard {
-                    summary,
-                    target,
-                    plan,
-                    ready: inputs.is_some(),
-                    on_adjust: move |()| sheet.set(Some(PlannerSheet::Hours)),
-                    on_recalibrate: move |()| sheet.set(Some(PlannerSheet::Recalibrate)),
+                Button {
+                    label: if show_bunk() { "Hide bunk planner" } else { "Show bunk planner" },
+                    icon: if show_bunk() { IconName::Close } else { IconName::Calendar },
+                    variant: ButtonVariant::Secondary,
+                    full_width: true,
+                    onclick: move |_| show_bunk.toggle(),
+                }
+                if show_bunk() {
+                    BunkCard {
+                        summary,
+                        target,
+                        plan,
+                        ready: inputs.is_some(),
+                        on_adjust: move |()| sheet.set(Some(PlannerSheet::Hours)),
+                        on_recalibrate: move |()| sheet.set(Some(PlannerSheet::Recalibrate)),
+                    }
                 }
                 ViewModeToggle { mode: mode(), onchange: move |m| mode.set(m) }
                 if mode() == ViewMode::Coursewise {
