@@ -6,10 +6,12 @@
 // Working features (wired into the app today).
 pub mod about;
 pub mod account;
+pub mod app_update;
 pub mod auth;
 pub mod campus_map;
 pub mod courses;
 pub mod faculty;
+pub mod share;
 pub mod student_details;
 pub mod updates;
 

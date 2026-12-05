@@ -9,7 +9,10 @@ use crate::ui::theme::Space;
 use crate::ui::{Button, ButtonVariant, Card, Icon, IconName, Section, Stack, Text, TextVariant};
 
 /// The official website, opened by the button at the bottom.
-pub const WEBSITE_URL: &str = "https://github.com/Opennet-sastra/opennet";
+pub const WEBSITE_URL: &str = "https://opennet.punith.tech";
+
+/// Source code and releases.
+pub const SOURCE_URL: &str = "https://github.com/Opennet-sastra/opennet";
 
 const TAGLINE: &str = "An open-source student app for SASTRA, built by students.";
 
@@ -78,6 +81,24 @@ pub fn AboutScreen() -> Element {
                     },
                 }
                 Text { variant: TextVariant::Caption, muted: true, "{WEBSITE_URL}" }
+                Button {
+                    label: "Share opennet with friends",
+                    icon: IconName::Users,
+                    variant: ButtonVariant::Secondary,
+                    full_width: true,
+                    onclick: move |_| { navigator().push(crate::ui::layout::Route::Share {}); },
+                }
+                Button {
+                    label: "Source code on GitHub",
+                    icon: IconName::Book,
+                    variant: ButtonVariant::Ghost,
+                    full_width: true,
+                    onclick: move |_| {
+                        if let Err(e) = webbrowser::open(SOURCE_URL) {
+                            log::warn!("about: cannot open the source page: {e}");
+                        }
+                    },
+                }
             }
         }
     }

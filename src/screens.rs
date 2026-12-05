@@ -209,6 +209,12 @@ pub fn More() -> Element {
                     Route::Settings {},
                 ),
                 (
+                    "Share opennet",
+                    "QR code and links for friends",
+                    IconName::Users,
+                    Route::Share {},
+                ),
+                (
                     "About opennet",
                     "Our promises, plans and website",
                     IconName::Info,
@@ -314,6 +320,13 @@ pub fn Faculty() -> Element {
 pub fn Settings() -> Element {
     rsx! {
         crate::features::settings::SettingsScreen {}
+    }
+}
+
+#[component]
+pub fn Share() -> Element {
+    rsx! {
+        crate::features::share::ShareScreen {}
     }
 }
 
