@@ -95,6 +95,7 @@ fn HomeContent(refreshing: bool, on_refresh: EventHandler<()>) -> Element {
                 open: accounts_open(),
                 on_close: move |()| accounts_open.set(false),
             }
+            crate::features::app_update::UpdateBanner {}
             if kit.is_none() {
                 Banner {
                     tone: Tone::Warning,
