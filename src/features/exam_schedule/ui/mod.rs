@@ -1,14 +1,11 @@
-//! Exam schedule UI. Built from `crate::ui` pieces and `crate::ui::DataTable`;
-//! components read `state::use_exam_schedule()` instead of prop-drilling.
+//! Exam schedule UI: countdown hero, Upcoming/Past tabs and a date timeline.
+//! Components read `state::use_exam_schedule()` instead of prop-drilling.
 
 pub mod banners; // stale / session-expired notices
-pub mod cells; // date, time, course, countdown cell renderers
-pub mod columns; // DataTable column definitions + responsive rules
-pub mod next_card; // "Next exam" summary above the table
+pub mod cells; // kind tone, venue text, countdown badge
+pub mod hero; // "Next exam · 8 days" countdown card
 pub mod screen; // ExamScheduleScreen
-pub mod table; // DataTable wiring: groups, sticky headers, row tones
-pub mod toolbar; // group-by tabs + "Show past (n)" toggle
+pub mod timeline; // date blocks with exam cards
+pub mod toolbar; // Upcoming / Past tabs
 
 pub use screen::ExamScheduleScreen;
-
-// Current working views (raw portal data), used until `screen` is implemented.

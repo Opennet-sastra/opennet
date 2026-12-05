@@ -1,11 +1,11 @@
 //! Screen scaffold: TopBar (back, "Updating…" subtitle), pull-to-refresh,
-//! state switch (skeleton / empty / error / table).
+//! state switch (skeleton / empty / error / hero + tabs + timeline).
 
 use dioxus::prelude::*;
 
 use super::banners::ExamBanners;
-use super::next_card::NextExamCard;
-use super::table::{ExamTable, ScrollTarget};
+use super::hero::NextExamHero;
+use super::timeline::{ExamTimeline, CSS};
 use super::toolbar::ExamToolbar;
 use crate::features::exam_schedule::service::ExamScheduleError;
 use crate::features::exam_schedule::state::{refresh, use_exam_schedule_provider, LoadState};
@@ -16,8 +16,6 @@ use crate::ui::{EmptyState, IconName, Space, Stack, Tone};
 #[component]
 pub fn ExamScheduleScreen() -> Element {
     let (state, derived) = use_exam_schedule_provider();
-    let scroll = use_signal(|| None::<String>);
-    use_context_provider(|| ScrollTarget(scroll));
 
     let load = (state.load)();
     let refreshing = (state.refreshing)();
@@ -27,7 +25,7 @@ pub fn ExamScheduleScreen() -> Element {
     let upcoming = total - past;
 
     let body = match load {
-        LoadState::Loading => rsx! { ExamTable {} },
+        LoadState::Loading => rsx! { ExamTimeline {} },
         LoadState::Failed(err) => {
             let (title, message, label, login) = match err {
                 ExamScheduleError::NoSession => (
@@ -55,6 +53,7 @@ pub fn ExamScheduleScreen() -> Element {
                     title,
                     message,
                     tone: Tone::Danger,
+                    pull_hint: !login,
                     action_label: label,
                     on_action: move |()| {
                         if login {
@@ -70,6 +69,7 @@ pub fn ExamScheduleScreen() -> Element {
             EmptyState {
                 icon: IconName::Calendar,
                 title: "No exams scheduled",
+                pull_hint: true,
                 message: "Dates appear here as soon as the portal publishes them.",
             }
         },
@@ -85,9 +85,11 @@ pub fn ExamScheduleScreen() -> Element {
         LoadState::Ready => rsx! {
             Stack { gap: Space::Md,
                 ExamBanners {}
-                NextExamCard {}
+                if !show_past() {
+                    NextExamHero {}
+                }
                 ExamToolbar {}
-                ExamTable {}
+                ExamTimeline {}
             }
         },
     };
@@ -105,6 +107,7 @@ pub fn ExamScheduleScreen() -> Element {
             on_refresh: move |()| {
                 spawn(refresh(state));
             },
+            style { "{CSS}" }
             {body}
         }
     }
