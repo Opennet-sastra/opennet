@@ -3,7 +3,8 @@
 use dioxus::prelude::*;
 
 use super::day_cell::DayCellView;
-use crate::features::academic_calendar::model::{LocalDate, MonthGrid};
+use super::tone::{day_kind_label, day_kind_tone};
+use crate::features::academic_calendar::model::{DayKind, LocalDate, MonthGrid};
 use crate::ui::theme::Space;
 use crate::ui::{Card, Grid};
 
@@ -60,6 +61,14 @@ pub fn MonthGridView(
                                 on_select,
                             }
                         }
+                    }
+                }
+            }
+            div { class: "cal-legend",
+                for kind in [DayKind::Instructional, DayKind::Holiday, DayKind::NoClasses] {
+                    span { key: "{kind:?}", class: "cal-legend__item",
+                        span { class: "cal-legend__swatch cal-day--{day_kind_tone(kind).class()}" }
+                        "{day_kind_label(kind)}"
                     }
                 }
             }

@@ -1,6 +1,6 @@
 [package]
 name = "opennet"
-version = "0.1.4"
+version = "0.1.5"
 edition = "2021"
 license = "MIT OR Apache-2.0"
 description = "Open-source SASTRA student app built on sastrakit."
@@ -31,6 +31,8 @@ webbrowser = "1"
 log = "0.4"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# QR code (SVG) of the app download link on the Share screen. Pure Rust, no image deps.
+qrcode = { version = "0.14", default-features = false, features = ["svg"] }
 # Timer for the map's route replay and the sastrakit event channel; already in the tree via dioxus-desktop's runtime.
 tokio = { version = "1", default-features = false, features = ["time", "sync"] }
 

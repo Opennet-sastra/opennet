@@ -60,6 +60,7 @@ pub fn CoursesScreen() -> Element {
             EmptyState {
                 icon: IconName::Book,
                 title: if failed { "Couldn't load courses" } else { "No courses yet" },
+                pull_hint: true,
                 message: error().unwrap_or_else(|| "Your registered courses will show here once they are synced.".into()),
                 tone: if failed { Tone::Danger } else { Tone::Neutral },
                 action_label: "Retry",

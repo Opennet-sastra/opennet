@@ -78,6 +78,7 @@ pub fn SyllabusScreen() -> Element {
             EmptyState {
                 icon: IconName::Book,
                 title: "Couldn't load syllabi",
+                pull_hint: true,
                 message: format!("Connect once to download syllabi. ({e:?})"),
                 tone: Tone::Danger,
                 action_label: "Retry",
@@ -90,6 +91,7 @@ pub fn SyllabusScreen() -> Element {
                     EmptyState {
                         icon: IconName::Book,
                         title: "No syllabus listed",
+                        pull_hint: true,
                         message: "The portal hasn't published syllabi for this semester yet.",
                         action_label: "Refresh",
                         on_action: move |()| state.refresh(),

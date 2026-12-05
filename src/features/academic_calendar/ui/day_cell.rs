@@ -6,7 +6,6 @@ use super::tone::{category_tone, day_kind_tone};
 use crate::features::academic_calendar::logic::format::{month_name, weekday_name};
 use crate::features::academic_calendar::model::{DayCell, DayKind, LocalDate};
 use crate::features::timetable::logic::weekday_short;
-use crate::ui::Tone;
 
 /// Screen-reader text: "14 January, holiday, has a note".
 fn aria_label(cell: &DayCell) -> String {
@@ -40,11 +39,8 @@ pub fn DayCellView(cell: DayCell, on_select: EventHandler<LocalDate>) -> Element
         class.push_str(" cal-day--out");
     }
     if let Some(kind) = cell.kind {
-        let tone = day_kind_tone(kind);
-        if tone != Tone::Neutral {
-            class.push_str(" cal-day--");
-            class.push_str(tone.class());
-        }
+        class.push_str(" cal-day--");
+        class.push_str(day_kind_tone(kind).class());
     }
     if cell.is_today {
         class.push_str(" cal-day--today");

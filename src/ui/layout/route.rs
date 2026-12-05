@@ -62,6 +62,10 @@ pub enum Route {
         Friends {},
         #[route("/settings")]
         Settings {},
+        #[route("/about")]
+        About {},
+        #[route("/share")]
+        Share {},
         #[route("/settings/sync-status")]
         SyncStatus {},
     #[end_layout]
@@ -103,6 +107,8 @@ impl Route {
             | Self::Calendar {}
             | Self::Friends {}
             | Self::Settings {}
+            | Self::About {}
+            | Self::Share {}
             | Self::SyncStatus {} => Some(AppTab::More),
         }
     }

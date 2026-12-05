@@ -15,13 +15,23 @@ pub fn category_tone(category: EventCategory) -> Tone {
     }
 }
 
-/// Day-number tint: Holiday = Info, NoClasses = Warning,
-/// Instructional = Neutral.
+/// Day colour, chosen so class days and days off never look alike:
+/// Instructional = Success (green), Holiday = Danger (red),
+/// NoClasses = Warning (amber: CIA days, fests, between semesters).
 pub fn day_kind_tone(kind: DayKind) -> Tone {
     match kind {
-        DayKind::Holiday => Tone::Info,
+        DayKind::Holiday => Tone::Danger,
         DayKind::NoClasses => Tone::Warning,
-        DayKind::Instructional => Tone::Neutral,
+        DayKind::Instructional => Tone::Success,
+    }
+}
+
+/// Legend text for a day kind.
+pub fn day_kind_label(kind: DayKind) -> &'static str {
+    match kind {
+        DayKind::Instructional => "Class day",
+        DayKind::Holiday => "Holiday",
+        DayKind::NoClasses => "No classes",
     }
 }
 
@@ -47,7 +57,8 @@ mod tests {
         assert_eq!(category_tone(EventCategory::Deadline), Tone::Warning);
         assert_eq!(category_tone(EventCategory::Academic), Tone::Primary);
         assert_eq!(category_tone(EventCategory::Notice), Tone::Neutral);
+        assert_eq!(day_kind_tone(DayKind::Holiday), Tone::Danger);
         assert_eq!(day_kind_tone(DayKind::NoClasses), Tone::Warning);
-        assert_eq!(day_kind_tone(DayKind::Instructional), Tone::Neutral);
+        assert_eq!(day_kind_tone(DayKind::Instructional), Tone::Success);
     }
 }

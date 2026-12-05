@@ -1,8 +1,11 @@
 //! Google sign-in through Supabase Auth, the stored session and the profile.
 //!
-//! Sign-in opens the system browser and catches the redirect on a one-shot
-//! HTTP listener at `127.0.0.1:<random port>` (RFC 8252 loopback redirect).
-//! That works the same on desktop and Android, with no deep-link setup.
+//! On Android, sign-in shows Google's own account sheet over the app
+//! (Credential Manager via the `OpennetAndroid` `WebView` bridge in
+//! `android/MainActivity.kt`) and trades the ID token for a session.
+//! Elsewhere, or if that fails, it opens the system browser and catches the
+//! redirect on a one-shot HTTP listener at `127.0.0.1:<random port>`
+//! (RFC 8252 loopback redirect).
 
 use std::io::{ErrorKind, Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -44,10 +47,91 @@ fn now() -> i64 {
 
 // ── Sign-in ──────────────────────────────────────────────────────────────────
 
-/// Opens Google sign-in in the browser and waits (up to 5 minutes) for it to
-/// come back, then exchanges the code for a session.
+/// Google's "Web" OAuth client (the one Supabase's Google provider uses),
+/// compiled in from `.cargo/config.toml`. `None` disables the native sheet.
+fn web_client_id() -> Option<&'static str> {
+    option_env!("GOOGLE_WEB_CLIENT_ID")
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+}
+
+/// Asks the Android bridge (`android/MainActivity.kt`) for a Google ID token.
+/// Off Android the bridge is missing and this answers `Unavailable` at once.
+async fn native_id_token(client_id: &str, hashed_nonce: &str) -> logic::NativeReply {
+    let args = serde_json::json!([client_id, hashed_nonce]).to_string();
+    let mut eval = dioxus::prelude::document::eval(&format!(
+        "const [cid, nonce] = {args};
+         const bridge = window.OpennetAndroid;
+         if (!bridge || !bridge.googleSignIn) {{
+           dioxus.send(JSON.stringify({{ error: 'unavailable' }}));
+         }} else {{
+           const reply = await new Promise((resolve) => {{
+             window.__opennetGoogle = resolve;
+             try {{ bridge.googleSignIn(cid, nonce); }}
+             catch (e) {{ resolve(JSON.stringify({{ error: String(e) }})); }}
+           }});
+           window.__opennetGoogle = null;
+           dioxus.send(reply);
+         }}"
+    ));
+    match tokio::time::timeout(SIGN_IN_TIMEOUT, eval.recv::<String>()).await {
+        Ok(Ok(json)) => logic::parse_native_reply(&json),
+        Ok(Err(e)) => logic::NativeReply::Failed(format!("{e:?}")),
+        Err(_) => logic::NativeReply::Failed("Timed out waiting for Google.".into()),
+    }
+}
+
+/// Trades a Google ID token for a Supabase session (`grant_type=id_token`).
+async fn session_from_id_token(
+    cfg: &SupabaseConfig,
+    id_token: &str,
+    raw_nonce: &str,
+) -> Result<Session, String> {
+    let response = http()
+        .post(format!("{}/auth/v1/token?grant_type=id_token", cfg.url))
+        .header("apikey", &cfg.anon_key)
+        .json(&serde_json::json!({
+            "provider": "google",
+            "id_token": id_token,
+            "nonce": raw_nonce,
+        }))
+        .send()
+        .await
+        .map_err(|e| format!("Could not reach Supabase: {e}"))?;
+    session_from(response).await.map_err(|e| e.message())
+}
+
+/// Google sign-in. On Android this first shows Google's own account sheet
+/// over the app (Credential Manager through the `OpennetAndroid` bridge);
+/// when that is unavailable or not set up it falls back to the browser flow.
 pub async fn sign_in_with_google() -> Result<Session, String> {
     let cfg = config()?;
+    if let Some(client_id) = web_client_id() {
+        let mut random = [0u8; 32];
+        getrandom::getrandom(&mut random).map_err(|e| format!("No secure random source: {e}"))?;
+        let raw_nonce = logic::verifier_from(random);
+        match native_id_token(client_id, &logic::hashed_nonce(&raw_nonce)).await {
+            logic::NativeReply::IdToken(token) => {
+                let session = session_from_id_token(&cfg, &token, &raw_nonce).await?;
+                save_session(&session);
+                return Ok(session);
+            }
+            logic::NativeReply::Cancelled => return Err("Sign-in cancelled.".to_owned()),
+            logic::NativeReply::Unavailable => {}
+            logic::NativeReply::NoAccount => {
+                log::info!("account: no Google account on the phone; using the browser");
+            }
+            logic::NativeReply::Failed(why) => {
+                log::warn!("account: native Google sign-in failed ({why}); using the browser");
+            }
+        }
+    }
+    sign_in_with_browser(&cfg).await
+}
+
+/// Opens Google sign-in in the browser and waits (up to 5 minutes) for it to
+/// come back, then exchanges the code for a session.
+async fn sign_in_with_browser(cfg: &SupabaseConfig) -> Result<Session, String> {
     let mut random = [0u8; 32];
     getrandom::getrandom(&mut random).map_err(|e| format!("No secure random source: {e}"))?;
     let verifier = logic::verifier_from(random);

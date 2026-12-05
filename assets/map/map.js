@@ -602,8 +602,9 @@ window.opennetMap = (() => {
       style: style(geo, theme),
       bounds: b,
       fitBoundsOptions: { padding: 12 },
-      // Keep the camera on the campus: a little slack past the boundary, no further.
-      maxBounds: [[b[0][0] - 0.003, b[0][1] - 0.003], [b[1][0] + 0.003, b[1][1] + 0.003]],
+      // The view never leaves the map boundary: no slack past the edge, and
+      // MapLibre also stops zooming out once the boundary fills the screen.
+      maxBounds: b,
       minZoom: 14.5,
       maxZoom: 20.5,
       pitch: 35,

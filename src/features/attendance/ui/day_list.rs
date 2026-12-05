@@ -28,6 +28,7 @@ pub fn DayList(days: Vec<DayRecord>) -> Element {
             EmptyState {
                 icon: IconName::Clock,
                 title: "No hour-wise attendance yet",
+                pull_hint: true,
                 message: "Nothing has been marked on the portal this semester.",
             }
         };

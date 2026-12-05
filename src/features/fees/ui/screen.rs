@@ -124,6 +124,7 @@ pub fn FeesScreen() -> Element {
                 EmptyState {
                     icon: IconName::FileText,
                     title: "No fee details yet",
+                    pull_hint: true,
                     message: "Nothing has been posted for your account.",
                     action_label: "Refresh",
                     on_action: move |()| {

@@ -3,7 +3,6 @@
 
 use dioxus::prelude::*;
 
-use super::meal_items::MealItems;
 use crate::features::mess::logic::{
     current_or_next, day_menu, format_window, parity_on, uses_holiday_timing, week_dates,
     windows_for,
@@ -11,6 +10,7 @@ use crate::features::mess::logic::{
 use crate::features::mess::model::{
     AnchorSource, DayMenu, LocalDate, MealPhase, MealTimings, WeekParity,
 };
+use crate::features::mess::model::{Diet, MenuItem};
 use crate::features::mess::state::use_mess;
 use crate::features::timetable::logic::{add_days, weekday_of, weekday_short};
 use crate::ui::theme::Space;
@@ -29,6 +29,27 @@ fn short(d: LocalDate) -> String {
         .copied()
         .unwrap_or("");
     format!("{} {month}", d.day)
+}
+
+const WEEKDAY_NAMES: [&str; 7] = [
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+    "Sunday",
+];
+
+/// "Tuesday, 9 Dec".
+fn long(d: LocalDate) -> String {
+    let idx = crate::features::timetable::logic::weekday_short(weekday_of(d));
+    let name = WEEKDAY_NAMES
+        .iter()
+        .find(|n| n.starts_with(idx))
+        .copied()
+        .unwrap_or(idx);
+    format!("{name}, {}", short(d))
 }
 
 fn key(d: LocalDate) -> String {
@@ -63,13 +84,6 @@ fn WeekSheetBody(opened: LocalDate) -> Element {
     let anchors = menu.anchors.clone();
     let (parity, source) = parity_on(date, prefs.pin.as_ref(), anchors.as_ref());
     let days = week_dates(date);
-    let tabs: Vec<TabItem> = days
-        .iter()
-        .map(|d| TabItem {
-            key: key(*d),
-            label: format!("{} {}", weekday_short(weekday_of(*d)), d.day),
-        })
-        .collect();
     let day = day_menu(&menu, parity, weekday_of(date)).cloned();
     let subtitle = format!("Week of {} · {}", short(days[0]), parity.label());
     rsx! {
@@ -77,6 +91,7 @@ fn WeekSheetBody(opened: LocalDate) -> Element {
             open: true,
             on_close: move |()| state.sheet.set(None),
             title: format!("Mess menu · {name}"),
+            style { "{CSS}" }
             Stack { gap: Space::Md,
                 Stack { axis: Axis::Horizontal, align: Align::Between, gap: Space::Sm,
                     Button {
@@ -85,7 +100,7 @@ fn WeekSheetBody(opened: LocalDate) -> Element {
                         variant: ButtonVariant::Ghost,
                         onclick: move |_| shown.set(add_days(date, -7)),
                     }
-                    Text { variant: TextVariant::Body, "{subtitle}" }
+                    Text { variant: TextVariant::Caption, muted: true, "{subtitle}" }
                     Button {
                         icon: IconName::ChevronRight,
                         aria_label: "Next week",
@@ -93,15 +108,24 @@ fn WeekSheetBody(opened: LocalDate) -> Element {
                         onclick: move |_| shown.set(add_days(date, 7)),
                     }
                 }
-                Tabs {
-                    items: tabs,
-                    selected: key(date),
-                    variant: TabsVariant::Pill,
-                    onchange: move |k: String| {
-                        if let Some(d) = days.iter().find(|d| key(**d) == k) {
-                            shown.set(*d);
+                div { class: "mw-strip", role: "tablist",
+                    for d in days.iter().copied() {
+                        button {
+                            key: "{key(d)}",
+                            class: if d == date { "mw-day mw-day--on" } else if d == today { "mw-day mw-day--today" } else { "mw-day" },
+                            role: "tab",
+                            "aria-selected": if d == date { "true" } else { "false" },
+                            onclick: move |_| shown.set(d),
+                            span { class: "mw-day__wd", "{weekday_short(weekday_of(d))}" }
+                            span { class: "mw-day__num", "{d.day}" }
                         }
-                    },
+                    }
+                }
+                div { class: "mw-date",
+                    span { "{long(date)}" }
+                    if date == today {
+                        Badge { label: "Today", tone: Tone::Primary }
+                    }
                 }
                 DayMeals { date, day, timings: menu.timings.clone(), today }
                 ParityFix { week_of: date, shown: parity, pinned: source == AnchorSource::UserPin }
@@ -135,7 +159,7 @@ fn DayMeals(
     });
     let windows = windows_for(&timings, holiday).to_vec();
     rsx! {
-        Stack { gap: Space::Md,
+        div { class: "mw-meals",
             for window in windows {
                 {
                     let items = day
@@ -149,20 +173,17 @@ fn DayMeals(
                             MealPhase::Upcoming { .. } => ("Next", Tone::Primary),
                         })
                     });
+                    let class = if badge.is_some() { "mw-meal mw-meal--now" } else { "mw-meal" };
                     rsx! {
-                        Card { key: "{window.kind.label()}",
-                            Stack { gap: Space::Sm,
-                                Stack { axis: Axis::Horizontal, align: Align::Between,
-                                    Stack { gap: Space::Xs,
-                                        Text { variant: TextVariant::Heading, "{window.kind.label()}" }
-                                        Text { variant: TextVariant::Caption, "{format_window(&window)}" }
-                                    }
-                                    if let Some((label, tone)) = badge {
-                                        Badge { label, tone }
-                                    }
+                        section { key: "{window.kind.label()}", class,
+                            div { class: "mw-meal__head",
+                                span { class: "mw-meal__name", "{window.kind.label()}" }
+                                span { class: "mw-meal__time", "{format_window(&window)}" }
+                                if let Some((label, tone)) = badge {
+                                    Badge { label, tone }
                                 }
-                                MealItems { items, limit: None }
                             }
+                            ItemList { items }
                         }
                     }
                 }
@@ -170,6 +191,55 @@ fn DayMeals(
         }
     }
 }
+
+/// One item per line, larger text, with a veg / egg / non-veg dot.
+#[component]
+fn ItemList(items: Vec<MenuItem>) -> Element {
+    if items.is_empty() {
+        return rsx! {
+            p { class: "mw-empty", "Not listed" }
+        };
+    }
+    rsx! {
+        ul { class: "mw-items",
+            for (i, item) in items.into_iter().enumerate() {
+                li { key: "{i}", class: "mw-item",
+                    span { class: "mw-dot", style: "background:{diet_color(item.diet)}" }
+                    "{item.name}"
+                }
+            }
+        }
+    }
+}
+
+fn diet_color(diet: Diet) -> &'static str {
+    match diet {
+        Diet::Veg => Tone::Success.var(),
+        Diet::Egg => Tone::Warning.var(),
+        Diet::NonVeg => Tone::Danger.var(),
+        Diet::Unknown => "transparent",
+    }
+}
+
+const CSS: &str = "\
+.mw-strip{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}\
+.mw-day{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0;border:1px solid var(--c-border);border-radius:var(--radius-md);background:var(--c-surface);color:var(--c-text);font:inherit;cursor:pointer}\
+.mw-day--today{border-color:var(--c-primary)}\
+.mw-day--on{background:var(--c-primary);border-color:var(--c-primary);color:var(--c-on-primary)}\
+.mw-day__wd{font-size:var(--fs-xs);font-weight:700;text-transform:uppercase;letter-spacing:.04em;opacity:.8}\
+.mw-day__num{font-size:18px;font-weight:800;line-height:1.1}\
+.mw-date{display:flex;align-items:center;gap:var(--space-sm);font-size:20px;font-weight:800}\
+.mw-meals{display:flex;flex-direction:column;gap:var(--space-md)}\
+.mw-meal{border-radius:var(--radius-md);background:var(--c-surface-alt);padding:var(--space-md) var(--space-lg);border-left:4px solid var(--c-border)}\
+.mw-meal--now{border-left-color:var(--c-primary);background:var(--c-primary-tint)}\
+.mw-meal__head{display:flex;align-items:baseline;flex-wrap:wrap;gap:var(--space-sm);margin-bottom:var(--space-sm)}\
+.mw-meal__name{font-size:18px;font-weight:800}\
+.mw-meal__time{font-size:var(--fs-sm);color:var(--c-text-secondary);flex:1}\
+.mw-items{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}\
+.mw-item{display:flex;align-items:center;gap:10px;font-size:17px;line-height:1.35;padding:7px 0;border-top:1px solid var(--c-border)}\
+.mw-item:first-child{border-top:none}\
+.mw-dot{width:10px;height:10px;border-radius:50%;flex:none}\
+.mw-empty{margin:0;font-size:var(--fs-md);color:var(--c-text-secondary)}";
 
 /// "Wrong week?" -> mark the shown week as the other parity; "Reset to
 /// automatic" when a pin exists.

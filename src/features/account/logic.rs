@@ -31,6 +31,49 @@ pub fn challenge(verifier: &str) -> String {
     URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()))
 }
 
+/// Nonce for Google's native sign-in sheet: Google gets the SHA-256 (hex)
+/// of `raw`, Supabase gets `raw` and checks the token's nonce matches.
+pub fn hashed_nonce(raw: &str) -> String {
+    use std::fmt::Write as _;
+    Sha256::digest(raw.as_bytes())
+        .iter()
+        .fold(String::with_capacity(64), |mut out, b| {
+            let _ = write!(out, "{b:02x}");
+            out
+        })
+}
+
+/// What Android's sign-in sheet answered (`window.__opennetGoogle` JSON).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum NativeReply {
+    IdToken(String),
+    /// The user closed the sheet.
+    Cancelled,
+    /// No Google account on the phone.
+    NoAccount,
+    /// Not an Android build with the bridge (desktop, older app shell).
+    Unavailable,
+    /// Anything else (e.g. the Android OAuth client is not set up).
+    Failed(String),
+}
+
+/// Parses the bridge's JSON reply.
+pub fn parse_native_reply(json: &str) -> NativeReply {
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(json) else {
+        return NativeReply::Failed("Unreadable answer from the sign-in sheet.".into());
+    };
+    if let Some(token) = value["idToken"].as_str().filter(|t| !t.is_empty()) {
+        return NativeReply::IdToken(token.to_owned());
+    }
+    match value["error"].as_str() {
+        Some("cancelled") => NativeReply::Cancelled,
+        Some("no_account") => NativeReply::NoAccount,
+        Some("unavailable") => NativeReply::Unavailable,
+        Some(other) => NativeReply::Failed(other.to_owned()),
+        None => NativeReply::Failed("Empty answer from the sign-in sheet.".into()),
+    }
+}
+
 /// The Supabase authorize URL that starts Google sign-in.
 pub fn authorize_url(project_url: &str, redirect_to: &str, challenge: &str) -> String {
     let mut url = Url::parse(&format!("{project_url}/auth/v1/authorize"))
@@ -109,6 +152,39 @@ pub fn escape_html(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn native_nonce_is_sha256_hex() {
+        assert_eq!(
+            hashed_nonce("abc"),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
+    }
+
+    #[test]
+    fn native_replies() {
+        assert_eq!(
+            parse_native_reply(r#"{"idToken":"t"}"#),
+            NativeReply::IdToken("t".into())
+        );
+        assert_eq!(
+            parse_native_reply(r#"{"error":"cancelled"}"#),
+            NativeReply::Cancelled
+        );
+        assert_eq!(
+            parse_native_reply(r#"{"error":"no_account"}"#),
+            NativeReply::NoAccount
+        );
+        assert_eq!(
+            parse_native_reply(r#"{"error":"unavailable"}"#),
+            NativeReply::Unavailable
+        );
+        assert_eq!(
+            parse_native_reply(r#"{"error":"[28444] Developer console is not set up correctly."}"#),
+            NativeReply::Failed("[28444] Developer console is not set up correctly.".into())
+        );
+        assert!(matches!(parse_native_reply("nope"), NativeReply::Failed(_)));
+    }
 
     #[test]
     fn pkce_matches_rfc7636_example() {

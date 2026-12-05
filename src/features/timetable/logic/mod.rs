@@ -2,6 +2,7 @@
 //! are parameters, nothing reads the clock, storage or network. Unit-test
 //! everything here with fixed dates/times (see the doc's test list).
 
+mod batch;
 mod build;
 mod clock;
 mod dates;
@@ -11,6 +12,7 @@ mod reminders;
 mod resolve;
 mod rows;
 
+pub use batch::{cell_codes, choose_code, split_choices, with_pick, SplitChoice};
 pub use build::{
     apply_lab_preferences, apply_slot_overrides, build_week, infer_lab_partners,
     labs_needing_choice, lunch_period, resolve_day, today_schedule,
@@ -21,6 +23,7 @@ pub use clock::{
 };
 pub use dates::{
     add_days, day_order_for, parse_weekday_label, teaching_week_start, weekday_of, weekday_short,
+    SATURDAY_HOLIDAY,
 };
 pub use free::{common_free_blocks, free_blocks, free_together_at};
 pub use now::{default_tab, is_now, next_class, now_status};

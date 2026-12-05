@@ -218,6 +218,10 @@ jobs:
             echo "::warning::ANDROID_KEYSTORE_BASE64 is not set: the APK keeps this runner's throwaway debug signature, so phones must uninstall the previous version before installing this one. See docs/releasing.md."
           fi
           "$apksigner" verify --print-certs "$out" | head -3
+          # Same APK under a name that never changes, so
+          # releases/latest/download/opennet-android-arm64.apk always serves the
+          # newest build (Share screen QR code, website, in-app updates).
+          cp "$out" dist/opennet-android-arm64.apk
           ls -lh dist/*.apk
 
       - uses: actions/upload-artifact@v4
@@ -248,12 +252,15 @@ jobs:
           target_commitish: ${{ github.sha }}
           name: opennet ${{ needs.plan.outputs.tag }}
           generate_release_notes: true
-          prerelease: ${{ startsWith(needs.plan.outputs.version, '0.') }}
+          # Not a pre-release: GitHub's "latest" (and the permanent download
+          # link the app shares) skips pre-releases.
+          prerelease: false
+          make_latest: true
           files: dist/*
           body: |
             ## Downloads
             | Platform | File |
             |---|---|
-            | Android (arm64 phones) | `opennet-${{ needs.plan.outputs.tag }}-android-arm64.apk` |
+            | Android (arm64 phones) | `opennet-${{ needs.plan.outputs.tag }}-android-arm64.apk` (same file as `opennet-android-arm64.apk`) |
             | Windows 10/11 (x64) | `opennet-${{ needs.plan.outputs.tag }}-windows-x86_64.zip`: unzip and run `opennet.exe` |
             | Linux (x86_64) | `opennet-${{ needs.plan.outputs.tag }}-linux-x86_64.tar.gz`: needs `libwebkit2gtk-4.1` |

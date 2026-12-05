@@ -32,63 +32,18 @@ pub struct ExamScheduleState {
     pub load: Signal<LoadState>,
     pub stale_error: Signal<Option<ExamScheduleError>>, // refresh failed, rows shown
     pub today: Signal<LocalDate>,                       // updated at local midnight
-    pub group_by: Signal<GroupBy>,                      // remembered per device
-    pub sort: Signal<(SortKey, SortDir)>,
-    pub show_past: Signal<bool>,        // past rows collapsed by default
-    pub refreshing: Signal<bool>,       // pull-to-refresh in flight ("Updating...")
-    pub kit: Signal<Option<Sastrakit>>, // handle `refresh` talks to
+    pub show_past: Signal<bool>,                        // "Past" tab selected (default: Upcoming)
+    pub refreshing: Signal<bool>,                       // pull-to-refresh in flight ("Updating...")
+    pub kit: Signal<Option<Sastrakit>>,                 // handle `refresh` talks to
 }
 
 /// Derived values.
 #[derive(Clone, Copy)]
 pub struct ExamScheduleDerived {
     pub rows: Memo<Vec<ExamRow>>,     // logic::build_rows
-    pub groups: Memo<Vec<ExamGroup>>, // sorted + grouped (+ past filtered)
+    pub groups: Memo<Vec<ExamGroup>>, // date groups of the selected tab
     pub hint: Memo<ExamHint>,         // logic::exam_hint
     pub past_count: Memo<usize>,
-}
-
-const GROUP_BY_FILE: &str = "exam-group-by";
-
-fn group_by_path() -> Option<std::path::PathBuf> {
-    crate::ui::theme::prefs::data_dir().map(|d| d.join(GROUP_BY_FILE))
-}
-
-fn group_by_name(by: GroupBy) -> &'static str {
-    match by {
-        GroupBy::Date => "date",
-        GroupBy::Kind => "kind",
-        GroupBy::None => "none",
-    }
-}
-
-fn group_by_from_name(name: &str) -> GroupBy {
-    match name.trim() {
-        "kind" => GroupBy::Kind,
-        "none" => GroupBy::None,
-        _ => GroupBy::Date,
-    }
-}
-
-fn load_group_by() -> GroupBy {
-    group_by_path()
-        .and_then(|p| std::fs::read_to_string(p).ok())
-        .map(|t| group_by_from_name(&t))
-        .unwrap_or_default()
-}
-
-fn save_group_by(by: GroupBy) {
-    let Some(path) = group_by_path() else {
-        return;
-    };
-    if let Some(dir) = path.parent() {
-        if std::fs::create_dir_all(dir).is_err() {
-            return;
-        }
-    }
-    if let Err(e) = std::fs::write(path, group_by_name(by)) {
-        log::warn!("exam group-by: cannot save: {e}");
-    }
 }
 
 /// Seconds until the next local midnight.
@@ -98,24 +53,17 @@ fn secs_until_midnight() -> u64 {
     86_400u64.saturating_sub(since)
 }
 
-/// Rows to show for the current sort/group/past settings.
-pub fn visible_groups(
-    rows: &[ExamRow],
-    sort: (SortKey, SortDir),
-    group_by: GroupBy,
-    show_past: bool,
-) -> Vec<ExamGroup> {
+/// Date groups for one tab: upcoming soonest first (undated last), or past
+/// most recent first.
+pub fn visible_groups(rows: &[ExamRow], past: bool) -> Vec<ExamGroup> {
     let mut rows: Vec<ExamRow> = rows
         .iter()
-        .filter(|r| show_past || r.status != ExamStatus::Past)
+        .filter(|r| (r.status == ExamStatus::Past) == past)
         .cloned()
         .collect();
-    logic::sort_rows(&mut rows, sort.0, sort.1);
-    if show_past && sort == (SortKey::Date, SortDir::Asc) {
-        // Upcoming first, past ones after them.
-        rows.sort_by_key(|r| r.status == ExamStatus::Past);
-    }
-    logic::group_rows(rows, group_by)
+    let dir = if past { SortDir::Desc } else { SortDir::Asc };
+    logic::sort_rows(&mut rows, SortKey::Date, dir);
+    logic::group_rows(rows, GroupBy::Date)
 }
 
 /// Source signals, the update subscription and the midnight ticker.
@@ -142,13 +90,9 @@ fn use_exam_state() -> ExamScheduleState {
     });
     let stale_error = use_signal(|| None::<ExamScheduleError>);
     let mut today = use_signal(|| local_now().date);
-    let group_by = use_signal(load_group_by);
-    let sort = use_signal(|| (SortKey::Date, SortDir::Asc));
     let show_past = use_signal(|| false);
     let refreshing = use_signal(|| false);
     let kit_signal = use_signal(|| kit.clone());
-
-    use_effect(move || save_group_by(group_by()));
 
     // Local midnight ticker: highlights move without a refresh.
     use_hook(move || {
@@ -191,8 +135,6 @@ fn use_exam_state() -> ExamScheduleState {
         load,
         stale_error,
         today,
-        group_by,
-        sort,
         show_past,
         refreshing,
         kit: kit_signal,
@@ -201,14 +143,7 @@ fn use_exam_state() -> ExamScheduleState {
 
 fn derive(state: ExamScheduleState) -> ExamScheduleDerived {
     let rows = use_memo(move || logic::build_rows(&state.exams.read(), (state.today)()));
-    let groups = use_memo(move || {
-        visible_groups(
-            &rows.read(),
-            (state.sort)(),
-            (state.group_by)(),
-            (state.show_past)(),
-        )
-    });
+    let groups = use_memo(move || visible_groups(&rows.read(), (state.show_past)()));
     let hint = use_memo(move || logic::exam_hint(&rows.read()));
     let past_count = use_memo(move || {
         rows.read()
@@ -318,30 +253,21 @@ mod tests {
     }
 
     #[test]
-    fn past_hidden_by_default_and_listed_last_when_shown() {
+    fn tabs_split_upcoming_and_past() {
         let rows = vec![
             row("OLD", ExamStatus::Past, 1),
-            row("NOW", ExamStatus::Today, 3),
+            row("OLDER", ExamStatus::Past, 2),
             row("NEXT", ExamStatus::Next, 8),
+            row("NOW", ExamStatus::Today, 3),
         ];
-        let sort = (SortKey::Date, SortDir::Asc);
-        let hidden = visible_groups(&rows, sort, GroupBy::None, false);
-        assert_eq!(hidden[0].rows.len(), 2);
-
-        let shown = visible_groups(&rows, sort, GroupBy::None, true);
-        let codes: Vec<&str> = shown[0]
-            .rows
-            .iter()
-            .map(|r| r.exam.key.course_code.as_str())
-            .collect();
-        assert_eq!(codes, ["NOW", "NEXT", "OLD"]);
-    }
-
-    #[test]
-    fn group_by_names_round_trip() {
-        for by in [GroupBy::Date, GroupBy::Kind, GroupBy::None] {
-            assert_eq!(group_by_from_name(group_by_name(by)), by);
-        }
-        assert_eq!(group_by_from_name("garbage"), GroupBy::Date);
+        let codes = |groups: Vec<ExamGroup>| -> Vec<String> {
+            groups
+                .into_iter()
+                .flat_map(|g| g.rows)
+                .map(|r| r.exam.key.course_code)
+                .collect()
+        };
+        assert_eq!(codes(visible_groups(&rows, false)), ["NOW", "NEXT"]);
+        assert_eq!(codes(visible_groups(&rows, true)), ["OLDER", "OLD"]);
     }
 }

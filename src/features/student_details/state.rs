@@ -58,6 +58,20 @@ impl DetailsState {
         self.details.read().clone()
     }
 
+    /// True only when the student said (or the portal says) they are a day
+    /// scholar; unknown counts as a hosteller so nothing is hidden by mistake.
+    pub fn is_day_scholar(&self) -> bool {
+        self.details
+            .read()
+            .as_ref()
+            .is_some_and(|d| d.residence == Some(sastrakit::Residence::DayScholar))
+    }
+
+    /// The stated gender (`None` until answered).
+    pub fn gender(&self) -> Option<super::model::Gender> {
+        self.details.read().as_ref().and_then(|d| d.gender)
+    }
+
     pub fn editing(&self) -> bool {
         *self.editing.read()
     }

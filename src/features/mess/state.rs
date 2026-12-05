@@ -11,6 +11,9 @@ use super::model::{
 use super::service::{self, MessError, MessService};
 use crate::features::academic_calendar::model::AcademicCalendar;
 use crate::features::mess::logic::day_number;
+use crate::features::student_details::model::Gender;
+use crate::features::student_details::state::DetailsState;
+use crate::features::student_details::use_details;
 
 /// Fetch lifecycle for the selected mess.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -37,6 +40,10 @@ pub struct MessState {
     pub calendar: Signal<Option<AcademicCalendar>>,
     /// Mess picker sheet open.
     pub picker: Signal<bool>,
+    /// Student details (gender picks the default mess).
+    pub details: DetailsState,
+    /// Signed-in account; the hand-picked mess is stored per account.
+    pub kit: Signal<Sastrakit>,
 }
 
 fn error_text(e: &MessError) -> String {
@@ -52,8 +59,13 @@ fn error_text(e: &MessError) -> String {
 /// Creates and provides the state; loads cache, then refreshes in the
 /// background when the mess is known. Call once (home screen).
 pub fn use_mess_provider(service: MessService, portal: Sastrakit) -> MessState {
+    let details = use_details();
     let state = use_context_provider(|| {
-        let prefs = service::load_prefs();
+        let mut prefs = service::load_prefs();
+        let (picked, picked_as) = service::load_override(&portal);
+        prefs.mess_override = picked;
+        prefs.override_gender = picked_as;
+        let gender = details.gender();
         let directory = service.cached_directory();
         let portal_hostel = portal.hostel().ok().flatten().map(|h| {
             (
@@ -63,6 +75,7 @@ pub fn use_mess_provider(service: MessService, portal: Sastrakit) -> MessState {
         });
         let chosen = chosen_mess(
             &prefs,
+            gender,
             portal_hostel
                 .as_ref()
                 .map(|(m, h)| (m.as_str(), h.as_str())),
@@ -81,9 +94,27 @@ pub fn use_mess_provider(service: MessService, portal: Sastrakit) -> MessState {
                 crate::features::attendance::semester_progress::service::cached(&portal),
             ),
             picker: Signal::new(false),
+            details,
+            kit: Signal::new(portal.clone()),
         }
     });
-    use_hook(move || state.refresh(false));
+    // Runs on mount and whenever the effective mess changes (gender edited in
+    // Settings, a hand pick, the directory loading): show that mess's cached
+    // menu at once, then check for a newer one.
+    let chosen = use_memo(move || state.chosen());
+    use_effect(move || {
+        let chosen = chosen();
+        let mut menu = state.menu;
+        let showing = menu.peek().as_ref().map(|m| m.mess.clone());
+        if chosen != showing {
+            menu.set(
+                chosen
+                    .as_ref()
+                    .and_then(|m| MessService::new().ok().and_then(|s| s.cached(m))),
+            );
+        }
+        state.refresh(false);
+    });
     state
 }
 
@@ -145,11 +176,13 @@ pub fn use_mess_ticker(mut state: MessState) {
 }
 
 impl MessState {
-    /// The mess the card is for: override, else the portal mapping.
+    /// The mess the card is for: a hand pick (while the gender it was made
+    /// under still holds), else the gender's mess, else the portal mapping.
     pub fn chosen(&self) -> Option<MessId> {
         let hostel = self.portal_hostel.read();
         chosen_mess(
             &self.prefs.read(),
+            self.details.gender(),
             hostel.as_ref().map(|(m, h)| (m.as_str(), h.as_str())),
             &self.directory.read(),
         )
@@ -179,7 +212,11 @@ impl MessState {
             }
         };
         let (mut menu, mut load) = (self.menu, self.load);
-        let known = menu.peek().as_ref().map(|m| m.revision.clone());
+        let known = menu
+            .peek()
+            .as_ref()
+            .filter(|m| m.mess == mess)
+            .map(|m| m.revision.clone());
         if known.is_none() {
             load.set(LoadState::Loading);
         }
@@ -204,17 +241,28 @@ impl MessState {
         }
     }
 
-    /// User picks a mess (override); loads its cache, then refreshes.
+    /// The hand-picked mess, if it still applies (picked under the current
+    /// gender). `None` = automatic.
+    pub fn active_override(&self) -> Option<MessId> {
+        let prefs = self.prefs.read();
+        let gender: Option<Gender> = self.details.gender();
+        prefs
+            .mess_override
+            .clone()
+            .filter(|_| prefs.override_gender == gender)
+    }
+
+    /// User picks a mess (`None` = automatic), saved for this account under
+    /// the current gender. The provider's effect reloads the menu.
     pub fn choose_mess(&self, mess: Option<MessId>) {
+        let gender = self.details.gender();
+        if let Err(e) = service::save_override(&self.kit.peek(), mess.as_ref(), gender) {
+            log::warn!("mess: could not save the chosen mess: {e:?}");
+        }
         let mut prefs = self.prefs;
-        prefs.write().mess_override = mess;
-        self.save();
-        let mut menu = self.menu;
-        menu.set(
-            self.chosen()
-                .and_then(|m| MessService::new().ok().and_then(|s| s.cached(&m))),
-        );
-        self.refresh(false);
+        let mut p = prefs.write();
+        p.override_gender = mess.as_ref().and(gender);
+        p.mess_override = mess;
     }
 
     /// "The week containing `week_of` is `parity`" (from the week sheet).

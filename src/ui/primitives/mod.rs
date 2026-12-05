@@ -59,7 +59,7 @@ pub use progress_ring::ProgressRing;
 pub use section::Section;
 pub use section_header::SectionHeader;
 pub use segmented_bar::{BarSegment, SegmentedBar};
-pub use sheet::{Sheet, SheetPlacement};
+pub use sheet::{OverlayStack, Sheet, SheetPlacement};
 pub use skeleton::Skeleton;
 pub use spinner::Spinner;
 pub use stack::{Align, Axis, Stack};

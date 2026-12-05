@@ -1,7 +1,20 @@
 [application]
 name = "opennet"
 default_platform = "android"
+# Dioxus' activity plus the `OpennetAndroid` JavaScript bridge for Google's
+# native sign-in sheet (see android/MainActivity.kt).
+android_main_activity = "android/MainActivity.kt"
 
 # Campus map: the WebView asks for location through navigator.geolocation.
 [permissions]
 location = { precision = "fine", description = "Show which campus building you are in" }
+
+# Google sign-in sheet (Credential Manager). Versions match compileSdk 34.
+[android]
+gradle_dependencies = [
+    "androidx.credentials:credentials:1.3.0",
+    "androidx.credentials:credentials-play-services-auth:1.3.0",
+    "com.google.android.libraries.identity.googleid:googleid:1.1.1",
+    "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1",
+]
+proguard_rules = ["android/opennet-rules.pro"]
