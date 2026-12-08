@@ -124,6 +124,16 @@ from the same (adjusted) course rows, not from a different table.
 
 ### 8. Overrides → effective status — `logic::effective_status`, `override_delta`, `adjust_courses`
 
+> Done: OD / manual-absent marking on Hour-wise (+ menu, Done pill, toasts,
+> "Include my marks" switch, info banner). Stored per account in sastrakit's
+> `user_attendance_overrides` table (`od`, `od-unposted`, `absent`, `reason`;
+> reason as the note). A not-posted hour can only be marked when the
+> timetable has a class there. Marks only change what the app shows; the
+> portal is never written to. **Absent dates** are done too: the course sheet's
+> "Absent dates" button opens `AbsentDatesSheet` (header from `absence_counts`,
+> rows from `logic::course_absences` over the marked grid). Still `todo!()`:
+> the absence-reason sheet and a Settings entry to clear all marks.
+
 | Portal status | Override | Effective | Course delta (P, A, T) |
 |---|---|---|---|
 | Absent | OD | Present | (+1, −1, 0) |
@@ -179,6 +189,11 @@ comparison (attendance ↔ timetable ↔ overrides ↔ streaks).
   `NeedsLabDay { options }` (from `timetable::logic::labs_needing_choice`).
 
 ### 13. Streaks — `streaks::logic`
+
+> Done: a sage pill on each course row ("6 h streak", green from 2 hours,
+> orange at 1) while a streak is running, hidden when broken. Tapping the row
+> opens `CourseStreakDetail` (current / longest in hours, status, last class,
+> present / absent). The row's caption is now only the advice ("can skip N").
 
 Sequence = course's scheduled hours oldest → newest, effective statuses
 (OD counts present), not-scheduled skipped.
