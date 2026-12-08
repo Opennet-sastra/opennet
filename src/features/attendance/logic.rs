@@ -149,13 +149,46 @@ pub fn effective_status(
 /// OD on Absent -> (+1,-1,0); OD on NotScheduled -> (+1,0,+1);
 /// manual absent on NotScheduled -> (0,+1,+1); anything else -> (0,0,0).
 pub fn override_delta(cell: &HourCell) -> (i32, i32, i32) {
-    todo!()
+    match (cell.override_kind, cell.raw) {
+        // The portal already counted the hour as absent: move it to present.
+        (HourOverride::Od, HourStatus::Absent) => (1, -1, 0),
+        // The portal hasn't counted it at all yet: add it as present.
+        (HourOverride::Od, HourStatus::NotScheduled) => (1, 0, 1),
+        (HourOverride::ManualAbsent, HourStatus::NotScheduled) => (0, 1, 1),
+        // Superseded ODs and plain hours: the portal numbers stand.
+        _ => (0, 0, 0),
+    }
 }
 
 /// Applies all override deltas from the hour grid to the portal course rows
 /// (matched by `normalize_course_code`) and recomputes percentages.
 pub fn adjust_courses(courses: &[AttendanceRecord], days: &[DayRecord]) -> Vec<CourseView> {
-    todo!()
+    let mut views = unadjusted_courses(courses);
+    // Normalise each portal code once, not once per hour.
+    let codes: Vec<String> = courses
+        .iter()
+        .map(|r| normalize_course_code(&r.course_code))
+        .collect();
+    for cell in days.iter().flat_map(|d| d.hours.iter()) {
+        let (dp, da, dt) = override_delta(cell);
+        if (dp, da, dt) == (0, 0, 0) {
+            continue;
+        }
+        // An hour without a known course can't change any course's numbers.
+        let Some(code) = cell.course_code.as_deref().map(normalize_course_code) else {
+            continue;
+        };
+        if let Some(i) = codes.iter().position(|c| *c == code) {
+            let v = &mut views[i];
+            v.present = v.present.saturating_add_signed(dp);
+            v.absent = v.absent.saturating_add_signed(da);
+            v.total = v.total.saturating_add_signed(dt);
+        }
+    }
+    for v in &mut views {
+        v.percent = percent(v.present, v.total);
+    }
+    views
 }
 
 /// Wraps portal rows unchanged (used when overrides are hidden / preview off).
@@ -179,6 +212,39 @@ pub fn absent_days(days: &[DayRecord]) -> Vec<&DayRecord> {
         .filter(|d| d.hours.iter().any(|h| h.effective == HourStatus::Absent))
         .collect();
     out.sort_by(|a, b| b.date.cmp(&a.date)); // b before a = newest first
+    out
+}
+
+/// One course's missed hours for the absent-dates sheet, newest day first:
+/// each day keeps only that course's hours that are absent (portal or your own
+/// mark) or covered by an OD. Days with none are left out. Pass the grid with
+/// marks applied.
+pub fn course_absences(days: &[DayRecord], course_code: &str) -> Vec<DayRecord> {
+    let code = normalize_course_code(course_code);
+    let mut out: Vec<DayRecord> = days
+        .iter()
+        .filter_map(|d| {
+            let hours: Vec<HourCell> = d
+                .hours
+                .iter()
+                .filter(|h| {
+                    h.course_code
+                        .as_deref()
+                        .is_some_and(|c| normalize_course_code(c) == code)
+                })
+                .filter(|h| {
+                    h.effective == HourStatus::Absent || h.override_kind == HourOverride::Od
+                })
+                .cloned()
+                .collect();
+            (!hours.is_empty()).then(|| DayRecord {
+                date: d.date,
+                follows: d.follows,
+                hours,
+            })
+        })
+        .collect();
+    out.sort_by(|a, b| b.date.cmp(&a.date)); // newest first
     out
 }
 
@@ -461,6 +527,69 @@ mod tests {
         );
     }
 
+    fn course(code: &str, present: u32, absent: u32) -> AttendanceRecord {
+        AttendanceRecord {
+            course_code: code.into(),
+            base_code: code.into(),
+            course_title: None,
+            semester_no: None,
+            total_hours: present + absent,
+            present_hours: present,
+            absent_hours: absent,
+            portal_percentage: None,
+        }
+    }
+
+    #[test]
+    fn adjust_courses_applies_marks_to_the_right_course() {
+        use HourStatus::{Absent, NotScheduled, Present};
+        let marked = |raw, kind, code: &str| HourCell {
+            override_kind: kind,
+            course_code: Some(code.into()),
+            ..cell(1, raw, raw)
+        };
+        let courses = [course("CSE301", 8, 2), course("MAT201", 10, 0)];
+        let days = [day(vec![
+            marked(Absent, O::Od, "cse 301"),        // OD on a posted absent
+            marked(NotScheduled, O::Od, "CSE301-A"), // OD before posting
+            marked(NotScheduled, O::ManualAbsent, "MAT201"),
+            marked(Present, O::OdSuperseded, "MAT201"), // no change
+            marked(Absent, O::Od, "XYZ999"),            // unknown course: ignored
+        ])];
+        let v = adjust_courses(&courses, &days);
+        assert_eq!((v[0].present, v[0].absent, v[0].total), (10, 1, 11));
+        assert_eq!((v[1].present, v[1].absent, v[1].total), (10, 1, 11));
+        assert_eq!(v[1].percent, percent(10, 11));
+        // The portal numbers stay available for "portal vs adjusted".
+        assert_eq!(v[0].record.present_hours, 8);
+        // The headline is the sum of the rows.
+        let sum = summarize_courses(&v);
+        assert_eq!((sum.present, sum.absent, sum.total), (20, 2, 22));
+    }
+
+    #[test]
+    fn no_marks_means_portal_numbers() {
+        let courses = [course("CSE301", 8, 2)];
+        assert_eq!(adjust_courses(&courses, &[]), unadjusted_courses(&courses));
+    }
+
+    #[test]
+    fn override_deltas_follow_the_table() {
+        use HourStatus::{Absent, NotScheduled, Present};
+        let with = |raw, kind| HourCell {
+            override_kind: kind,
+            ..cell(1, raw, raw)
+        };
+        assert_eq!(override_delta(&with(Absent, O::Od)), (1, -1, 0));
+        assert_eq!(override_delta(&with(NotScheduled, O::Od)), (1, 0, 1));
+        assert_eq!(
+            override_delta(&with(NotScheduled, O::ManualAbsent)),
+            (0, 1, 1)
+        );
+        assert_eq!(override_delta(&with(Present, O::OdSuperseded)), (0, 0, 0));
+        assert_eq!(override_delta(&with(Absent, O::None)), (0, 0, 0));
+    }
+
     // day_totals
     fn cell(period: u8, raw: HourStatus, effective: HourStatus) -> HourCell {
         HourCell {
@@ -628,6 +757,32 @@ mod tests {
         // Portal absent, but OD'd: not an absent day any more.
         let days = [dated(1, vec![cell(1, Absent, Present)])];
         assert!(absent_days(&days).is_empty());
+    }
+
+    #[test]
+    fn course_absences_keeps_one_courses_missed_and_od_hours() {
+        let of = |mut c: HourCell, code: &str| {
+            c.course_code = Some(code.to_string());
+            c
+        };
+        let mut od = of(cell(2, Absent, Present), "CSE101");
+        od.override_kind = O::Od;
+        let mut manual = of(cell(3, NotScheduled, Absent), "cse 101");
+        manual.override_kind = O::ManualAbsent;
+        let days = [
+            dated(1, vec![of(cell(1, Absent, Absent), "CSE101")]),
+            dated(2, vec![of(cell(1, Absent, Absent), "MAT201")]),
+            dated(3, vec![of(cell(1, Present, Present), "CSE101"), od, manual]),
+            dated(4, vec![of(cell(1, Present, Present), "CSE101")]),
+        ];
+        let got = course_absences(&days, "CSE101");
+        // Day 3 (OD + manual absent) then day 1; days 2 and 4 have nothing.
+        let picked: Vec<(u8, Vec<u8>)> = got
+            .iter()
+            .map(|d| (d.date.day, d.hours.iter().map(|h| h.period.0).collect()))
+            .collect();
+        assert_eq!(picked, vec![(3, vec![2, 3]), (1, vec![1])]);
+        assert!(course_absences(&days, "PHY999").is_empty());
     }
 
     // attach_courses
