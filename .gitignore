@@ -18,6 +18,7 @@ local.properties
 # IDE & editor
 .idea/
 .vscode/
+temp/
 .claude/
 .cursor/
 *.iml
