@@ -81,14 +81,37 @@ pub fn save_cached_snapshot(snapshot: &AttendanceSnapshot) {
     todo!()
 }
 
+const TARGET_FILE: &str = "attendance-target";
+
+/// Whole percent from the saved file; junk or out-of-range text is ignored.
+fn parse_target(text: &str) -> Option<Target> {
+    text.trim()
+        .parse::<u8>()
+        .ok()
+        .filter(|n| (1..=100).contains(n))
+        .map(Target)
+}
+
 /// Loads the user's target percentage (default 75).
 pub fn load_target() -> Target {
-    todo!()
+    crate::ui::theme::prefs::data_dir()
+        .and_then(|dir| std::fs::read_to_string(dir.join(TARGET_FILE)).ok())
+        .and_then(|text| parse_target(&text))
+        .unwrap_or(super::logic::DEFAULT_TARGET)
 }
 
 /// Saves the user's target percentage (clamped to 1..=100).
 pub fn save_target(target: Target) {
-    todo!()
+    let Some(dir) = crate::ui::theme::prefs::data_dir() else {
+        log::warn!("attendance: no data dir; target not saved");
+        return;
+    };
+    let value = target.0.clamp(1, 100);
+    let result = std::fs::create_dir_all(&dir)
+        .and_then(|()| std::fs::write(dir.join(TARGET_FILE), value.to_string()));
+    if let Err(e) = result {
+        log::warn!("attendance: could not save target: {e}");
+    }
 }
 
 /// Loads the last chosen list mode.
@@ -154,5 +177,19 @@ fn map_error(e: sastrakit::Error) -> AttendanceError {
     match e {
         sastrakit::Error::NotLoggedIn => AttendanceError::NoSession,
         other => AttendanceError::Network(other.to_string()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn target_file_parses_whole_percent_and_rejects_junk() {
+        assert_eq!(parse_target("80\n"), Some(Target(80)));
+        assert_eq!(parse_target("100"), Some(Target(100)));
+        assert_eq!(parse_target("0"), None);
+        assert_eq!(parse_target("101"), None);
+        assert_eq!(parse_target("abc"), None);
     }
 }

@@ -152,10 +152,32 @@ jobs:
           (cd dist && 7z a -tzip "$name.zip" "$name" >/dev/null)
           ls -lh dist/*.zip
 
+      - uses: cargo-bins/cargo-binstall@main
+
+      - name: Install the Dioxus CLI
+        shell: bash
+        run: cargo binstall -y --force "dioxus-cli@$DX_VERSION"
+
+      # Installer from the [bundle] section of Dioxus.toml (icon, publisher,
+      # WebView2 bootstrapper). dx downloads the NSIS tools itself.
+      - name: Build the installer
+        run: dx bundle --platform desktop --release --package-types nsis
+
+      - name: Collect the installer
+        shell: bash
+        run: |
+          set -euo pipefail
+          setup=$(find target/dx -path '*bundle*' -name '*-setup.exe' | head -1)
+          [ -n "$setup" ] || { echo "::error::No NSIS installer found under target/dx"; exit 1; }
+          cp "$setup" "dist/opennet-${{ needs.plan.outputs.tag }}-windows-x86_64-setup.exe"
+          ls -lh dist/*.exe
+
       - uses: actions/upload-artifact@v4
         with:
           name: windows
-          path: dist/*.zip
+          path: |
+            dist/*.zip
+            dist/*.exe
           if-no-files-found: error
 
   android:
@@ -218,6 +240,10 @@ jobs:
             echo "::warning::ANDROID_KEYSTORE_BASE64 is not set: the APK keeps this runner's throwaway debug signature, so phones must uninstall the previous version before installing this one. See docs/releasing.md."
           fi
           "$apksigner" verify --print-certs "$out" | head -3
+          # Same APK under a name that never changes, so
+          # releases/latest/download/opennet-android-arm64.apk always serves the
+          # newest build (Share screen QR code, website, in-app updates).
+          cp "$out" dist/opennet-android-arm64.apk
           ls -lh dist/*.apk
 
       - uses: actions/upload-artifact@v4
@@ -248,12 +274,16 @@ jobs:
           target_commitish: ${{ github.sha }}
           name: opennet ${{ needs.plan.outputs.tag }}
           generate_release_notes: true
-          prerelease: ${{ startsWith(needs.plan.outputs.version, '0.') }}
+          # Not a pre-release: GitHub's "latest" (and the permanent download
+          # link the app shares) skips pre-releases.
+          prerelease: false
+          make_latest: true
           files: dist/*
           body: |
             ## Downloads
             | Platform | File |
             |---|---|
-            | Android (arm64 phones) | `opennet-${{ needs.plan.outputs.tag }}-android-arm64.apk` |
-            | Windows 10/11 (x64) | `opennet-${{ needs.plan.outputs.tag }}-windows-x86_64.zip`: unzip and run `opennet.exe` |
+            | Android (arm64 phones) | `opennet-${{ needs.plan.outputs.tag }}-android-arm64.apk` (same file as `opennet-android-arm64.apk`) |
+            | Windows 10/11 (x64) | `opennet-${{ needs.plan.outputs.tag }}-windows-x86_64-setup.exe`: installer (Start menu entry, uninstaller, no admin needed) |
+            | Windows 10/11 (x64), portable | `opennet-${{ needs.plan.outputs.tag }}-windows-x86_64.zip`: unzip and run `opennet.exe` |
             | Linux (x86_64) | `opennet-${{ needs.plan.outputs.tag }}-linux-x86_64.tar.gz`: needs `libwebkit2gtk-4.1` |

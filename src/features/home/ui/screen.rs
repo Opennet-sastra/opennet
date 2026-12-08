@@ -57,6 +57,8 @@ fn HomeContent(refreshing: bool, on_refresh: EventHandler<()>) -> Element {
     let auth = use_auth();
     let mut accounts_open = use_signal(|| false);
     let kit = auth.kit();
+    // Day scholars have no hostel or mess: those are hidden for them.
+    let day_scholar = crate::features::student_details::use_details().is_day_scholar();
 
     let student = kit.as_ref().and_then(|k| k.profile().ok().flatten());
     let name = student
@@ -84,7 +86,11 @@ fn HomeContent(refreshing: bool, on_refresh: EventHandler<()>) -> Element {
 
     let tiles = vec![
         link("calendar", "Academic calendar", IconName::Calendar),
-        link("hostel", "Hostel", IconName::Building),
+        if day_scholar {
+            link("exams", "Exam schedule", IconName::Clipboard)
+        } else {
+            link("hostel", "Hostel", IconName::Building)
+        },
         link("syllabus", "Syllabus", IconName::Book),
         link("marks", "Internal marks", IconName::FileText),
     ];
@@ -95,13 +101,16 @@ fn HomeContent(refreshing: bool, on_refresh: EventHandler<()>) -> Element {
                 open: accounts_open(),
                 on_close: move |()| accounts_open.set(false),
             }
+            crate::features::app_update::UpdateBanner {}
             if kit.is_none() {
                 Banner {
                     tone: Tone::Warning,
                     message: "Your data isn't available yet. Sign in to see your dashboard.",
                 }
             }
-            MessCard {}
+            if !day_scholar {
+                MessCard {}
+            }
             AttendanceCard {}
             StatRow {}
             SectionHeader { title: "Quick links", large: true }
@@ -111,6 +120,7 @@ fn HomeContent(refreshing: bool, on_refresh: EventHandler<()>) -> Element {
                     let route = match key {
                         "calendar" => Route::Calendar {},
                         "hostel" => Route::Hostel {},
+                        "exams" => Route::Exams {},
                         "syllabus" => Route::Curriculum {},
                         _ => Route::Marks {},
                     };

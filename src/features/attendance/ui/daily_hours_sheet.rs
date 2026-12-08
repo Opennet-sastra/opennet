@@ -2,16 +2,18 @@
 
 use dioxus::prelude::*;
 
+use crate::features::academic_calendar::logic::format::weekday_name;
 use crate::features::attendance::bunk_planner::logic::{slot, slot_mut, TEACHING_DAYS};
 use crate::features::attendance::bunk_planner::model::DailyHours;
-use crate::features::timetable::logic::weekday_short;
-use crate::ui::primitives::{Button, ButtonVariant, Sheet, Stack, Stepper, Text, TextVariant};
+use crate::ui::primitives::{
+    Button, ButtonVariant, Card, ListRow, Sheet, Stack, Stepper, Text, TextVariant,
+};
 use crate::ui::theme::Space;
 
 /// Most class hours in one day the editor allows.
 const MAX_HOURS: i32 = 8;
 
-/// Mon..Fri steppers (0..=8), "Use timetable" resets to the timetable's hours, Save.
+/// Monday..Friday rows, each with a stepper (0..=8), "Use timetable" resets to the timetable's hours, Save.
 /// `on_save(None)` means "follow the timetable" (clears the saved override).
 #[component]
 pub fn DailyHoursSheet(
@@ -52,23 +54,27 @@ pub fn DailyHoursSheet(
                 Text { variant: TextVariant::Caption,
                     "Class hours on each weekday. Saturdays that follow a weekday's order use that day's hours."
                 }
-                for day in TEACHING_DAYS {
-                    Stepper {
-                        key: "{weekday_short(day)}",
-                        label: weekday_short(day).to_string(),
-                        value: i32::try_from(slot(&current, day)).unwrap_or(0),
-                        min: 0,
-                        max: MAX_HOURS,
-                        format: if slot(&current, day) == slot(&timetable, day) {
-                            None
-                        } else {
-                            Some(format!("{} (timetable {})", slot(&current, day), slot(&timetable, day)))
-                        },
-                        onchange: move |v: i32| {
-                            if let Some(n) = slot_mut(&mut *draft.write(), day) {
-                                *n = u32::try_from(v.clamp(0, MAX_HOURS)).unwrap_or(0);
-                            }
-                        },
+                Card { padded: false,
+                    for day in TEACHING_DAYS {
+                        ListRow {
+                            key: "{weekday_name(day)}",
+                            title: weekday_name(day).to_string(),
+                            subtitle: (slot(&current, day) != slot(&timetable, day))
+                                .then(|| format!("Timetable: {}", slot(&timetable, day))),
+                            trailing: rsx! {
+                                Stepper {
+                                    label: format!("{} hours", weekday_name(day)),
+                                    value: i32::try_from(slot(&current, day)).unwrap_or(0),
+                                    min: 0,
+                                    max: MAX_HOURS,
+                                    onchange: move |v: i32| {
+                                        if let Some(n) = slot_mut(&mut *draft.write(), day) {
+                                            *n = u32::try_from(v.clamp(0, MAX_HOURS)).unwrap_or(0);
+                                        }
+                                    },
+                                }
+                            },
+                        }
                     }
                 }
             }

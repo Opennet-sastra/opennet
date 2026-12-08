@@ -32,6 +32,7 @@ pub fn SettingsScreen() -> Element {
                         // Existing sections with their own state, shown after Appearance.
                         GoogleAccountSection {}
                         DetailsSection {}
+                        crate::features::app_update::UpdatesSection {}
                     },
                     SectionId::Account => rsx! { AccountSection { key: "{spec.title}", spec, state } },
                     SectionId::Notifications => rsx! { NotificationsSection { key: "{spec.title}", spec, state } },

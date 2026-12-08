@@ -116,7 +116,8 @@ fn LinkGroup(title: String, links: Vec<Link>) -> Element {
 
 #[component]
 pub fn More() -> Element {
-    let groups: [(&str, Vec<Link>); 3] = [
+    let day_scholar = crate::features::student_details::use_details().is_day_scholar();
+    let mut groups: [(&str, Vec<Link>); 3] = [
         (
             "Academics",
             vec![
@@ -209,6 +210,12 @@ pub fn More() -> Element {
                     Route::Settings {},
                 ),
                 (
+                    "Share opennet",
+                    "QR code and links for friends",
+                    IconName::Users,
+                    Route::Share {},
+                ),
+                (
                     "About opennet",
                     "Our promises, plans and website",
                     IconName::Info,
@@ -217,6 +224,11 @@ pub fn More() -> Element {
             ],
         ),
     ];
+    if day_scholar {
+        for (_, links) in &mut groups {
+            links.retain(|(_, _, _, route)| *route != Route::Hostel {});
+        }
+    }
     rsx! {
         Screen {
             header: rsx! { TopBar { title: "More" } },
@@ -314,6 +326,13 @@ pub fn Faculty() -> Element {
 pub fn Settings() -> Element {
     rsx! {
         crate::features::settings::SettingsScreen {}
+    }
+}
+
+#[component]
+pub fn Share() -> Element {
+    rsx! {
+        crate::features::share::ShareScreen {}
     }
 }
 

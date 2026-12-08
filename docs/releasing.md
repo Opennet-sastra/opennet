@@ -10,7 +10,9 @@ variables and the release signing key set on the org repo. `v0.1.2`
 (2026-12-03) drops ONNX Runtime (captcha OCR on `tract`) and ships the Sage
 redesign. `v0.1.3` (2026-12-04) syncs the hostel log only when its screen
 opens, fetches results (grades, SGPA, CGPA) once per semester, and adds a
-temporary per-resource sync timing to the Sync status screen.
+temporary per-resource sync timing to the Sync status screen. `v0.1.4`
+(2026-12-05) adds the remaining screens, the mess menu card, friends'
+timetables, the bunk planner and the Blue colour theme.
 
 ## Making a release
 
@@ -36,7 +38,8 @@ Versions starting with `0.` are marked as pre-releases.
 | File | Contents |
 |---|---|
 | `opennet-vX.Y.Z-android-arm64.apk` | Release build for ARM64 phones. |
-| `opennet-vX.Y.Z-windows-x86_64.zip` | `opennet.exe` (plus `WebView2Loader.dll` if needed). |
+| `opennet-vX.Y.Z-windows-x86_64-setup.exe` | NSIS installer: per-user install (no admin), Start menu entry, uninstaller; installs WebView2 if the PC lacks it. |
+| `opennet-vX.Y.Z-windows-x86_64.zip` | Portable `opennet.exe` (plus `WebView2Loader.dll` if needed). |
 | `opennet-vX.Y.Z-linux-x86_64.tar.gz` | `opennet`. Needs `libwebkit2gtk-4.1` installed. |
 | `SHA256SUMS.txt` | Checksums of the above. |
 
@@ -99,6 +102,30 @@ repository secret**, and add:
 
 **Back up `opennet-release.jks` and its password somewhere safe and never
 commit it.** If it is lost, no future release can update installed copies.
+
+## Windows installer
+
+The installer is built by `dx bundle` from the `[bundle]` section of
+`Dioxus.toml` (identifier, publisher, icons in `assets/icons/`). It only
+builds on Windows. To make one locally, with the Dioxus CLI installed
+(`cargo binstall dioxus-cli@0.7.10`):
+
+```powershell
+# NSIS installer (what releases ship)
+dx bundle --platform desktop --release --package-types nsis
+# MSI installer, if you need one
+dx bundle --platform desktop --release --package-types msi
+```
+
+The installer lands in `target\dx\opennet\bundle\windows\nsis\` as
+`Opennet_<version>_x64-setup.exe`. Release builds open no
+console window (`windows_subsystem` in `src/main.rs`); debug builds
+(`just run`) keep it for logs.
+
+Keep both identifiers as they are. `[android] identifier` is the package
+name every released APK has used; `[bundle] identifier` keys the Windows
+install, so changing it makes the next installer install a second copy
+instead of upgrading.
 
 ## Versions of the tools used
 

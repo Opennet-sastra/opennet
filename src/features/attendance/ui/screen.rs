@@ -20,7 +20,7 @@ use crate::features::attendance::bunk_planner::model::{
 use crate::features::attendance::bunk_planner::service as bunk_service;
 use crate::features::attendance::logic;
 use crate::features::attendance::model::{
-    AttendanceRecord, DayRecord, EditMode, HourCell, HourOverride, LocalDate, ViewMode,
+    AttendanceRecord, DayRecord, EditMode, HourCell, HourOverride, LocalDate, Target, ViewMode,
 };
 use crate::features::attendance::overrides::logic as marks;
 use crate::features::attendance::overrides::model::{OverrideStore, ToggleOutcome};
@@ -69,6 +69,7 @@ pub fn AttendanceScreen() -> Element {
     let mut correction = use_signal(WorkingDayCorrection::default);
     let mut sheet = use_signal(|| None::<PlannerSheet>);
     let mut show_bunk = use_signal(|| false);
+    let mut target_sig = use_signal(service::load_target);
     // OD / manual-absent marks (saved per account in sastrakit).
     let toast = use_toast();
     let mut overrides = use_signal(OverrideStore::default);
@@ -175,9 +176,9 @@ pub fn AttendanceScreen() -> Element {
     };
     use_hook(move || load(false));
 
-    let target = logic::DEFAULT_TARGET; // TODO(attendance): user-settable target.
-                                        // Grid with the student's marks applied (or the portal's own values when
-                                        // "Include my marks" is off); recomputed only when its inputs change.
+    let target = target_sig();
+    // Grid with the student's marks applied (or the portal's own values when
+    // "Include my marks" is off); recomputed only when its inputs change.
     let shown_days = use_memo(move || {
         let mut grid = days();
         let store = if include_marks() {
@@ -301,7 +302,15 @@ pub fn AttendanceScreen() -> Element {
                     od_marks,
                     absent_marks,
                 }
-                SummaryCard { summary, target, semester: semester() }
+                SummaryCard {
+                    summary,
+                    target,
+                    semester: semester(),
+                    on_target: move |t: Target| {
+                        service::save_target(t);
+                        target_sig.set(t);
+                    },
+                }
                 Button {
                     label: if show_bunk() { "Hide bunk planner" } else { "Show bunk planner" },
                     icon: if show_bunk() { IconName::Close } else { IconName::Calendar },

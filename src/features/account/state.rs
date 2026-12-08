@@ -62,7 +62,7 @@ impl AccountState {
         self.skipped.set(true);
     }
 
-    /// Runs the browser sign-in, then loads the profile.
+    /// Runs Google sign-in (native sheet or browser), then loads the profile.
     pub async fn sign_in(mut self) -> Result<(), String> {
         let session = service::sign_in_with_google().await?;
         self.session.set(Some(session));

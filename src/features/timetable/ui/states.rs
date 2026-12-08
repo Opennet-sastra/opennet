@@ -107,6 +107,17 @@ pub fn StaleBanner(error: TimetableError, fetched_at: i64) -> Element {
 pub fn NoClassesDay(order: DayOrder) -> Element {
     let (title, message) = match &order {
         DayOrder::NoClasses(NoClassReason::Sunday) => ("No classes on Sunday".to_string(), None),
+        DayOrder::NoClasses(NoClassReason::Holiday(n))
+            if n == crate::features::timetable::logic::SATURDAY_HOLIDAY =>
+        {
+            (
+                "Saturday holiday".to_string(),
+                Some(
+                    "Saturdays are off unless the academic calendar lists a working Saturday."
+                        .to_string(),
+                ),
+            )
+        }
         DayOrder::NoClasses(NoClassReason::Holiday(n)) => (format!("Holiday: {n}"), None),
         DayOrder::NoClasses(NoClassReason::Exams(n)) => (format!("Exams: {n}"), None),
         DayOrder::NoClasses(NoClassReason::Event(n)) => (n.clone(), Some("No classes".to_string())),
