@@ -52,6 +52,16 @@ pub fn classes_to_recover(present: u32, total: u32, target: Target) -> Option<u3
     Some(u32::try_from(gap.div_ceil(100 - t)).unwrap_or(u32::MAX))
 }
 
+/// Hours missed beyond what the target allows for the classes held so far:
+/// absent - (total - ceil(total * t / 100)); 0 while within the limit.
+pub fn skips_over_limit(present: u32, total: u32, target: Target) -> u32 {
+    let t = u64::from(target.0.min(100));
+    let must_attend = (u64::from(total) * t).div_ceil(100);
+    let allowed = u64::from(total).saturating_sub(must_attend);
+    let absent = u64::from(total.saturating_sub(present));
+    u32::try_from(absent.saturating_sub(allowed)).unwrap_or(u32::MAX)
+}
+
 /// Percentage after skipping `skip` more classes (what-if slider).
 pub fn percent_after_skipping(present: u32, total: u32, skip: u32) -> Option<f32> {
     todo!()
@@ -357,6 +367,17 @@ mod tests {
         assert_eq!(classes_to_recover(20, 30, T75), Some(10));
         assert_eq!(classes_to_recover(36, 50, T75), Some(6));
         assert_eq!(classes_to_recover(44, 50, T75), Some(0));
+    }
+
+    #[test]
+    fn skips_over_limit_counts_hours_past_the_allowance() {
+        // 40 held at 75%: 10 may be missed.
+        assert_eq!(skips_over_limit(30, 40, T75), 0);
+        assert_eq!(skips_over_limit(27, 40, T75), 3);
+        assert_eq!(skips_over_limit(0, 0, T75), 0);
+        // 41 held: must attend ceil(30.75) = 31, so 10 may be missed.
+        assert_eq!(skips_over_limit(30, 41, T75), 1);
+        assert_eq!(skips_over_limit(9, 10, Target(100)), 1);
         assert_eq!(classes_to_recover(9, 10, Target(100)), None);
         assert_eq!(classes_to_recover(10, 10, Target(100)), Some(0));
     }

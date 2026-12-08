@@ -27,6 +27,13 @@ pub fn hour_fill(cell: &HourCell) -> BadgeFill {
     }
 }
 
+/// True when the hour had no class at all (free hour, lunch, nothing
+/// scheduled); the chip is crossed out. A planned class that just hasn't
+/// been marked yet is not crossed out.
+pub fn is_no_class(cell: &HourCell) -> bool {
+    cell.effective == HourStatus::NotScheduled && !matches!(cell.planned, PlannedSlot::Class(_))
+}
+
 /// Words for an hour, shown in the expanded day card and as hover /
 /// screen-reader text, e.g. "Hour 2 (9:45–10:45): Present · Operating Systems".
 pub fn hour_description(cell: &HourCell) -> String {
@@ -78,6 +85,7 @@ pub fn HourChip(date: LocalDate, cell: HourCell) -> Element {
                 tone,
                 solid,
                 fill: hour_fill(&cell),
+                struck: is_no_class(&cell),
             }
         }
     }
@@ -116,6 +124,27 @@ mod tests {
         // Present / absent stay solid, the fill doesn't apply.
         let p = cell(HourStatus::Present, HourOverride::None, None);
         assert_eq!(hour_fill(&p), BadgeFill::Outline);
+    }
+
+    #[test]
+    fn only_hours_without_a_class_are_crossed_out() {
+        let mut c = cell(HourStatus::NotScheduled, HourOverride::None, None);
+        for planned in [PlannedSlot::Free, PlannedSlot::Lunch, PlannedSlot::Unknown] {
+            c.planned = planned;
+            assert!(is_no_class(&c));
+        }
+        c.planned = PlannedSlot::Class("OS".into());
+        assert!(!is_no_class(&c));
+        assert!(!is_no_class(&cell(
+            HourStatus::Present,
+            HourOverride::None,
+            None
+        )));
+        assert!(!is_no_class(&cell(
+            HourStatus::Absent,
+            HourOverride::None,
+            None
+        )));
     }
 
     #[test]

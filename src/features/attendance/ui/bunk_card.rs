@@ -4,6 +4,7 @@ use dioxus::prelude::*;
 
 use super::summary_card::advice;
 use crate::features::attendance::bunk_planner::model::OverallBunkPlan;
+use crate::features::attendance::logic;
 use crate::features::attendance::model::{Summary, Target};
 use crate::ui::primitives::{Align, Axis};
 use crate::ui::primitives::{Button, ButtonVariant, Card, CardVariant, Stack, Text, TextVariant};
@@ -56,6 +57,15 @@ pub fn BunkCard(
                 "{} semester hours · {} can be missed · {} missed",
                 p.semester_hours, p.max_bunkable, p.used
             );
+            // Over the limit for the classes held so far, even if the
+            // semester budget still has room (the figure above covers that).
+            let over_now = logic::skips_over_limit(summary.present, summary.total, target);
+            let over_now_line = (p.over_by == 0 && over_now > 0).then(|| {
+                format!(
+                    "Right now you're {} over the limit for the classes held so far.",
+                    hours(over_now)
+                )
+            });
             let pct = |v: Option<f32>| v.map_or_else(|| "—".to_string(), |v| format!("{v:.1}%"));
             let attend_all = pct(p.projected_if_attend_all);
             let use_all = pct(p.projected_if_use_all);
@@ -68,6 +78,9 @@ pub fn BunkCard(
                     Text { variant: TextVariant::Body, "{caption}" }
                 }
                 Text { variant: TextVariant::Caption, "{budget}" }
+                if let Some(line) = over_now_line {
+                    Text { variant: TextVariant::Caption, tone: Tone::Danger, "{line}" }
+                }
                 Stack { gap: Space::Xs,
                     Text { variant: TextVariant::Caption, "Attend every class from now: {attend_all}" }
                     Text { variant: TextVariant::Caption, "Miss all {p.remaining} you're allowed: {use_all}" }

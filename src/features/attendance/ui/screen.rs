@@ -16,13 +16,16 @@ use crate::features::attendance::bunk_planner::model::{
 };
 use crate::features::attendance::bunk_planner::service as bunk_service;
 use crate::features::attendance::logic;
-use crate::features::attendance::model::{AttendanceRecord, DayRecord, ViewMode};
+use crate::features::attendance::model::{AttendanceRecord, DayRecord, Target, ViewMode};
 use crate::features::attendance::semester_progress::model::SemesterProgress;
 use crate::features::attendance::semester_progress::service as semester_service;
 use crate::features::attendance::service::{self, AttendanceError};
 use crate::features::auth::use_auth;
 use crate::ui::layout::{Screen, TopBar};
-use crate::ui::primitives::{Button, ButtonVariant, Card, EmptyState, IconName, Skeleton, Stack};
+use crate::ui::primitives::{
+    Align, Axis, Button, ButtonSize, ButtonVariant, Card, EmptyState, IconName, ListRow, Skeleton,
+    Stack, Stepper, Text, TextVariant,
+};
 use crate::ui::theme::{Space, Tone};
 
 /// "03 Dec, 14:05" in local time.
@@ -58,6 +61,7 @@ pub fn AttendanceScreen() -> Element {
     let mut correction = use_signal(WorkingDayCorrection::default);
     let mut sheet = use_signal(|| None::<PlannerSheet>);
     let mut show_bunk = use_signal(|| false);
+    let mut target_sig = use_signal(service::load_target);
     let mut set_planner = move |inputs: Option<PlannerInputs>| {
         if let Some(i) = &inputs {
             correction.set(bunk_service::load_corrections(&i.bounds));
@@ -138,7 +142,7 @@ pub fn AttendanceScreen() -> Element {
     };
     use_hook(move || load(false));
 
-    let target = logic::DEFAULT_TARGET; // TODO(attendance): user-settable target.
+    let target = target_sig();
     let views = logic::unadjusted_courses(&courses.read());
     let summary = logic::summarize_courses(&views);
     let has_rows = !views.is_empty();
@@ -198,7 +202,15 @@ pub fn AttendanceScreen() -> Element {
         rsx! {
             Stack { gap: Space::Md,
                 AttendanceBanners { stale_since: stale_since(), on_retry: move |()| load(true) }
-                SummaryCard { summary, target, semester: semester() }
+                SummaryCard {
+                    summary,
+                    target,
+                    semester: semester(),
+                    on_target: move |t: Target| {
+                        service::save_target(t);
+                        target_sig.set(t);
+                    },
+                }
                 Button {
                     label: if show_bunk() { "Hide bunk planner" } else { "Show bunk planner" },
                     icon: if show_bunk() { IconName::Close } else { IconName::Calendar },
