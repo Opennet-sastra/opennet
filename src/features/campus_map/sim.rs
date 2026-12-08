@@ -63,12 +63,12 @@ pub struct Route {
 /// zone centroids.
 pub const ROUTES: &[Route] = &[
     Route {
-        name: "Vinaya Hostel → SOC → KC → Library",
+        name: "Vinaya Hostel → SOC → KC → SAC",
         expected: &[
             "Vinaya Hostel Block 2",
             "SOC",
             "New Krishna Canteen (KC)",
-            "Saraswati Sadan - Central Library",
+            "SAC (Student Activity Centre)",
         ],
         waypoints: &[
             stop(10.733_032, 79.015_152, 10.0),
@@ -95,8 +95,8 @@ pub const ROUTES: &[Route] = &[
         ],
     },
     Route {
-        name: "Ahalya → Library → New Canopy",
-        expected: &["Ahalya", "Saraswati Sadan - Central Library", "New Canopy"],
+        name: "Ahalya → SAC → New Canopy",
+        expected: &["Ahalya", "SAC (Student Activity Centre)", "New Canopy"],
         waypoints: &[
             stop(10.729_467, 79.014_907, 10.0),
             wp(10.729_187, 79.015_421),

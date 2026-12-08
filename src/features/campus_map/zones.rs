@@ -253,6 +253,11 @@ mod tests {
             "Old Canopy",
             "New Canopy",
             "Southern Canopy",
+            "Shanmugha Canteen",
+            "Vela Cafe",
+            "Open Auditorium",
+            "Students Welfare",
+            "City Union Bank",
         ] {
             assert!(idx.zones().iter().any(|z| z.name == name), "missing {name}");
         }

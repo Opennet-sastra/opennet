@@ -162,12 +162,14 @@ window.opennetMap = (() => {
     const t = { ...v, dark, a };
     t.land = v.bg;
     t.campus = mix(v.bg, v.surface_alt, dark ? 0.55 : 0.4);
-    t.campusEdge = mix(v.primary, v.bg, dark ? 0.55 : 0.5);
     t.areaOther = mix(v.bg, v.surface_alt, 0.8);
     t.paved = mix(v.surface, v.bg, 0.5);
     t.halo = alpha(v.surface, 0.9);
     t.roadFill = dark ? mix(v.surface, v.text, 0.12) : mix(v.surface, "#ffffff", 0.6);
-    t.roadMajor = dark ? mix(v.surface, v.text, 0.22) : "#ffffff";
+    // The highway (class major) is black asphalt with white lane dashes.
+    t.roadMajor = dark ? "#0d1514" : "#33393a";
+    t.roadMajorCase = dark ? mix(v.surface, v.text, 0.25) : "#1f2324";
+    t.wall = dark ? mix(v.text, v.surface, 0.35) : mix(v.text, v.border, 0.35);
     t.roadPath = dark ? mix(v.surface, v.text, 0.08) : mix(v.surface, v.bg, 0.2);
     t.roadCase = dark ? mix(v.border, v.bg, 0.35) : mix(v.border, v.bg, 0.2);
     return t;
@@ -368,6 +370,10 @@ window.opennetMap = (() => {
       "food", mix(t.surface_alt, t.primary, t.dark ? 0.28 : 0.2),
       "shop", mix(t.surface_alt, t.primary, 0.14),
       "hostel", t.surface_alt,
+      // Open auditorium: stone-coloured seating tiers, a darker stage.
+      "tier", mix(t.surface, t.text, t.dark ? 0.16 : 0.06),
+      "stage", a.courtAlt,
+      "column", t.dark ? mix(t.surface, t.text, 0.45) : mix(t.border, t.text, 0.3),
       mix(t.surface_alt, t.bg, 0.35)];
     const poiColor = ["match", ["get", "class"],
       "food", t.primary, "gate", t.text, "money", t.text_secondary, t.text_muted];
@@ -375,7 +381,14 @@ window.opennetMap = (() => {
     return {
       bg: { "background-color": t.land },
       campus: { "fill-color": t.campus },
-      "campus-edge": { "line-color": t.campusEdge, "line-width": 1.5, "line-dasharray": [3, 2] },
+      // The college boundary wall: solid, about 0.6 m thick, never thinner than 1.6 px.
+      "campus-edge": { "line-color": t.wall, "line-width": ["interpolate", ["exponential", 2], ["zoom"], 15, px(0.6, 15, 1.6), 22, px(0.6, 22, 1.6)] },
+      "road-centre": { "line-color": "#ffffff", "line-opacity": t.dark ? 0.55 : 0.85, "line-dasharray": [3, 3],
+                       "line-width": ["interpolate", ["exponential", 2], ["zoom"], 15, 0.5, 22, px(0.15, 22, 0.5)] },
+      // The main gate: a bold bar across the entrance and a big pin.
+      "gate-bar": { "line-color": t.primary, "line-width": ["interpolate", ["exponential", 2], ["zoom"], 15, px(2, 15, 3), 22, px(2, 22, 3)] },
+      "main-gate": { "circle-color": t.primary, "circle-radius": zw(6, 10), "circle-stroke-color": t.dark ? t.on_primary : t.surface,
+                     "circle-stroke-width": 3 },
       "area-other": { "fill-color": t.areaOther, "fill-outline-color": t.border },
       "area-trees-shadow": { "fill-color": a.treeShadow, "fill-opacity": a.treeShadowOp, "fill-translate": [2, 3] },
       "area-paved": { "fill-color": t.paved, "fill-outline-color": t.border },
@@ -383,15 +396,24 @@ window.opennetMap = (() => {
       "area-pitch-edge": { "line-color": a.pitchLine, "line-width": zw(0.5, 2) },
       "area-sports-edge": { "line-color": mix(t.border, t.primary, 0.3), "line-width": 1 },
       "walkway-glow": { "line-color": t.primary, "line-opacity": t.dark ? 0.3 : 0.2, "line-width": metresBy(5, 3), "line-blur": 2 },
-      "road-case": { "line-color": roadColor("", t.roadCase, t.roadCase, t.roadCase, t.roadCase), "line-width": metresBy(1.6, 1.6) },
+      "road-case": { "line-color": roadColor("", t.roadMajorCase, t.roadCase, t.roadCase, t.roadCase), "line-width": metresBy(1.6, 1.6) },
       road: { "line-color": roadColor("", t.roadMajor, t.roadPath, mix(t.roadPath, t.border, 0.3), t.roadFill), "line-width": metresBy(0, 0.8) },
       "bridge-case": { "line-color": t.border, "line-width": metresBy(1.6, 2.5) },
       bridge: { "line-color": t.surface, "line-width": metresBy(0, 1.5) },
       outside: { "fill-color": t.land },
       "outside-edge": { "line-color": t.border, "line-width": 1.5 },
       trees: { "icon-opacity": ["interpolate", ["linear"], ["zoom"], 16.5, 0, 17.2, 1] },
-      buildings: { "fill-extrusion-color": buildingColor, "fill-extrusion-height": ["*", ["get", "levels"], 3.5],
+      // `height` (metres) overrides levels for low structures such as seating tiers.
+      buildings: { "fill-extrusion-color": buildingColor,
+                   "fill-extrusion-height": ["coalesce", ["get", "height"], ["*", ["get", "levels"], 3.5]],
                    "fill-extrusion-opacity": 0.96, "fill-extrusion-vertical-gradient": true },
+      // Canopies (kind "roof") floating over what they shelter: a faint membrane, solid ribs.
+      roofs: { "fill-extrusion-color": t.dark ? mix(t.surface, t.text, 0.6) : "#ffffff",
+               "fill-extrusion-base": ["coalesce", ["get", "base"], 6], "fill-extrusion-height": ["coalesce", ["get", "height"], 6.5],
+               "fill-extrusion-opacity": t.dark ? 0.14 : 0.3, "fill-extrusion-vertical-gradient": false },
+      "roof-ribs": { "fill-extrusion-color": t.dark ? mix(t.surface, t.text, 0.5) : mix(t.border, t.text, 0.25),
+                     "fill-extrusion-base": ["coalesce", ["get", "base"], 6], "fill-extrusion-height": ["coalesce", ["get", "height"], 6.5],
+                     "fill-extrusion-opacity": 0.95 },
       "building-outline": { "line-color": t.border, "line-width": 0.8, "line-opacity": t.dark ? 0.9 : 0.8 },
       "highlight-fill": { "fill-color": t.primary, "fill-opacity": 0.28 },
       highlight: { "fill-extrusion-color": mix(t.surface_alt, t.primary, 0.7),
@@ -446,7 +468,6 @@ window.opennetMap = (() => {
       layers: [
         { id: "bg", type: "background", paint: P.bg },
         { id: "campus", type: "fill", source: "campus", filter: ["==", ["get", "kind"], "campus"], paint: P.campus },
-        { id: "campus-edge", type: "line", source: "campus", filter: ["==", ["get", "kind"], "campus"], paint: P["campus-edge"] },
         // Areas: textured by class; courts get a flat clay colour and a light edge.
         { id: "area-other", type: "fill", source: "campus",
           filter: ["all", ["==", ["get", "kind"], "area"], ["!", ["in", ["get", "class"],
@@ -471,10 +492,15 @@ window.opennetMap = (() => {
           layout: { "line-cap": "round", "line-join": "round", "line-sort-key": ROAD_SORT }, paint: P["road-case"] },
         { id: "road", type: "line", source: "campus", filter: roadIs("major", "minor", "track", "path"),
           layout: { "line-cap": "round", "line-join": "round", "line-sort-key": ROAD_SORT }, paint: P.road },
+        { id: "road-centre", type: "line", source: "campus", minzoom: 16, filter: roadIs("major"),
+          layout: { "line-cap": "butt", "line-join": "round" }, paint: P["road-centre"] },
         { id: "bridge-case", type: "line", source: "campus", filter: roadIs("bridge"),
           layout: { "line-cap": "round" }, paint: P["bridge-case"] },
         { id: "bridge", type: "line", source: "campus", filter: roadIs("bridge"),
           layout: { "line-cap": "round" }, paint: P.bridge },
+        // The boundary wall sits over areas and roads.
+        { id: "campus-edge", type: "line", source: "campus", filter: ["==", ["get", "kind"], "campus"],
+          layout: { "line-join": "round" }, paint: P["campus-edge"] },
         // Blank out everything beyond the map boundary (areas and roads that cross it).
         { id: "outside", type: "fill", source: "outside", paint: P.outside },
         { id: "outside-edge", type: "line", source: "outside", paint: P["outside-edge"] },
@@ -489,13 +515,20 @@ window.opennetMap = (() => {
           paint: P.trees },
         { id: "building-outline", type: "line", source: "campus", filter: isBuilding, paint: P["building-outline"] },
         { id: "buildings", type: "fill-extrusion", source: "campus", filter: isBuilding, paint: P.buildings },
+        { id: "roof-ribs", type: "fill-extrusion", source: "campus", minzoom: 16.5,
+          filter: ["all", ["==", ["get", "kind"], "roof"], ["==", ["get", "class"], "rib"]], paint: P["roof-ribs"] },
+        { id: "roofs", type: "fill-extrusion", source: "campus", minzoom: 16.5,
+          filter: ["all", ["==", ["get", "kind"], "roof"], ["!=", ["get", "class"], "rib"]], paint: P.roofs },
         { id: "highlight", type: "fill-extrusion", source: "campus",
           filter: ["all", isBuilding, ["==", ["get", "id"], ""]], paint: P.highlight },
         { id: "highlight-line", type: "line", source: "campus", filter: ["all", ["!=", ["get", "kind"], "building"], ["==", ["get", "id"], ""]],
           layout: { "line-join": "round" }, paint: P["highlight-line"] },
         { id: "me-acc", type: "circle", source: "me", paint: P["me-acc"] },
         { id: "me", type: "circle", source: "me", paint: P.me },
-        { id: "poi", type: "circle", source: "campus", minzoom: 15, filter: ["==", ["get", "kind"], "poi"], paint: P.poi },
+        { id: "gate-bar", type: "line", source: "campus", filter: roadIs("gatebar"), layout: { "line-cap": "round" }, paint: P["gate-bar"] },
+        { id: "poi", type: "circle", source: "campus", minzoom: 15,
+          filter: ["all", ["==", ["get", "kind"], "poi"], ["!", ["to-boolean", ["get", "main_gate"]]]], paint: P.poi },
+        { id: "main-gate", type: "circle", source: "campus", filter: ["to-boolean", ["get", "main_gate"]], paint: P["main-gate"] },
         { id: "road-labels", type: "symbol", source: "campus", minzoom: 16.5,
           filter: ["all", ["==", ["get", "kind"], "road"], ["!=", ["get", "name"], ""]],
           layout: { "symbol-placement": "line", "text-field": ["get", "name"], "text-font": [FONT], "text-size": 11 },

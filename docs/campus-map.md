@@ -107,7 +107,7 @@ All assets are compiled into the binary with `include_str!` /
 | `assets/map/vendor/fonts/Noto-Sans-Medium-0-255.pbf` | SDF glyphs for labels (Latin range only). |
 | `tools/campus_geojson.py` | Builds `campus.geojson`: OSM + `campus-extra` + detected footprints. |
 | `tools/fetch_overture_buildings.py` | Refreshes the footprint snapshot (needs `duckdb`, slow). |
-| `tools/data/map-boundary.geojson` | The area the map shows, drawn by the user. The build drops or cuts everything outside it; the app paints the outside blank and keeps the camera within ~400 m of it (min zoom 14). Edit this polygon to grow or shrink the map. |
+| `tools/data/map-boundary.geojson` | The area the map shows, drawn by the user (the build smooths it: wobble removed, corners rounded, see `smooth_ring`). The build drops or cuts everything outside it; the app paints the outside blank and keeps the camera within ~400 m of it (min zoom 14). Edit this polygon to grow or shrink the map. |
 | `tools/data/campus.osm` | Frozen OSM snapshot the build uses (`--input`), so rebuilds don't drift with live OSM. |
 | `tools/tree_canopy.py` → `tools/data/tree-canopy.geojson` | Tree canopy from Sentinel-2 NDVI, minus buildings, roads and pitches. |
 | `tools/map-style/` | `npm run check`: validates the style `map.js` builds. **Run it after touching `style()`**: one bad expression blanks the whole map. |
@@ -405,6 +405,13 @@ pause_s)` points and its `expected` zone names; the tests pick it up.
      usually `name`, `class` (and `walkway: true` for student routes).
    - **Fix an OSM feature:** `{"patch": "<osm id>", …}` with `geometry: null`;
      its properties are merged in (e.g. give an unnamed building a name).
+     Give the patch a geometry to also redraw its outline (Southern Canopy,
+     Gnyana Vihar).
+   - **Low or floating structures:** `height` (metres) overrides
+     `levels × 3.5` for an extrusion (the open auditorium's seating tiers,
+     stage and columns); `kind: "roof"` with `base`/`height` draws a canopy
+     floating over what it shelters (class `rib` solid, anything else a faint
+     membrane).
    - **Hide an OSM feature:** `"replaces": ["<osm id>"]` on the feature that
      takes its place (e.g. a café drawn as a building replaces its OSM dot).
 

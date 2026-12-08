@@ -16,7 +16,8 @@ Every feature gets these properties:
 
 Then assets/map/campus-extra.geojson (hand-curated, our own data) is merged on
 top. OSM is thin for this campus, so the extra layer always wins:
-    properties.patch = "<id>"     merge these properties into that OSM feature
+    properties.patch = "<id>"     merge these properties into that OSM feature (and, when
+                                  the entry has a geometry, replace the outline with it)
     properties.replaces = [ids]   drop those OSM features (e.g. a POI now drawn as a building)
     anything else                 a new feature (ids start with "x-")
 
@@ -32,8 +33,12 @@ and individual tree icons.
 
 Order: OSM -> new campus-extra features -> detected footprints -> tree canopy -> campus-extra
 patches/replaces (which may target OSM, "x-" or "o-" features) -> clip to
-tools/data/map-boundary.geojson (the area the user wants shown; the app blanks
-everything outside it).
+tools/data/map-boundary.geojson (the area the user wants shown, smoothed: see
+smooth_ring; the app blanks everything outside it).
+
+Optional extra properties used by the renderer: height / base (metres, override
+levels * 3.5 for low structures like seating tiers); kind "roof" for see-through
+canopies drawn floating at base..height.
 
 Map data (c) OpenStreetMap contributors, ODbL 1.0.
 """
@@ -262,6 +267,8 @@ def apply_patches(fc, extra):
             sys.exit(f"campus-extra: patch target {target} not found")
         tp = by_id[target]["properties"]
         tp.update(p)
+        if f.get("geometry"):
+            by_id[target]["geometry"] = f["geometry"]
         if tp["kind"] in ("building", "area"):
             tp["zone"] = bool(tp.get("name"))
     missing = drop - by_id.keys()
@@ -327,6 +334,57 @@ def add_detected(fc, detected):
             "levels": max(1, int(floors)), "detected": True}})
     fc["attribution"] += " · " + detected.get("attribution", "Overture Maps Foundation")
     return fc
+
+
+def smooth_ring(ring, tolerance_m=6.0, radius_m=45.0, step_deg=12):
+    """The hand-drawn boundary, cleaned up: Douglas-Peucker drops the wobble (points
+    within tolerance_m of a straight edge), then every corner is rounded with an arc
+    of up to radius_m (less where the neighbouring edges are short)."""
+    lat0 = sum(p[1] for p in ring) / len(ring)
+    kx, ky = 111_320.0 * math.cos(math.radians(lat0)), 110_574.0
+    pts = [(x * kx, y * ky) for x, y in ring[:-1]]
+
+    def dp(seq):
+        (ax, ay), (bx, by) = seq[0], seq[-1]
+        d = math.hypot(bx - ax, by - ay) or 1e-9
+        far, i_far = 0.0, 0
+        for i, (px_, py_) in enumerate(seq[1:-1], 1):
+            dist = abs((bx - ax) * (ay - py_) - (ax - px_) * (by - ay)) / d
+            if dist > far:
+                far, i_far = dist, i
+        if far <= tolerance_m:
+            return [seq[0], seq[-1]]
+        return dp(seq[:i_far + 1])[:-1] + dp(seq[i_far:])
+
+    # Split the closed ring at its two farthest-apart points so DP sees two open chains.
+    i0 = 0
+    i1 = max(range(len(pts)), key=lambda i: math.hypot(pts[i][0] - pts[0][0], pts[i][1] - pts[0][1]))
+    simple = dp(pts[i0:i1 + 1])[:-1] + dp(pts[i1:] + [pts[0]])[:-1]
+
+    out, n = [], len(simple)
+    for i in range(n):
+        p0, p1, p2 = simple[i - 1], simple[i], simple[(i + 1) % n]
+        u = (p0[0] - p1[0], p0[1] - p1[1]); v = (p2[0] - p1[0], p2[1] - p1[1])
+        lu, lv = math.hypot(*u), math.hypot(*v)
+        u, v = (u[0] / lu, u[1] / lu), (v[0] / lv, v[1] / lv)
+        theta = math.acos(max(-1.0, min(1.0, u[0] * v[0] + u[1] * v[1])))  # interior angle
+        if theta > math.radians(178):
+            out.append(p1)
+            continue
+        # Tangent length for a fillet of radius r is r / tan(theta / 2); keep it within
+        # 40% of each neighbouring edge so consecutive fillets never overlap.
+        t = min(radius_m / math.tan(theta / 2), 0.4 * lu, 0.4 * lv)
+        r = t * math.tan(theta / 2)
+        a, b = (p1[0] + u[0] * t, p1[1] + u[1] * t), (p1[0] + v[0] * t, p1[1] + v[1] * t)
+        bis = (u[0] + v[0], u[1] + v[1]); lb = math.hypot(*bis)
+        c = (p1[0] + bis[0] / lb * r / math.sin(theta / 2), p1[1] + bis[1] / lb * r / math.sin(theta / 2))
+        a0, a1 = math.atan2(a[1] - c[1], a[0] - c[0]), math.atan2(b[1] - c[1], b[0] - c[0])
+        sweep = (a1 - a0 + math.pi) % (2 * math.pi) - math.pi
+        steps = max(2, int(abs(math.degrees(sweep)) / step_deg))
+        out += [(c[0] + r * math.cos(a0 + sweep * k / steps), c[1] + r * math.sin(a0 + sweep * k / steps))
+                for k in range(steps + 1)]
+    res = [[round(x / kx, ROUND), round(y / ky, ROUND)] for x, y in out]
+    return res + [res[0]]
 
 
 def clip_line(coords, ring):
@@ -417,6 +475,7 @@ def main():
         fc = apply_patches(fc, extra)
     if args.boundary and args.boundary.is_file():
         ring = json.loads(args.boundary.read_text())["features"][0]["geometry"]["coordinates"][0]
+        ring = smooth_ring(ring)
         fc = clip_to_boundary(fc, ring)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(fc, separators=(",", ":"), ensure_ascii=False) + "\n")
