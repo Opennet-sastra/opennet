@@ -1,5 +1,5 @@
 //! The Map tab: an offline `MapLibre` map in a rounded card, the zone you are
-//! in (worked out on-device in Rust), quick places, and friends' zones from
+//! in (worked out on-device in Rust) and friends' zones from
 //! Supabase. Only your zone id is ever shared, never coordinates.
 
 use std::rc::Rc;
@@ -10,7 +10,7 @@ use base64::Engine as _;
 use dioxus::prelude::*;
 use serde::Deserialize;
 
-use super::places::{fmt_km, quick_places, Whereabouts};
+use super::places::{fmt_km, Whereabouts};
 use super::sim_sheet::{SimSheet, PLACE_TIP};
 use crate::features::account::use_account;
 use crate::features::campus_map::presence::{self, FriendPresence, PresenceError};
@@ -26,7 +26,7 @@ use crate::ui::theme::{Space, Tone};
 const MAPLIBRE_JS: &str = include_str!("../../../../assets/map/vendor/maplibre-gl.js");
 const MAPLIBRE_CSS: &str = include_str!("../../../../assets/map/vendor/maplibre-gl.css");
 const MAP_JS: &str = include_str!("../../../../assets/map/map.js");
-const CAMPUS_GEOJSON: &str = include_str!("../../../../assets/map/campus.geojson");
+pub(super) const CAMPUS_GEOJSON: &str = include_str!("../../../../assets/map/campus.geojson");
 /// Latin glyphs for map labels (`MapLibre` needs SDF glyph PBFs; there is no font server offline).
 const LABEL_GLYPHS: &[u8] =
     include_bytes!("../../../../assets/map/vendor/fonts/Noto-Sans-Medium-0-255.pbf");
@@ -37,9 +37,6 @@ const SIMULATE_TAPS: bool = !cfg!(any(target_os = "android", target_os = "ios"))
 
 /// Screen-local styles. Colours come from the theme variables only.
 const CSS: &str = "\
-.cm-places{display:flex;gap:var(--space-sm);overflow-x:auto;margin:0 calc(-1*var(--space-lg));padding:0 var(--space-lg)}\
-.cm-chip{flex:none;height:40px;padding:0 var(--space-lg);border-radius:var(--radius-full);background:var(--c-surface);color:var(--c-text);font-size:var(--fs-md);font-weight:600;white-space:nowrap}\
-.cm-chip--on{background:var(--c-primary);color:var(--c-on-primary)}\
 .cm-card{position:relative;height:min(58vh,560px);min-height:320px;border-radius:var(--radius-md);overflow:hidden;background:var(--c-surface);isolation:isolate}\
 #campus-map{position:absolute;inset:0;touch-action:none}\
 .cm-fabs{position:absolute;right:var(--space-md);bottom:var(--space-md);display:flex;flex-direction:column;gap:var(--space-sm);z-index:2}\
@@ -126,17 +123,6 @@ pub fn CampusMap() -> Element {
     let index = use_hook(|| {
         Rc::new(ZoneIndex::from_geojson(CAMPUS_GEOJSON).expect("bundled campus.geojson is valid"))
     });
-    let places = use_hook({
-        let index = index.clone();
-        move || {
-            let pairs: Vec<(&str, &str)> = index
-                .zones()
-                .iter()
-                .map(|z| (z.id.as_str(), z.name.as_str()))
-                .collect();
-            Rc::new(quick_places(&pairs))
-        }
-    });
 
     // Where you are.
     let mut whereabouts = use_signal(|| Whereabouts::Locating);
@@ -166,7 +152,7 @@ pub fn CampusMap() -> Element {
     // Share a confirmed real-GPS zone with friends (no-op when signed out).
     let share = move |zone: Option<String>| {
         spawn(async move {
-            match presence::set_my_zone(zone.as_deref()).await {
+            match presence::set_my_zone(account, zone.as_deref()).await {
                 Ok(()) | Err(PresenceError::SignedOut | PresenceError::NotConfigured) => {}
                 Err(e) => log::warn!("map: could not share zone: {}", e.message()),
             }
@@ -278,7 +264,7 @@ pub fn CampusMap() -> Element {
     use_future(move || async move {
         loop {
             if account.signed_in() && !*demo_on.peek() {
-                match presence::friends().await {
+                match presence::friends(account).await {
                     Ok(list) => {
                         friends.set(presence::sorted(list));
                         friends_error.set(None);
@@ -507,7 +493,7 @@ pub fn CampusMap() -> Element {
                     icon: IconName::Users,
                     aria_label: "Friends",
                     variant: ButtonVariant::Ghost,
-                    onclick: move |_| { navigator().push(Route::Friends {}); },
+                    onclick: move |_| { navigator().push(Route::MapFriends {}); },
                 }
                 Button {
                     icon: IconName::Compass,
@@ -524,18 +510,6 @@ pub fn CampusMap() -> Element {
         style { {CSS} }
         Screen { header,
             Stack { gap: Space::Md,
-                if !places.is_empty() {
-                    div { class: "cm-places",
-                        for (id , label) in places.iter().cloned() {
-                            button {
-                                key: "{id}",
-                                class: if selected_zone.as_ref().is_some_and(|(s, _)| *s == id) { "cm-chip cm-chip--on ui-press" } else { "cm-chip ui-press" },
-                                onclick: move |_| fly_to(id.clone()),
-                                "{label}"
-                            }
-                        }
-                    }
-                }
                 div { class: "cm-card",
                     div { id: "campus-map" }
                     if let Some((_, name)) = selected_zone {
@@ -680,7 +654,7 @@ fn FriendsFooter(signed_in: bool, loaded: bool, empty: bool, error: Option<Strin
                         label: "Add friends",
                         variant: ButtonVariant::Secondary,
                         full_width: true,
-                        onclick: move |_| { navigator().push(Route::Friends {}); },
+                        onclick: move |_| { navigator().push(Route::MapFriends {}); },
                     }
                 }
             }

@@ -259,6 +259,14 @@ pub fn Exams() -> Element {
     }
 }
 
+/// Friends on the campus map: invite codes, ghost mode, remove.
+#[component]
+pub fn MapFriends() -> Element {
+    rsx! {
+        crate::features::campus_map::ui::MapFriendsScreen {}
+    }
+}
+
 #[component]
 pub fn Friends() -> Element {
     rsx! {

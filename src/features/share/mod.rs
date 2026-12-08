@@ -48,7 +48,7 @@ pub fn qr_svg(link: &str) -> Option<String> {
 
 /// Copies `text` to the clipboard from the `WebView` (async API, then the
 /// textarea fallback for `WebViews` without clipboard permission).
-fn copy_to_clipboard(text: &str) {
+pub fn copy_to_clipboard(text: &str) {
     let quoted = serde_json::to_string(text).unwrap_or_else(|_| "\"\"".into());
     document::eval(&format!(
         "(async () => {{ const t = {quoted}; \

@@ -60,20 +60,35 @@ way is deleted in OSM; keep `cargo test campus` green when regenerating.
    `opennet://auth-callback` (Android) and `http://127.0.0.1:*/auth-callback`
    (desktop loopback).
 
-## App work (next)
+## App (done)
 
-1. **Supabase client** (Rust, shared with calendar/mess): HTTP client
-   (`reqwest` + rustls), session storage, token refresh.
-2. **Google sign-in**: PKCE flow. Open the system browser at
-   `/auth/v1/authorize?provider=google&code_challenge=…`, catch the redirect
-   (Android deep link `opennet://auth-callback`; desktop loopback server), then
-   `POST /auth/v1/token?grant_type=pkce`. Session kept by sastrakit storage.
-3. **Presence sender**: on `ZoneTracker` `Update::Changed` → `set_my_zone`;
-   heartbeat while sharing.
-4. **Friends UI**: my code + QR, enter/scan code, friend list with zones and
-   "5 min ago", remove, ghost-mode switch. Map markers from `friends_presence`
-   (polled every 30 s while the map is open; Realtime later: RLS already allows it).
-5. **Background sharing** (Kotlin in this repo, not sastrakit). Distributed as
+| Piece | Where |
+|---|---|
+| Google sign-in, session, refresh | `src/features/account/` ([account.md](account.md)) |
+| RPC client: presence, invites, remove, ghost mode | `src/features/campus_map/presence.rs`. Every call goes through `AccountState::fresh_session`, the single owner of the session (Supabase rotates refresh tokens; a second copy would end up holding a dead one). |
+| Zone sender | Map screen: confirmed real-GPS zone change → `set_my_zone`, heartbeat every 10 min while the map is open. Simulated positions are never sent. |
+| Friend markers + list | Map screen polls `friends_presence` every 30 s while open. |
+| **Map → Friends** (`/map/friends`) | Ghost-mode switch, "Get my invite code" (shown as `K7QX 2M9P`, share on WhatsApp or copy), "Add a friend" by code (accepts lowercase, spaces, dashes or a pasted `opennet://friend/<code>` link), friend list with Remove. Server refusals map to plain messages by `hint`. |
+
+No QR yet: scanning one would need a camera scanner in the app or an
+`opennet://friend/<code>` deep link that Rust can read; the code is typed instead.
+
+## Background sharing (next)
+
+Not built yet: needs an APK build and a phone to test.
+
+Findings for dx 0.7.10 (checked in its source): `[android.raw] application` is
+parsed but never reaches the manifest, so a `<service>` or `<receiver>` needs a
+full custom manifest (`[application] android_manifest = "android/AndroidManifest.xml"`,
+copied verbatim, no merging; start from dx's `AndroidManifest.xml.hbs` and keep the
+activity, `lib_name`, permissions and `network_security_config`). Only
+`MainActivity.kt` is copied, so the service and receivers go in that same file
+(package `dev.dioxus.main`). The Kotlin side cannot read the Rust session, and must
+not refresh it (rotation would sign the app out), so it needs its own credential:
+e.g. a revocable per-device key (`create_device_key()` → `set_zone_with_key(key, zone)`)
+and the zone polygons handed over by Rust through the `OpennetAndroid` bridge.
+
+Plan (Kotlin in this repo, not sastrakit): Distributed as
    an open-source APK (no Play Store), so no Play background-location declaration.
    - One OS geofence (Play services `GeofencingClient`) around the campus boundary.
      Android wakes the app on enter/exit even when it's closed.

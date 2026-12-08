@@ -21,7 +21,7 @@ whenever a feature is added, planned, changed or dropped.
 | 2 | Public website data | ✅ | [README](README.md#what-it-does) |
 | 3 | Captcha auto-solve | ✅ desktop · 🧪 Android | [README](README.md#building) |
 | 4 | Offline campus map + "which building am I in" | 🧪 | [campus-map.md](docs/campus-map.md) |
-| 5 | Friends on the map (live presence) | 🚧 backend written, app pending | [map-friends.md](docs/features/map-friends.md) |
+| 5 | Friends on the map (live presence) | 🧪 works while the map is open; background sharing pending | [map-friends.md](docs/features/map-friends.md) |
 | 6 | Friends' timetables | 🧪 | [friends-timetable.md](docs/friends-timetable.md) |
 | 7 | Data kept between launches | ✅ store · 🔨 features (sastrakit store opened at startup; each feature reads it as it lands) | [auth.md](docs/features/auth.md) |
 | 7a | Sign in, session redirect, sign out | 🧪 (untested against the live portal) | [auth.md](docs/features/auth.md) |
@@ -62,17 +62,16 @@ OpenStreetMap). Zone matching is unit-tested Rust, and GPS jitter is smoothed.
 - Works on Android and desktop (on desktop, click to fake GPS).
 - Next: finer zones (split big buildings, canopies), and battery tuning.
 
-## 5. Friends on the map (live presence) 📋
+## 5. Friends on the map (live presence) 🧪
 
 See which building your friends are in right now.
 - Your phone works out its own zone and sends **only the zone id** to
-  Supabase.
-- You only get back **friends'** zones. Postgres row-level security enforces
-  this.
-- Only while the app is open: no background location.
-- The UI exists as a demo (👥 button with fake friends). There's no backend
-  yet.
-- Open: friend requests/QR pairing, how often to poll, how stale data is shown.
+  Supabase. You only get back **friends'** zones (row-level security).
+- **Map → Friends**: get a one-time invite code (24 h) to send on WhatsApp,
+  add a friend by their code, remove friends, ghost mode.
+- Friends show on the map and in the list with "5 min ago"; polled every 30 s.
+- Shared only while the map is open. Background sharing (geofence + Kotlin
+  service) is next: see [map-friends.md](docs/features/map-friends.md).
 
 ## 6. Friends' timetables 🧪
 

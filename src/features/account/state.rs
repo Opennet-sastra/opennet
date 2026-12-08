@@ -106,6 +106,11 @@ impl AccountState {
         }
     }
 
+    /// Re-reads the profile (e.g. after changing ghost mode).
+    pub async fn reload_profile(self) {
+        self.load_profile().await;
+    }
+
     async fn restore(self) {
         if self.signed_in() {
             self.load_profile().await;

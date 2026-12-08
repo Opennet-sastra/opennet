@@ -60,6 +60,8 @@ pub enum Route {
         Calendar {},
         #[route("/friends")]
         Friends {},
+        #[route("/map/friends")]
+        MapFriends {},
         #[route("/settings")]
         Settings {},
         #[route("/about")]
@@ -93,7 +95,7 @@ impl Route {
             Self::Home {} => Some(AppTab::Home),
             Self::Timetable {} => Some(AppTab::Timetable),
             Self::Attendance {} | Self::Hostel {} => Some(AppTab::Attendance),
-            Self::CampusMap {} => Some(AppTab::Map),
+            Self::CampusMap {} | Self::MapFriends {} => Some(AppTab::Map),
             Self::More {}
             | Self::Marks {}
             | Self::Grades {}
