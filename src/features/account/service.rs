@@ -194,8 +194,19 @@ fn listen_for_callback() -> Result<(u16, oneshot::Receiver<Callback>), String> {
 fn answer(mut stream: TcpStream) -> Option<Callback> {
     let _ = stream.set_nonblocking(false);
     let _ = stream.set_read_timeout(Some(Duration::from_secs(3)));
+    // Read up to the end of the headers: a request can arrive in several
+    // pieces, and closing with part of it unread makes the OS reset the
+    // connection, so the browser would never get the page.
     let mut buf = [0u8; 8192];
-    let n = stream.read(&mut buf).ok()?;
+    let mut n = 0;
+    while n < buf.len() && !buf[..n].windows(4).any(|w| w == b"\r\n\r\n") {
+        match stream.read(&mut buf[n..]) {
+            Ok(0) => break,
+            Ok(read) => n += read,
+            Err(_) if n > 0 => break,
+            Err(_) => return None,
+        }
+    }
     let request = String::from_utf8_lossy(&buf[..n]);
     let target = request
         .lines()
@@ -457,7 +468,8 @@ mod tests {
 
     fn get(port: u16, target: &str) -> String {
         let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
-        write!(s, "GET {target} HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n").unwrap();
+        let request = format!("GET {target} HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n");
+        s.write_all(request.as_bytes()).unwrap();
         let mut out = String::new();
         s.read_to_string(&mut out).unwrap();
         out
@@ -470,6 +482,21 @@ mod tests {
         let page = get(port, "/auth-callback?code=abc123");
         assert!(page.starts_with("HTTP/1.1 200") && page.contains("signed in"));
         assert_eq!(rx.blocking_recv().unwrap(), Callback::Code("abc123".into()));
+    }
+
+    #[test]
+    fn loopback_waits_for_a_request_sent_in_pieces() {
+        let (port, rx) = listen_for_callback().unwrap();
+        let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        s.write_all(b"GET /auth-callback?code=").unwrap();
+        s.flush().unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        s.write_all(b"xyz HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
+            .unwrap();
+        let mut out = String::new();
+        s.read_to_string(&mut out).unwrap();
+        assert!(out.starts_with("HTTP/1.1 200"));
+        assert_eq!(rx.blocking_recv().unwrap(), Callback::Code("xyz".into()));
     }
 
     #[test]
