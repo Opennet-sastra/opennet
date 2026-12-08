@@ -152,10 +152,32 @@ jobs:
           (cd dist && 7z a -tzip "$name.zip" "$name" >/dev/null)
           ls -lh dist/*.zip
 
+      - uses: cargo-bins/cargo-binstall@main
+
+      - name: Install the Dioxus CLI
+        shell: bash
+        run: cargo binstall -y --force "dioxus-cli@$DX_VERSION"
+
+      # Installer from the [bundle] section of Dioxus.toml (icon, publisher,
+      # WebView2 bootstrapper). dx downloads the NSIS tools itself.
+      - name: Build the installer
+        run: dx bundle --platform desktop --release --package-types nsis
+
+      - name: Collect the installer
+        shell: bash
+        run: |
+          set -euo pipefail
+          setup=$(find target/dx -path '*bundle*' -name '*-setup.exe' | head -1)
+          [ -n "$setup" ] || { echo "::error::No NSIS installer found under target/dx"; exit 1; }
+          cp "$setup" "dist/opennet-${{ needs.plan.outputs.tag }}-windows-x86_64-setup.exe"
+          ls -lh dist/*.exe
+
       - uses: actions/upload-artifact@v4
         with:
           name: windows
-          path: dist/*.zip
+          path: |
+            dist/*.zip
+            dist/*.exe
           if-no-files-found: error
 
   android:
@@ -262,5 +284,6 @@ jobs:
             | Platform | File |
             |---|---|
             | Android (arm64 phones) | `opennet-${{ needs.plan.outputs.tag }}-android-arm64.apk` (same file as `opennet-android-arm64.apk`) |
-            | Windows 10/11 (x64) | `opennet-${{ needs.plan.outputs.tag }}-windows-x86_64.zip`: unzip and run `opennet.exe` |
+            | Windows 10/11 (x64) | `opennet-${{ needs.plan.outputs.tag }}-windows-x86_64-setup.exe`: installer (Start menu entry, uninstaller, no admin needed) |
+            | Windows 10/11 (x64), portable | `opennet-${{ needs.plan.outputs.tag }}-windows-x86_64.zip`: unzip and run `opennet.exe` |
             | Linux (x86_64) | `opennet-${{ needs.plan.outputs.tag }}-linux-x86_64.tar.gz`: needs `libwebkit2gtk-4.1` |
