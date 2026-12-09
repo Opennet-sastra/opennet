@@ -1,0 +1,52 @@
+# Rust
+target/
+**/*.rs.bk
+
+# Dioxus
+dist/
+public/build/
+
+# Android & Gradle
+.gradle/
+build/
+*.apk
+*.aab
+local.properties
+.externalNativeBuild/
+.cxx/
+
+# IDE & editor
+.idea/
+.vscode/
+temp/
+.claude/
+.cursor/
+*.iml
+*.swp
+*~
+.DS_Store
+Thumbs.db
+CLAUDE.md
+AGENTS.md
+.gortex/
+
+# Local tool output
+*_output.txt
+
+# Python bytecode (tools/)
+__pycache__/
+*.pyc
+
+# Android release signing key (see docs/releasing.md); never commit
+*.jks
+*.keystore
+*.jks.b64
+node_modules/
+
+# Google OAuth client downloads (never commit)
+client_secret_*.json
+*:Zone.Identifier
+
+# Campus map data is private (Opennet-sastra/opennet-map); tools/fetch-map.sh puts it here
+assets/map/campus.geojson
+.map-data/

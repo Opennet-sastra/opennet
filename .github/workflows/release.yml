@@ -1,0 +1,322 @@
+name: Release
+
+# Builds the Android APK, the Windows installer and the Linux .deb, and
+# publishes them as a GitHub Release. See docs/releasing.md.
+#
+# Every file is uploaded twice: with the version in its name, and under a name
+# that never changes, so releases/latest/download/<name> always serves the
+# newest build (website download buttons, Share screen, in-app updates):
+#   opennet-android-arm64.apk
+#   opennet-windows-x86_64-setup.exe
+#   opennet-linux-amd64.deb
+#
+# When it runs:
+# - push to master: only if the `version` in Cargo.toml has no `v<version>` tag
+#   yet. Bumping the version and merging to master is all a release needs.
+# - push of a tag `v*`: always (the tag must match Cargo.toml's version).
+# - Actions tab → Release → Run workflow: builds everything; publishes only if
+#   the version is new, otherwise the files are left as workflow artifacts.
+
+on:
+  push:
+    branches: [master]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # Never ship the sample map (build.rs).
+  OPENNET_REQUIRE_MAP: "1"
+  CARGO_TERM_COLOR: always
+  NDK_VERSION: "27.1.12297006"
+  DX_VERSION: "0.7.10"
+  # Compiled into the app with option_env! (calendar and mess data). Both are
+  # public: the anon key can only read, because every table's RLS policy is
+  # select-only. Set them under Settings → Secrets and variables → Actions →
+  # Variables. If they are missing, the build fails (see the plan job).
+  SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+  SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+
+jobs:
+  plan:
+    name: Decide whether to release
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      tag: ${{ steps.v.outputs.tag }}
+      build: ${{ steps.v.outputs.build }}
+      publish: ${{ steps.v.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          tag="v$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null; then exists=true; else exists=false; fi
+
+          case "$GITHUB_EVENT_NAME:$GITHUB_REF" in
+            push:refs/tags/*)
+              if [ "$GITHUB_REF_NAME" != "$tag" ]; then
+                echo "::error::Tag $GITHUB_REF_NAME does not match Cargo.toml version $version ($tag)"
+                exit 1
+              fi
+              build=true; publish=true ;;
+            push:*)
+              build=$([ "$exists" = false ] && echo true || echo false); publish=$build ;;
+            *)
+              build=true; publish=$([ "$exists" = false ] && echo true || echo false) ;;
+          esac
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+          echo "### $tag — build: $build, publish: $publish (tag already exists: $exists)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Check the Supabase variables
+        if: steps.v.outputs.build == 'true'
+        shell: bash
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "::error::Repository variables SUPABASE_URL and SUPABASE_ANON_KEY must be set (docs/releasing.md). Without them the calendar and mess screens cannot load data."
+            exit 1
+          fi
+
+  linux:
+    name: Linux x86_64
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    # Oldest supported runner, so the binary runs on older glibc versions too.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch the campus map (private data)
+        shell: bash
+        env:
+          MAP_DEPLOY_KEY: ${{ secrets.MAP_DEPLOY_KEY }}
+        run: tools/fetch-map.sh
+
+      - name: Install system libraries for the Dioxus desktop renderer
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev \
+            libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev
+
+      - name: Install Rust (from rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release
+
+      - uses: cargo-bins/cargo-binstall@main
+
+      - name: Install the Dioxus CLI
+        run: cargo binstall -y --force "dioxus-cli@$DX_VERSION"
+
+      # .deb from the [bundle] section of Dioxus.toml: installs the app with a
+      # menu entry and icon, and pulls in libwebkit2gtk-4.1 as a dependency.
+      - name: Build the .deb
+        run: dx bundle --platform desktop --release --package-types deb
+
+      - name: Collect the .deb
+        run: |
+          set -euo pipefail
+          deb=$(find target/dx -path '*bundle*' -name '*.deb' | head -1)
+          [ -n "$deb" ] || { echo "::error::No .deb found under target/dx"; exit 1; }
+          mkdir -p dist
+          cp "$deb" "dist/opennet-${{ needs.plan.outputs.tag }}-linux-amd64.deb"
+          cp "$deb" dist/opennet-linux-amd64.deb
+          dpkg-deb --info dist/opennet-linux-amd64.deb | sed -n '1,20p'
+          ls -lh dist/*.deb
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: dist/*.deb
+          if-no-files-found: error
+
+  windows:
+    name: Windows x86_64
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch the campus map (private data)
+        shell: bash
+        env:
+          MAP_DEPLOY_KEY: ${{ secrets.MAP_DEPLOY_KEY }}
+        run: tools/fetch-map.sh
+
+      - name: Install Rust (from rust-toolchain.toml)
+        run: rustup show active-toolchain; if ($LASTEXITCODE -ne 0) { rustup toolchain install }
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release
+
+      - uses: cargo-bins/cargo-binstall@main
+
+      - name: Install the Dioxus CLI
+        shell: bash
+        run: cargo binstall -y --force "dioxus-cli@$DX_VERSION"
+
+      # Installer from the [bundle] section of Dioxus.toml (icon, publisher,
+      # WebView2 bootstrapper). dx downloads the NSIS tools itself.
+      - name: Build the installer
+        run: dx bundle --platform desktop --release --package-types nsis
+
+      - name: Collect the installer
+        shell: bash
+        run: |
+          set -euo pipefail
+          setup=$(find target/dx -path '*bundle*' -name '*-setup.exe' | head -1)
+          [ -n "$setup" ] || { echo "::error::No NSIS installer found under target/dx"; exit 1; }
+          mkdir -p dist
+          cp "$setup" "dist/opennet-${{ needs.plan.outputs.tag }}-windows-x86_64-setup.exe"
+          cp "$setup" dist/opennet-windows-x86_64-setup.exe
+          ls -lh dist/*.exe
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/*.exe
+          if-no-files-found: error
+
+  android:
+    name: Android arm64
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    env:
+      KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch the campus map (private data)
+        shell: bash
+        env:
+          MAP_DEPLOY_KEY: ${{ secrets.MAP_DEPLOY_KEY }}
+        run: tools/fetch-map.sh
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Rust (from rust-toolchain.toml) and the Android target
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          rustup target add aarch64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-android
+
+      - name: Install the Android NDK
+        run: |
+          set -euo pipefail
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" >/dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+
+      - uses: cargo-bins/cargo-binstall@main
+
+      - name: Install the Dioxus CLI
+        run: cargo binstall -y --force "dioxus-cli@$DX_VERSION"
+
+      # Forks (dev builds) get their own package name, so they install next to
+      # the production app instead of clashing with it (Android allows one
+      # app per package; the two are signed with different keys). Production
+      # (Opennet-sastra/opennet) builds keep com.example.Opennet.
+      - name: Dev package name on forks
+        if: github.repository != 'Opennet-sastra/opennet'
+        run: |
+          set -euo pipefail
+          sed -i 's/^identifier = "com\.example\.Opennet"$/identifier = "com.example.Opennet.dev"/' Dioxus.toml
+          sed -i 's/^typealias BuildConfig = com\.example\.Opennet\.BuildConfig$/typealias BuildConfig = com.example.Opennet.dev.BuildConfig/' android/MainActivity.kt
+          grep -q 'identifier = "com.example.Opennet.dev"' Dioxus.toml
+          grep -q 'com.example.Opennet.dev.BuildConfig' android/MainActivity.kt
+          echo "Building with package com.example.Opennet.dev"
+
+      - name: Build
+        run: dx build --android --release --target aarch64-linux-android
+
+      - name: Sign and package
+        run: |
+          set -euo pipefail
+          apk=$(find target/dx -path '*outputs/apk*' -name '*.apk' -newer Cargo.toml | head -1)
+          [ -n "$apk" ] || { echo "::error::No APK found under target/dx"; exit 1; }
+          mkdir -p dist
+          out="dist/opennet-${{ needs.plan.outputs.tag }}-android-arm64.apk"
+          cp "$apk" "$out"
+          apksigner=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > /tmp/release.jks
+            "$apksigner" sign --ks /tmp/release.jks --ks-pass env:KEYSTORE_PASSWORD \
+              --ks-key-alias "$KEY_ALIAS" --key-pass env:KEY_PASSWORD "$out"
+            rm -f /tmp/release.jks
+          else
+            echo "::warning::ANDROID_KEYSTORE_BASE64 is not set: the APK keeps this runner's throwaway debug signature, so phones must uninstall the previous version before installing this one. See docs/releasing.md."
+          fi
+          "$apksigner" verify --print-certs "$out" | head -3
+          # Same APK under a name that never changes, so
+          # releases/latest/download/opennet-android-arm64.apk always serves the
+          # newest build (Share screen QR code, website, in-app updates).
+          cp "$out" dist/opennet-android-arm64.apk
+          ls -lh dist/*.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: dist/*.apk
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub Release
+    needs: [plan, linux, windows, android]
+    if: needs.plan.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Checksums
+        run: cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.plan.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: opennet ${{ needs.plan.outputs.tag }}
+          generate_release_notes: true
+          # Not a pre-release: GitHub's "latest" (and the permanent download
+          # link the app shares) skips pre-releases.
+          prerelease: false
+          make_latest: true
+          files: dist/*
+          body: |
+            ## Downloads
+            | Platform | File |
+            |---|---|
+            | Android (arm64 phones) | `opennet-android-arm64.apk` |
+            | Windows 10/11 (x64) | `opennet-windows-x86_64-setup.exe`: installer (Start menu entry, uninstaller, no admin needed) |
+            | Linux (Debian, Ubuntu, Mint; x86_64) | `opennet-linux-amd64.deb`: `sudo apt install ./opennet-linux-amd64.deb` |
+
+            Each file is also attached with the version in its name. `SHA256SUMS.txt` lists the checksums.

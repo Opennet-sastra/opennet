@@ -1,0 +1,29 @@
+day,meal,food_items
+monday,breakfast,Rava Kitchadi|Sambar|Coconut Chutney|Ragi Koozhu|Curd Chilly
+monday,lunch,Chappathi|White Channa Masala|White Rice|Mix Veg Sambar|Tomato Rasam|Poosani Kootu|Beetroot Poriyal|Fryums|Curd|Paruppu Podi with Oil|Citron Pickle
+monday,snacks,Tea|Milk & Coffee|Peanut Sundal
+monday,dinner,Chappathi|Rajma Gravy|Bissibela Bath|Potato Poriyal|Curd Rice|Fryums|Pickle|Banana
+tuesday,breakfast,Idly|Sambar|Peanut Chutney|Oats / Sprouts
+tuesday,lunch,Chappathi|Aloo Soya Chunks gravy|White Rice|Onion Garlic Vathakuzhambu|Garlic Rasam / Sweet Pongal|Keerai Kootu|Carrot Poriyal|Appalam|Curd|Mango Pickle (seasonal)
+tuesday,snacks,Tea|Milk & Coffee|Thenkuzhal Muruku
+tuesday,dinner,Onion Uthappam|Sambar|Tomato Chutney|Pudhina Rice|White Rice|Buttermilk|wheel fryums|Pickle|Banana
+wednesday,breakfast,Sevai(Tomato/Lemon)|Sambar|Coconut Chutney|BBJ / Multigrain Koozhu|Curd chilly
+wednesday,lunch,Chappathi|Panner Butter Masala|White Rice|Radish Sambar|Rasam|Mix Veg Kootu|Cabbage Peas Poriyal|Fryums|Curd|Paruppu Podi with Oil|Lemon Pickle
+wednesday,snacks,Tea|Milk & Coffee|Millet Snacks
+wednesday,dinner,Idiyappam|Chappathi|Black Channa Masala|Coconut Milk (Sales)|White Rice|Buttermilk|Pickle|Banana
+thursday,breakfast,Mix Veg Uthappam|Sambar|Mint Chutney|Oats
+thursday,lunch,Chappathi|Green moong dal Gravy|White Rice|Vendakkai morekuzhambu|Tomato Rasam|Chow Chow Kootu|Yam Chenna Poriyal|Fryums|Curd|Amla Pickle|Keera Vada
+thursday,snacks,Tea|Milk & Coffee|Veg Puffs
+thursday,dinner,Butter Chappathi|Tomato Rice|Mix Veg gravy|Fryums|Curd Rice|Pickle|Banana
+friday,breakfast,Pongal|Kosthu|Coconut Chutney|Medhu Vadai / Cornflakes & Hot Milk
+friday,lunch,Pulkha|Green Peas Masala|White Rice|Keera Sambar|Rasam|Aviyal|Beans Usili|Appalam|Curd|Dry Gulab Jamun / Jangiri|Gongura Pickle
+friday,snacks,Tea|Milk & Coffee|Coconut Mango Peas Sundal
+friday,dinner,Idly|Podi & Oil|Sambar|Tomato Chutney|White Rice|Rasam|Fryums|Buttermilk|Pickle|Banana
+saturday,breakfast,Semiya Upma|Sambar|Coconut Chutney|Masal Vadai|BBJ
+saturday,lunch,Chappathi|Aloo Capsicum Masala|White Rice|Arachivitta Sambar|Rasam|Podalanga Kootu|Mix Veg Poriyal|Fryums|Curd|Paruppu Podi with Oil|Beet root Patchadi/ Mango Patchidi (Seasonal)
+saturday,snacks,Tea|Milk & Coffee|Rusk
+saturday,dinner,Maggie|Tomato Sauce|Veg Pulav|Dhal|Curd rice|Pickle|Banana
+sunday,breakfast,Set Dosa|Vadacurry|Coconut Chutney|Sandwich Bread|Butter|Onion|Tomato|Cucumber
+sunday,lunch,Aloo Paratha|Hyderabad Veg Biriyani|Boondhi Raitha|White Rice|Daal & Ghee|Garlic Rasam / Veg Soup|Potato Kara curry|Curd|Tomato Pickle|Appalam|Paruppu Payasam / Choco Bar
+sunday,snacks,Tea|Milk & Coffee|Samosa
+sunday,dinner,Chappathi|Soya Masala|Jeera Rice|Raitha|Curd Rice|Pickle|Banana

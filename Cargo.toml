@@ -1,0 +1,70 @@
+[package]
+name = "opennet"
+version = "1.0.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "Open-source SASTRA student app built on sastrakit."
+repository = "https://github.com/Opennet-sastra/opennet"
+publish = false
+build = "build.rs"
+
+[dependencies]
+# sastrakit v1.0.0 (master), pinned to its exact commit.
+sastrakit = { git = "https://github.com/Opennet-sastra/sastrakit", rev = "dbd822c23ce83e3d70eb21b717dccdc604583308", features = ["os-vault"] }
+# On-device captcha OCR used as the sign-in captcha solver.
+sastrakit-captcha = { git = "https://github.com/Opennet-sastra/sastrakit", rev = "dbd822c23ce83e3d70eb21b717dccdc604583308" }
+# Public-site scrapers (faculty directory) that sastrakit does not store or re-export.
+sastrakit-scraper = { git = "https://github.com/Opennet-sastra/sastrakit", rev = "dbd822c23ce83e3d70eb21b717dccdc604583308" }
+async-trait = "0.1"
+# Today's date for DOB validation; same version sastrakit already pulls in.
+chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
+dioxus = { version = "=0.7.10", features = ["mobile", "router"] }
+base64 = "0.22"
+# Supabase (Google sign-in, friends). Same reqwest build sastrakit already uses.
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls-webpki-roots"] }
+# PKCE for Google sign-in: random verifier + SHA-256 challenge. Both already in the tree.
+getrandom = "0.2"
+sha2 = "0.10"
+url = "2"
+# Opens the system browser for Google sign-in (desktop and Android).
+webbrowser = "1"
+log = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# QR code (SVG) of the app download link on the Share screen. Pure Rust, no image deps.
+qrcode = { version = "0.14", default-features = false, features = ["svg"] }
+# Timer for the map's route replay and the sastrakit event channel; already in the tree via dioxus-desktop's runtime.
+tokio = { version = "1", default-features = false, features = ["time", "sync"] }
+
+[dev-dependencies]
+# Async tests (the app's own tokio build has no runtime; dioxus drives futures).
+tokio = { version = "1", default-features = false, features = ["macros", "rt"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+android_logger = "0.14"
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+env_logger = "0.11"
+
+# To work on sastrakit and the app at the same time, uncomment this and point
+# it at your local checkout of the library (match the URL used above):
+# [patch."https://github.com/Opennet-sastra/sastrakit"]
+# sastrakit = { path = "../sastrakit/crates/sastrakit" }
+# sastrakit-captcha = { path = "../sastrakit/crates/captcha" }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+module_name_repetitions = "allow"
+must_use_candidate = "allow"
+
+[profile.release]
+opt-level = "z"
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+panic = "abort"

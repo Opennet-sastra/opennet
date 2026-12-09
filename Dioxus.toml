@@ -1,0 +1,51 @@
+[application]
+name = "opennet"
+default_platform = "android"
+# Dioxus' activity plus the `OpennetAndroid` JavaScript bridge for Google's
+# native sign-in sheet (see android/MainActivity.kt).
+android_main_activity = "android/MainActivity.kt"
+
+# Campus map: the WebView asks for location through navigator.geolocation.
+[permissions]
+location = { precision = "fine", description = "Show which campus building you are in" }
+
+# Google sign-in sheet (Credential Manager). Versions match compileSdk 34.
+[android]
+# The package id every released APK has used (dx's default before this was
+# set). Changing it makes a different app: installed copies could not update
+# and Google sign-in (tied to package + signing key) would stop working.
+identifier = "com.example.Opennet"
+gradle_dependencies = [
+    "androidx.credentials:credentials:1.3.0",
+    "androidx.credentials:credentials-play-services-auth:1.3.0",
+    "com.google.android.libraries.identity.googleid:googleid:1.1.1",
+    "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1",
+]
+proguard_rules = ["android/opennet-rules.pro"]
+
+# Desktop installers (`dx bundle --platform desktop --release`). Android keeps
+# its own identifier above.
+[bundle]
+identifier = "io.github.opennet-sastra.opennet"
+publisher = "opennet contributors"
+icon = [
+    "assets/icons/icon.ico",
+    "assets/icons/32x32.png",
+    "assets/icons/128x128.png",
+    "assets/icons/256x256.png",
+    "assets/icons/icon.png",
+]
+copyright = "Copyright (c) opennet contributors. MIT OR Apache-2.0."
+category = "Education"
+short_description = "Open-source SASTRA student app"
+long_description = "An open-source student app for SASTRA, built on sastrakit: attendance, marks, grades, exams and campus updates. Everything runs on your device."
+
+[bundle.windows]
+# Ship the small WebView2 bootstrapper; it installs the runtime only on
+# machines that lack it (Windows 11 and updated Windows 10 already have it).
+webview_install_mode = { EmbedBootstrapper = { silent = true } }
+
+[bundle.windows.nsis]
+# Per-user install: no admin prompt.
+install_mode = "CurrentUser"
+installer_icon = "assets/icons/icon.ico"
