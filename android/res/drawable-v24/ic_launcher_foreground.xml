@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Adaptive icon foreground: the logo mark from .github/assets/logo.svg (512 units),
+     scaled to the 72dp visible area of the 108dp canvas; it stays inside the 66dp safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:translateX="18"
+        android:translateY="18"
+        android:scaleX="0.140625"
+        android:scaleY="0.140625">
+        <path
+            android:pathData="M348.9,257.6 A127,127 0 1,1 281.6,149.9"
+            android:strokeColor="#FFF6F8EF"
+            android:strokeWidth="52"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M289.6,149.9 L395,152 L352.9,243.6"
+            android:strokeColor="#FFC5E3B5"
+            android:strokeWidth="11"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:fillColor="#FFC5E3B5"
+            android:pathData="M365,152 a30,30 0 1,0 60,0 a30,30 0 1,0 -60,0" />
+        <path
+            android:fillColor="#FF2C4A2A"
+            android:pathData="M382,152 a13,13 0 1,0 26,0 a13,13 0 1,0 -26,0" />
+    </group>
+</vector>

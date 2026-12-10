@@ -8,14 +8,14 @@ use super::hero::NextExamHero;
 use super::timeline::{ExamTimeline, CSS};
 use super::toolbar::ExamToolbar;
 use crate::features::exam_schedule::service::ExamScheduleError;
-use crate::features::exam_schedule::state::{refresh, use_exam_schedule_provider, LoadState};
+use crate::features::exam_schedule::state::{refresh, use_exam_schedule, LoadState};
 use crate::ui::layout::{Route, Screen, TopBar};
 use crate::ui::{EmptyState, IconName, Space, Stack, Tone};
 
 /// Exam schedule route root.
 #[component]
 pub fn ExamScheduleScreen() -> Element {
-    let (state, derived) = use_exam_schedule_provider();
+    let (state, derived) = use_exam_schedule();
 
     let load = (state.load)();
     let refreshing = (state.refreshing)();

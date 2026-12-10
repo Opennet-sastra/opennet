@@ -58,14 +58,6 @@ pub fn save(kit: &Sastrakit, input: &DetailsInput) -> Result<(), String> {
     set(KEY_PROMPTED, TRUE)
 }
 
-/// "Skip for now": don't prompt again; Settings still offers the form.
-pub fn mark_prompted(kit: &Sastrakit) -> Result<(), String> {
-    let student = kit.student_id().ok_or("Not signed in.")?;
-    kit.store()
-        .set_setting(student, KEY_PROMPTED, TRUE)
-        .map_err(|e| format!("Could not save: {e}"))
-}
-
 /// Today's date on this device (for DOB validation).
 pub fn today() -> sastrakit::NaiveDate {
     chrono::Local::now().date_naive()

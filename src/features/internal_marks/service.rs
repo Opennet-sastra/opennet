@@ -26,9 +26,8 @@ pub fn sync_failed(portal: &Sastrakit) -> bool {
 
 /// Pull-to-refresh: sastrakit syncs only the marks (it owns retries and priority).
 pub async fn sync_now(portal: &Sastrakit) {
-    if let Err(e) = portal
-        .sync(SyncOptions::only([Resource::InternalMarks]))
-        .await
+    if let Err(e) =
+        crate::core::sync_worker::sync(portal, SyncOptions::only([Resource::InternalMarks])).await
     {
         log::warn!("marks refresh failed: {e}");
     }

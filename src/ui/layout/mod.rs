@@ -14,6 +14,7 @@ pub mod crash_screen;
 pub mod offline_banner;
 pub mod pull_refresh;
 pub mod refresh;
+pub mod refresh_feedback;
 pub mod root;
 pub mod route;
 pub mod screen;

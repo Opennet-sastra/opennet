@@ -100,10 +100,9 @@ impl TimetableService {
     /// Fetches a fresh timetable from the portal, normalises it and stores
     /// it. An empty result never overwrites a non-empty cached snapshot.
     pub async fn refresh(&self) -> Result<Timetable, TimetableError> {
-        let report = self
-            .sync
-            .sync(SyncOptions::only([Resource::Timetable]))
-            .await?;
+        let report =
+            crate::core::sync_worker::sync(&self.sync, SyncOptions::only([Resource::Timetable]))
+                .await?;
         if let Some((_, kind)) = report
             .failed
             .iter()

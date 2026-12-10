@@ -12,9 +12,7 @@ use super::receipt_filter::ReceiptFilter;
 use super::receipt_list::ReceiptList;
 use crate::features::fees::change::FeeFocus;
 use crate::features::fees::service::FeeError;
-use crate::features::fees::state::{
-    fetch_on_open, mark_viewed, refresh, use_fees_provider, LoadState,
-};
+use crate::features::fees::state::{fetch_on_open, mark_viewed, refresh, use_fees, LoadState};
 use crate::ui::layout::{Screen, TopBar};
 use crate::ui::primitives::{Card, EmptyState, IconName, Skeleton, Stack};
 use crate::ui::theme::{Space, Tone};
@@ -49,7 +47,7 @@ fn error_copy(e: &FeeError) -> (&'static str, &'static str) {
 /// (BalanceCard shows "No dues" + receipts still listed).
 #[component]
 pub fn FeesScreen() -> Element {
-    let (state, _) = use_fees_provider();
+    let (state, _) = use_fees();
 
     // Dues come from the normal sync; receipts are fetched only now.
     use_hook(|| spawn(fetch_on_open(state)));

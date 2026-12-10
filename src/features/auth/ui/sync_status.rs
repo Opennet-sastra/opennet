@@ -99,10 +99,8 @@ pub fn SyncStatus() -> Element {
         busy.set(true);
         message.set(None);
         spawn(async move {
-            let text = match kit
-                .sync(crate::features::auth::service::general_sync(&kit, true))
-                .await
-            {
+            let options = crate::features::auth::service::general_sync(&kit, true);
+            let text = match crate::core::sync_worker::sync(&kit, options).await {
                 Ok(r) => format!(
                     "Sync done: {} updated, {} failed, {} skipped",
                     r.updated.len(),

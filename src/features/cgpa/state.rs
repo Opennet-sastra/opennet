@@ -195,7 +195,7 @@ pub async fn refresh() {
         Resource::SemesterResults,
         Resource::Courses,
     ]);
-    if let Err(e) = kit.sync(options).await {
+    if let Err(e) = crate::core::sync_worker::sync(&kit, options).await {
         log::warn!("cgpa: refresh failed: {e}");
     }
 }

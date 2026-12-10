@@ -74,10 +74,11 @@ pub struct FormErrors {
     pub dob: Option<&'static str>,
 }
 
-/// The prompt opens once per account, right after sign-in, until answered or
-/// skipped. `None` = details not loaded yet.
+/// The prompt opens after sign-in and stays until the details are complete:
+/// roll-call reminders, the mess and the parent-portal backup depend on
+/// them. `None` = details not loaded yet.
 pub fn should_prompt(logged_in: bool, details: Option<&StudentDetails>) -> bool {
-    logged_in && details.is_some_and(|d| !d.prompted && !d.is_complete())
+    logged_in && details.is_some_and(|d| !d.is_complete())
 }
 
 #[cfg(test)]
@@ -157,7 +158,8 @@ mod tests {
             prompted: true,
             ..fresh.clone()
         };
-        assert!(!should_prompt(true, Some(&skipped)));
+        // Skipping (older versions) no longer silences it.
+        assert!(should_prompt(true, Some(&skipped)));
         let done = StudentDetails {
             residence: Some(Residence::Hosteler),
             gender: Some(Gender::Male),

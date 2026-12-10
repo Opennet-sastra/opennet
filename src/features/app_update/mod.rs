@@ -13,7 +13,7 @@ pub mod service;
 use dioxus::prelude::*;
 
 use crate::ui::layout::use_toast;
-use crate::ui::primitives::{Banner, Card, ListRow, Section, Switch};
+use crate::ui::primitives::{Banner, IconName, ListRow, Switch};
 use crate::ui::theme::Tone;
 use logic::{check_due, offer, UpdateInfo};
 use service::UpdatePrefs;
@@ -149,10 +149,10 @@ pub fn UpdateBanner() -> Element {
     }
 }
 
-/// Settings section: daily check switch, "Check now", and the download when
-/// a newer version exists.
+/// Settings → App rows: daily check switch, "Check now" (with this
+/// version), and the download when a newer version exists.
 #[component]
-pub fn UpdatesSection() -> Element {
+pub fn UpdatesRows() -> Element {
     let state = use_updates();
     let toast = use_toast();
     let available = {
@@ -161,48 +161,46 @@ pub fn UpdatesSection() -> Element {
     };
     let checking = state.checking();
     rsx! {
-        Section { title: "Updates",
-            Card { padded: false,
-                ListRow {
-                    title: "Check for updates every day",
-                    subtitle: "Shows a banner on Home when a new version is out",
-                    chevron: false,
-                    trailing: rsx! {
-                        Switch {
-                            checked: state.enabled(),
-                            label: "Check for updates every day",
-                            onchange: move |on: bool| state.set_enabled(on),
+        ListRow {
+            title: "Check for updates every day",
+            subtitle: "A banner on Home when a new version is out",
+            leading: IconName::Refresh,
+            chevron: false,
+            trailing: rsx! {
+                Switch {
+                    checked: state.enabled(),
+                    label: "Check for updates every day",
+                    onchange: move |on: bool| state.set_enabled(on),
+                }
+            },
+        }
+        ListRow {
+            title: if checking { "Checking…" } else { "Check for updates now" },
+            subtitle: "You have version {CURRENT}",
+            leading: IconName::Info,
+            disabled: checking,
+            onclick: move |_| {
+                spawn(async move {
+                    match state.check_now().await {
+                        Ok(Some(u)) if logic::is_newer(&u.version, CURRENT) => {
+                            toast.show(format!("Version {} is available", u.version), Tone::Info);
                         }
-                    },
-                }
-                ListRow {
-                    title: if checking { "Checking…" } else { "Check now" },
-                    subtitle: "You have version {CURRENT}",
-                    disabled: checking,
-                    onclick: move |_| {
-                        spawn(async move {
-                            match state.check_now().await {
-                                Ok(Some(u)) if logic::is_newer(&u.version, CURRENT) => {
-                                    toast.show(format!("Version {} is available", u.version), Tone::Info);
-                                }
-                                Ok(_) => toast.show("You're on the latest version", Tone::Success),
-                                Err(e) => toast.show(e, Tone::Danger),
-                            }
-                        });
-                    },
-                }
-                if let Some(u) = available {
-                    ListRow {
-                        title: "Download version {u.version}",
-                        subtitle: "Installs over this one; your data stays",
-                        leading: crate::ui::primitives::IconName::Plus,
-                        onclick: move |_| {
-                            if !open(&u.download_url) {
-                                toast.show("Couldn't open the download", Tone::Danger);
-                            }
-                        },
+                        Ok(_) => toast.show("You're on the latest version", Tone::Success),
+                        Err(e) => toast.show(e, Tone::Danger),
                     }
-                }
+                });
+            },
+        }
+        if let Some(u) = available {
+            ListRow {
+                title: "Download version {u.version}",
+                subtitle: "Installs over this one; your data stays",
+                leading: IconName::Plus,
+                onclick: move |_| {
+                    if !open(&u.download_url) {
+                        toast.show("Couldn't open the download", Tone::Danger);
+                    }
+                },
             }
         }
     }

@@ -48,7 +48,9 @@ pub fn read_days(kit: &Sastrakit) -> Result<Vec<DayRecord>, AttendanceError> {
 /// One resolved week of the cached timetable (Mon..Sat), or `None` while the
 /// timetable hasn't been synced yet. Every week has the same weekday slots,
 /// so the current one stands in for every past date.
-fn timetable_week(kit: &Sastrakit) -> Option<Vec<crate::features::timetable::model::DaySchedule>> {
+pub(crate) fn timetable_week(
+    kit: &Sastrakit,
+) -> Option<Vec<crate::features::timetable::model::DaySchedule>> {
     use crate::features::timetable::logic::{build_week, teaching_week_start};
     use crate::features::timetable::service::{local_now, TimetableService};
 
@@ -162,7 +164,9 @@ pub async fn sync(kit: &Sastrakit, force: bool) -> Result<(), AttendanceError> {
         resources: Some(vec![Resource::AttendanceSummary, Resource::AttendanceLogs]),
         force,
     };
-    let report = kit.sync(options).await.map_err(map_error)?;
+    let report = crate::core::sync_worker::sync(kit, options)
+        .await
+        .map_err(map_error)?;
     match report
         .failed
         .iter()

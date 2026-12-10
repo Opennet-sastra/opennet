@@ -1,0 +1,29 @@
+//! Work that runs while the app is closed (Android only): hostel roll-call
+//! reminders, the end-of-day attendance summary and campus presence for the
+//! friends map.
+//!
+//! Android owns the timing (alarms, the campus geofence, location updates; see
+//! `android/MainActivity.kt`), Rust owns the decisions. The app sends the
+//! schedule through the `OpennetAndroid` bridge ([`prefs::push_schedule`]);
+//! when an alarm or a location update fires, Android runs a job in a separate
+//! `:bg` process and calls into Rust through JNI (`android` module), which
+//! syncs what it needs with sastrakit and answers with the notifications to
+//! show ([`notice::Notice`]).
+//!
+//! - [`prefs`]: the user's choices and the schedule derived from them.
+//! - [`rollcall`], [`daily`], [`campus`]: pure decisions, unit-tested.
+//! - [`jobs`]: the IO around them (sastrakit sync, Supabase presence).
+//! - `preview` (desktop): `cargo run -- --bg ...` runs a job against your
+//!   desktop account and prints what the phone would show.
+
+pub mod campus;
+pub mod daily;
+pub mod jobs;
+pub mod notice;
+pub mod prefs;
+pub mod rollcall;
+
+#[cfg(target_os = "android")]
+mod android;
+#[cfg(not(target_os = "android"))]
+pub mod preview;

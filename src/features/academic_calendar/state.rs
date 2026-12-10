@@ -12,6 +12,8 @@ use super::service::{cache, notes, prefs, CalendarError, CalendarService};
 use crate::features::attendance::semester_progress::service::track_of;
 use crate::features::auth::use_auth;
 use crate::ui::layout::offline_banner::report_network;
+use crate::ui::layout::{use_toast, ToastHandle};
+use crate::ui::theme::Tone;
 
 /// A saved calendar older than this gets a revision check on open.
 const STALE_AFTER_SECS: i64 = 12 * 60 * 60;
@@ -43,6 +45,22 @@ pub struct CalendarState {
     pub selected: Signal<Option<TrackId>>,
     /// `None` when this build has no Supabase config.
     pub service: Signal<Option<CalendarService>>,
+    /// Pull-to-refresh failures are reported here (the calendar comes from
+    /// Supabase, so the shared sastrakit watcher in `Screen` doesn't see them).
+    toast: ToastHandle,
+}
+
+/// Toast text for a failed pull-to-refresh; `None` for a build without
+/// Supabase config (nothing the user can do about it).
+pub fn refresh_failure_message(error: &CalendarError) -> Option<String> {
+    let reason = match error {
+        CalendarError::Offline => "no internet connection",
+        CalendarError::Http(..) => "the calendar server isn't responding",
+        CalendarError::Parse(_) => "the calendar data couldn't be read",
+        CalendarError::Storage(_) => "couldn't save to this device",
+        CalendarError::NotConfigured => return None,
+    };
+    Some(format!("Couldn't refresh: {reason}. Showing saved data."))
 }
 
 /// Body mode of the calendar screen.
@@ -88,6 +106,7 @@ pub fn use_calendar_provider_with(
     service: Result<CalendarService, CalendarError>,
 ) -> CalendarState {
     let auth = use_auth();
+    let toast = use_toast();
     let state = use_context_provider(|| {
         let (service, error) = match service {
             Ok(s) => (Some(s), None),
@@ -116,6 +135,7 @@ pub fn use_calendar_provider_with(
             notes: Signal::new(notes::load_notes()),
             selected: Signal::new(selected),
             service: Signal::new(service),
+            toast,
         }
     });
     use_hook(move || {
@@ -210,6 +230,12 @@ impl CalendarState {
             Err(e) => {
                 report_network(!matches!(e, CalendarError::Offline));
                 log::warn!("calendar: refresh failed: {e:?}");
+                // A pull with a calendar on screen: say why it didn't update.
+                if force && self.calendar.peek().is_some() {
+                    if let Some(message) = refresh_failure_message(&e) {
+                        self.toast.show(message, Tone::Warning);
+                    }
+                }
                 load.set(if self.calendar.peek().is_some() {
                     LoadState::Ready {
                         refreshing: false,

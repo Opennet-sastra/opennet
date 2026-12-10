@@ -2,23 +2,27 @@
 
 use std::collections::HashSet;
 
-use crate::features::internal_marks::model::MarksChange;
+use crate::features::internal_marks::model::{MarksChange, MarksChangeKind};
 
 /// Toast text: one change -> "New marks: Mid-term 2 in Data Structures";
 /// several in one course -> "New marks in Data Structures";
-/// several courses -> "New marks in 3 courses". None for an empty slice.
+/// several courses -> "New marks in 3 courses". When every change is a
+/// re-evaluation of an existing mark, "Marks updated" replaces "New marks".
+/// None for an empty slice.
 pub fn toast_message(changes: &[MarksChange]) -> Option<String> {
     let first = changes.first()?;
+    let lead = if changes.iter().all(|c| c.kind == MarksChangeKind::Updated) {
+        "Marks updated"
+    } else {
+        "New marks"
+    };
     let courses = unseen_courses(changes);
     if courses.len() > 1 {
-        Some(format!("New marks in {} courses", courses.len()))
+        Some(format!("{lead} in {} courses", courses.len()))
     } else if changes.len() == 1 {
-        Some(format!(
-            "New marks: {} in {}",
-            first.label, first.course_name
-        ))
+        Some(format!("{lead}: {} in {}", first.label, first.course_name))
     } else {
-        Some(format!("New marks in {}", first.course_name))
+        Some(format!("{lead} in {}", first.course_name))
     }
 }
 
@@ -30,7 +34,6 @@ pub fn unseen_courses(changes: &[MarksChange]) -> HashSet<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::features::internal_marks::model::MarksChangeKind;
 
     fn ch(code: &str, name: &str, label: &str) -> MarksChange {
         MarksChange {
@@ -60,6 +63,21 @@ mod tests {
         assert_eq!(
             toast_message(&[ch("A", "A", "x"), ch("B", "B", "x"), ch("C", "C", "x")]).as_deref(),
             Some("New marks in 3 courses")
+        );
+    }
+
+    #[test]
+    fn re_evaluation_says_updated() {
+        let mut c = ch("DS", "Data Structures", "Mid-term 2");
+        c.kind = MarksChangeKind::Updated;
+        assert_eq!(
+            toast_message(&[c.clone()]).as_deref(),
+            Some("Marks updated: Mid-term 2 in Data Structures")
+        );
+        // Mixed with a new mark: still "New marks".
+        assert_eq!(
+            toast_message(&[c, ch("DS", "Data Structures", "Quiz")]).as_deref(),
+            Some("New marks in Data Structures")
         );
     }
 

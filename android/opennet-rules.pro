@@ -9,3 +9,6 @@
 -if class androidx.credentials.CredentialManager
 -keep class androidx.credentials.playservices.** { *; }
 -keep class com.google.android.libraries.identity.googleid.** { *; }
+
+# Background jobs call into Rust by JNI name (Java_dev_dioxus_main_NativeBg_run).
+-keep class dev.dioxus.main.NativeBg { native <methods>; }

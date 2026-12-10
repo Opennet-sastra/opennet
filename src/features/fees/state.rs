@@ -1,6 +1,5 @@
-//! Reactive fee state. Provided by the Fees screen (feature contexts are
-//! created lazily, see `ui::layout::root`); the notifier toasts fee changes
-//! while that context is alive.
+//! Reactive fee state. Provided app-wide by the shell (`ui::layout::shell`),
+//! so the notifier toasts fee changes on any screen; the Fees screen reads it.
 
 use std::time::Duration;
 

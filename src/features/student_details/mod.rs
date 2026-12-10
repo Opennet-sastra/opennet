@@ -7,7 +7,7 @@
 //! - `logic`: form validation and when to prompt (pure, unit-tested).
 //! - `service`: sastrakit storage (per-student settings; DOB in the vault).
 //! - `state`: the `DetailsState` context.
-//! - `ui`: `DetailsPrompt` (the sheet) and `DetailsSection` (Settings row).
+//! - `ui`: `DetailsPrompt` (the sheet) and `DetailsRow` (Settings → Account).
 
 pub mod logic;
 pub mod model;

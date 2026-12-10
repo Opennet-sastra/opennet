@@ -16,11 +16,11 @@ pub fn details_from_portal(data: &sastrakit::Sastrakit) -> Option<HostelDetails>
 pub async fn fetch_log(
     session: &sastrakit::Sastrakit,
 ) -> Result<Vec<HostelLogEntry>, AttendanceError> {
-    let report = session
-        .sync(sastrakit::SyncOptions::only([
-            sastrakit::Resource::HostelLogs,
-        ]))
-        .await;
+    let report = crate::core::sync_worker::sync(
+        session,
+        sastrakit::SyncOptions::only([sastrakit::Resource::HostelLogs]),
+    )
+    .await;
     let rows = session.hostel_logs().unwrap_or_default();
     if let Err(e) = report {
         if rows.is_empty() {

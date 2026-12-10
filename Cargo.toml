@@ -1,6 +1,6 @@
 [package]
 name = "opennet"
-version = "1.0.0"
+version = "1.0.1"
 edition = "2021"
 license = "MIT OR Apache-2.0"
 description = "Open-source SASTRA student app built on sastrakit."
@@ -34,7 +34,8 @@ serde_json = "1"
 # QR code (SVG) of the app download link on the Share screen. Pure Rust, no image deps.
 qrcode = { version = "0.14", default-features = false, features = ["svg"] }
 # Timer for the map's route replay and the sastrakit event channel; already in the tree via dioxus-desktop's runtime.
-tokio = { version = "1", default-features = false, features = ["time", "sync"] }
+# `rt`: the background jobs' own runtime (src/background: JNI on Android, `--bg` on desktop).
+tokio = { version = "1", default-features = false, features = ["time", "sync", "rt"] }
 
 [dev-dependencies]
 # Async tests (the app's own tokio build has no runtime; dioxus drives futures).
@@ -42,6 +43,10 @@ tokio = { version = "1", default-features = false, features = ["macros", "rt"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
 android_logger = "0.14"
+# Background jobs (src/background/android.rs): the JNI entry point and the
+# context the vault needs. Both already in the tree via wry / tao.
+jni = "0.21"
+ndk-context = "0.1"
 
 [target.'cfg(not(target_os = "android"))'.dependencies]
 env_logger = "0.11"
@@ -53,7 +58,9 @@ env_logger = "0.11"
 # sastrakit-captcha = { path = "../sastrakit/crates/captcha" }
 
 [lints.rust]
-unsafe_code = "forbid"
+# deny, not forbid: src/background/android.rs (the JNI entry point) is the one
+# module allowed to opt out.
+unsafe_code = "deny"
 
 [lints.clippy]
 pedantic = { level = "warn", priority = -1 }

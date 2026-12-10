@@ -561,12 +561,17 @@ pub fn change_toast(changes: &[ExamChange], exams: &[Exam]) -> Option<String> {
             ExamChange::TimeChanged(key) => format!("{} time changed", key.course_code),
             ExamChange::Removed(key) => format!("{} removed from schedule", key.course_code),
         }),
+        many if many.iter().all(|c| matches!(c, ExamChange::Added(_))) => {
+            Some(format!("New exam schedule: {} exams", many.len()))
+        }
         many => Some(format!("{} exam dates changed", many.len())),
     }
 }
 
 /// INTERIM until sastrakit emits `ExamChange`s: diff two schedules by `ExamKey`.
-pub fn diff(old: &[Exam], new: &[Exam]) -> Vec<ExamChange> {
+/// An exam dropping off after its date (before `today`) isn't news: the
+/// portal clears last semester's schedule that way.
+pub fn diff(old: &[Exam], new: &[Exam], today: LocalDate) -> Vec<ExamChange> {
     let mut out = Vec::new();
     for n in new {
         match old.iter().find(|o| o.key == n.key) {
@@ -586,7 +591,8 @@ pub fn diff(old: &[Exam], new: &[Exam]) -> Vec<ExamChange> {
         }
     }
     for o in old {
-        if !new.iter().any(|n| n.key == o.key) {
+        let over = o.date.is_some_and(|d| d < today);
+        if !over && !new.iter().any(|n| n.key == o.key) {
             out.push(ExamChange::Removed(o.key.clone()));
         }
     }
@@ -804,34 +810,61 @@ mod tests {
     }
 
     #[test]
+    fn new_semester_schedule_is_not_a_change() {
+        let old = [
+            exam("MA101", ExamKind::EndSem, Some(d(2026, 11, 20)), Some(600)),
+            exam("PH102", ExamKind::EndSem, Some(d(2026, 11, 24)), Some(600)),
+        ];
+        let new = [
+            exam("MA201", ExamKind::Cia, Some(d(2027, 2, 9)), Some(600)),
+            exam("CS204", ExamKind::Cia, Some(d(2027, 2, 10)), Some(600)),
+        ];
+        let today = d(2027, 1, 20);
+        // Last semester's exams are over: dropping them is not news.
+        assert!(diff(&old, &[], today).is_empty());
+        let ch = diff(&old, &new, today);
+        assert_eq!(
+            change_toast(&ch, &new).as_deref(),
+            Some("New exam schedule: 2 exams")
+        );
+        // An upcoming exam that disappears still is.
+        let ch = diff(&new, &new[..1], today);
+        assert_eq!(
+            change_toast(&ch, &new[..1]).as_deref(),
+            Some("CS204 removed from schedule")
+        );
+    }
+
+    #[test]
     fn diff_and_toasts() {
         let a = exam("MA101", ExamKind::EndSem, Some(d(2026, 12, 8)), Some(600));
         let b = exam("PH102", ExamKind::EndSem, Some(d(2026, 12, 9)), Some(600));
         let mut a2 = a.clone();
         a2.date = Some(d(2026, 12, 10));
         let c = exam("CS204", ExamKind::EndSem, Some(d(2026, 12, 9)), Some(600));
+        let before = d(2026, 12, 1);
 
-        assert!(diff(&[a.clone(), b.clone()], &[b.clone(), a.clone()]).is_empty());
+        assert!(diff(&[a.clone(), b.clone()], &[b.clone(), a.clone()], before).is_empty());
 
-        let ch = diff(&[a.clone()], &[a2.clone()]);
+        let ch = diff(&[a.clone()], &[a2.clone()], before);
         assert_eq!(
             change_toast(&ch, &[a2.clone()]).as_deref(),
             Some("MA101 moved to Thu 10 Dec")
         );
 
-        let ch = diff(&[a.clone()], &[a.clone(), c.clone()]);
+        let ch = diff(&[a.clone()], &[a.clone(), c.clone()], before);
         assert_eq!(
             change_toast(&ch, &[a.clone(), c.clone()]).as_deref(),
             Some("New exam: CS204 on Wed 09 Dec")
         );
 
-        let ch = diff(&[a.clone(), b.clone()], &[a.clone()]);
+        let ch = diff(&[a.clone(), b.clone()], &[a.clone()], before);
         assert_eq!(
             change_toast(&ch, &[a.clone()]).as_deref(),
             Some("PH102 removed from schedule")
         );
 
-        let ch = diff(&[a.clone(), b.clone()], &[a2, c]);
+        let ch = diff(&[a.clone(), b.clone()], &[a2, c], before);
         assert_eq!(ch.len(), 3);
         assert_eq!(
             change_toast(&ch, &[]).as_deref(),
@@ -842,7 +875,7 @@ mod tests {
         let mut t = a.clone();
         t.time.start = Some(ClockTime(840));
         assert_eq!(
-            diff(&[a], &[t]),
+            diff(&[a], &[t], before),
             vec![ExamChange::TimeChanged(ExamKey {
                 course_code: "MA101".into(),
                 kind: ExamKind::EndSem

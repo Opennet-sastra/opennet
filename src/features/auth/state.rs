@@ -156,7 +156,7 @@ impl AuthState {
         let slot = self.active_id();
         // Not tied to the calling screen: Login unmounts right after sign-in.
         dioxus::core::spawn_forever(async move {
-            if let Err(e) = kit.sync(service::login_sync()).await {
+            if let Err(e) = crate::core::sync_worker::sync(&kit, service::login_sync()).await {
                 log::warn!("auth: background sync failed: {e}");
             }
             // The user may have switched accounts meanwhile: this result

@@ -79,7 +79,8 @@ pub fn subscribe(
                     let diffed = if changes.baseline || changes.unchanged {
                         Vec::new()
                     } else {
-                        logic::diff(&previous, &exams)
+                        let today = crate::features::timetable::service::local_now().date;
+                        logic::diff(&previous, &exams, today)
                     };
                     previous = exams.clone();
                     on_update(Ok(ExamUpdate {
@@ -105,8 +106,7 @@ pub fn subscribe(
 /// (pull-to-refresh). MISSING FROM SASTRAKIT: priority hint; interim = a forced
 /// sync of only the exams resource.
 pub async fn request_refresh(sync: &Sastrakit) -> Result<(), ExamScheduleError> {
-    let report = sync
-        .sync(SyncOptions::only([Resource::ExamSchedule]))
+    let report = crate::core::sync_worker::sync(sync, SyncOptions::only([Resource::ExamSchedule]))
         .await
         .map_err(|e| match e {
             sastrakit::Error::NotLoggedIn => ExamScheduleError::NoSession,

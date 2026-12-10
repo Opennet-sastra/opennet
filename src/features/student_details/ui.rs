@@ -11,14 +11,12 @@ use super::use_details;
 use crate::features::auth::use_auth;
 use crate::ui::layout::use_toast;
 use crate::ui::primitives::{
-    Button, ButtonVariant, Card, FieldKind, IconName, ListRow, Section, Sheet, Stack, Text,
-    TextField, TextVariant,
+    Button, ButtonVariant, FieldKind, IconName, ListRow, Sheet, Stack, Text, TextField, TextVariant,
 };
 use crate::ui::theme::{Space, Tone};
 
-/// Rendered once by the shell. Opens by itself the first time a signed-in
-/// account has no details (until answered or skipped), and whenever
-/// Settings asks for it.
+/// Rendered once by the shell. Opens by itself while a signed-in account's
+/// details are incomplete (it can't be skipped), and whenever Settings asks.
 #[component]
 pub fn DetailsPrompt() -> Element {
     let auth = use_auth();
@@ -45,14 +43,7 @@ fn DetailsForm(current: StudentDetails, first_time: bool) -> Element {
     let mut errors = use_signal(FormErrors::default);
     let mut busy = use_signal(|| false);
 
-    let close = move || {
-        if first_time {
-            if let Err(e) = details.skip() {
-                toast.show(e, Tone::Danger);
-            }
-        }
-        details.close_editor();
-    };
+    let close = move || details.close_editor();
     let save = move |_| match validate(residence(), gender(), &dob(), current.dob_saved, today()) {
         Err(e) => errors.set(e),
         Ok(input) => {
@@ -77,14 +68,16 @@ fn DetailsForm(current: StudentDetails, first_time: bool) -> Element {
         Sheet {
             open: true,
             title: if first_time { "A few details about you" } else { "Your details" },
-            dismissible: !busy(),
+            dismissible: !first_time && !busy(),
             on_close: move |()| close(),
             footer: rsx! {
-                Button {
-                    label: if first_time { "Skip for now" } else { "Cancel" },
-                    variant: ButtonVariant::Ghost,
-                    disabled: busy(),
-                    onclick: move |_| close(),
+                if !first_time {
+                    Button {
+                        label: "Cancel",
+                        variant: ButtonVariant::Ghost,
+                        disabled: busy(),
+                        onclick: move |_| close(),
+                    }
                 }
                 Button { label: "Save", loading: busy(), onclick: save }
             },
@@ -92,7 +85,7 @@ fn DetailsForm(current: StudentDetails, first_time: bool) -> Element {
                 if first_time {
                     Text {
                         variant: TextVariant::Caption,
-                        "Used to pick your mess and for friends features. You can change these any time in Settings."
+                        "Needed for hostel roll-call reminders, your mess menu and friends features. You can change them any time in Settings."
                     }
                 }
                 Choice {
@@ -155,23 +148,19 @@ fn Choice(
     }
 }
 
-/// Settings → "Your details": summary row that opens the sheet.
+/// Settings → Account: summary row that opens the details sheet.
 #[component]
-pub fn DetailsSection() -> Element {
+pub fn DetailsRow() -> Element {
     let details = use_details();
     let summary = details
         .get()
         .map_or_else(|| "Loading…".to_owned(), |d| d.summary());
     rsx! {
-        Section { title: "Your details",
-            Card { padded: false,
-                ListRow {
-                    title: "Hostel, gender & date of birth",
-                    subtitle: summary,
-                    leading: IconName::User,
-                    onclick: move |_| details.open_editor(),
-                }
-            }
+        ListRow {
+            title: "Hostel, gender & date of birth",
+            subtitle: summary,
+            leading: IconName::Building,
+            onclick: move |_| details.open_editor(),
         }
     }
 }

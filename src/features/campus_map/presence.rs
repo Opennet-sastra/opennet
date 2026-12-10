@@ -159,7 +159,16 @@ async fn send(
     build: impl FnOnce(&SupabaseConfig, &Session) -> reqwest::RequestBuilder,
 ) -> Result<String, PresenceError> {
     let (cfg, s) = session(account).await?;
-    let response = build(&cfg, &s)
+    send_with(&cfg, &s, build).await
+}
+
+/// [`send`] with an explicit session (the background job has no app state).
+async fn send_with(
+    cfg: &SupabaseConfig,
+    s: &Session,
+    build: impl FnOnce(&SupabaseConfig, &Session) -> reqwest::RequestBuilder,
+) -> Result<String, PresenceError> {
+    let response = build(cfg, s)
         .header("apikey", &cfg.anon_key)
         .bearer_auth(&s.access_token)
         .send()
@@ -206,6 +215,25 @@ pub async fn set_my_zone(account: AccountState, zone: Option<&str>) -> Result<()
         "set_my_zone",
         serde_json::json!({ "p_zone": zone }),
     )
+    .await
+    .map(drop)
+}
+
+/// `set_my_zone` from the background job: uses (and refreshes) the stored
+/// session directly, since there is no app state in that process.
+pub async fn set_my_zone_stored(zone: Option<&str>) -> Result<(), PresenceError> {
+    use crate::features::account::service::{fresh, load_session, TokenError};
+    let cfg = SupabaseConfig::from_build_env().ok_or(PresenceError::NotConfigured)?;
+    let stored = load_session().ok_or(PresenceError::SignedOut)?;
+    let s = fresh(&stored).await.map_err(|e| match e {
+        TokenError::Rejected(_) => PresenceError::SignedOut,
+        TokenError::Unreachable(m) => PresenceError::Network(m),
+    })?;
+    send_with(&cfg, &s, |cfg, _| {
+        http()
+            .post(format!("{}/rest/v1/rpc/set_my_zone", cfg.url))
+            .json(&serde_json::json!({ "p_zone": zone }))
+    })
     .await
     .map(drop)
 }

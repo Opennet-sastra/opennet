@@ -2,15 +2,11 @@ use dioxus::prelude::*;
 
 use super::super::model::{sections, SectionId};
 use super::super::state::{run_action, use_settings_state};
-use super::about::AboutSection;
 use super::account::AccountSection;
+use super::app::AppSection;
 use super::appearance::AppearanceSection;
-use super::data_storage::DataStorageSection;
 use super::notifications::NotificationsSection;
-use super::privacy::PrivacySection;
-use super::row::GenericSection;
-use crate::features::account::ui::GoogleAccountSection;
-use crate::features::student_details::ui::DetailsSection;
+use super::sign_out::SignOutSection;
 use crate::ui::layout::{Screen, TopBar};
 use crate::ui::primitives::ConfirmDialog;
 
@@ -27,19 +23,11 @@ pub fn SettingsScreen() -> Element {
             header: rsx! { TopBar { title: "Settings", back: true } },
             for spec in sections().iter().copied() {
                 match spec.id {
-                    SectionId::Appearance => rsx! {
-                        AppearanceSection { key: "{spec.title}", spec, state }
-                        // Existing sections with their own state, shown after Appearance.
-                        GoogleAccountSection {}
-                        DetailsSection {}
-                        crate::features::app_update::UpdatesSection {}
-                    },
                     SectionId::Account => rsx! { AccountSection { key: "{spec.title}", spec, state } },
                     SectionId::Notifications => rsx! { NotificationsSection { key: "{spec.title}", spec, state } },
-                    SectionId::Privacy => rsx! { PrivacySection { key: "{spec.title}", spec, state } },
-                    SectionId::Data => rsx! { DataStorageSection { key: "{spec.title}", spec, state } },
-                    SectionId::Developer => rsx! { GenericSection { key: "{spec.title}", spec, state } },
-                    SectionId::About => rsx! { AboutSection { key: "{spec.title}", spec, state } },
+                    SectionId::Appearance => rsx! { AppearanceSection { key: "{spec.title}", spec, state } },
+                    SectionId::App => rsx! { AppSection { key: "{spec.title}", spec, state } },
+                    SectionId::SignOut => rsx! { SignOutSection { key: "{spec.title}", spec, state } },
                 }
             }
         }

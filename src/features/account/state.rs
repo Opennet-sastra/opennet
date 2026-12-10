@@ -83,7 +83,15 @@ impl AccountState {
     /// A session whose access token is valid for a while, for API calls.
     /// `None` when signed out; a rejected refresh token signs out.
     pub async fn fresh_session(mut self) -> Option<Session> {
-        let current = self.session.read().clone()?;
+        let mut current = self.session.read().clone()?;
+        // The background process (campus presence) refreshes too, which
+        // rotates the refresh token: prefer its newer copy on disk.
+        if let Some(stored) = service::load_session() {
+            if stored.expires_at > current.expires_at {
+                self.session.set(Some(stored.clone()));
+                current = stored;
+            }
+        }
         match service::fresh(&current).await {
             Ok(session) => {
                 if session != current {

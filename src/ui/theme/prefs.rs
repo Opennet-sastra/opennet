@@ -12,7 +12,8 @@ const FAMILY_FILE: &str = "theme-family";
 
 /// Per-app writable directory.
 /// - Android: the app's internal files dir, `/data/data/<package>/files`
-///   (the package name is the process name in `/proc/self/cmdline`).
+///   (the package name is the process name in `/proc/self/cmdline`, minus a
+///   `:bg` style process suffix).
 /// - Desktop: `$XDG_CONFIG_HOME/opennet`, `~/.config/opennet` or
 ///   `%APPDATA%\opennet`.
 pub(crate) fn data_dir() -> Option<PathBuf> {
@@ -20,6 +21,8 @@ pub(crate) fn data_dir() -> Option<PathBuf> {
         let cmdline = std::fs::read("/proc/self/cmdline").ok()?;
         let package = cmdline.split(|b| *b == 0).next()?;
         let package = std::str::from_utf8(package).ok()?.trim();
+        // Background jobs run in "<package>:bg"; the data folder is the app's.
+        let package = package.split(':').next().unwrap_or(package);
         return (!package.is_empty()).then(|| PathBuf::from(format!("/data/data/{package}/files")));
     }
     let env_dir = |k: &str| {

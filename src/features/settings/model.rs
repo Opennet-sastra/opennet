@@ -8,13 +8,14 @@ use crate::ui::IconName;
 /// Top-level groups, rendered in `SECTIONS` order.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum SectionId {
-    Appearance,
+    /// Profile, your details, Google account.
     Account,
     Notifications,
-    Privacy,
-    Data,
-    Developer,
-    About,
+    Appearance,
+    /// Updates, then the developer tools (folded away).
+    App,
+    /// Google and portal sign-out, last.
+    SignOut,
 }
 
 /// Device-level boolean preferences. Survive logout.
@@ -55,6 +56,9 @@ pub enum NavTarget {
 pub enum ActionId {
     Logout,
     ClearCache,
+    /// Developer: run a background job now and always post the result.
+    TestRollcall,
+    TestDaily,
 }
 
 impl ActionId {
@@ -74,6 +78,8 @@ impl ActionId {
                 "Cached portal and public data will be removed. Your session stays and everything refetches next time.",
                 "Clear cache",
             ),
+            // Not destructive: never confirmed.
+            Self::TestRollcall | Self::TestDaily => ("", "", ""),
         }
     }
 }
@@ -116,12 +122,32 @@ pub struct SectionSpec {
     pub rows: &'static [RowSpec],
 }
 
-/// The whole settings tree, in display order (see the doc for the intended rows).
+/// The whole settings tree, in display order. Sections with their own
+/// widgets add rows around these (see `ui::screen`).
 pub fn sections() -> &'static [SectionSpec] {
-    // Notifications, Privacy and Data & storage have no backing yet (no
-    // reminders/map-visibility prefs wired, sastrakit has no cache API), so
-    // they are not listed. Add a `SectionSpec` here when they get rows.
-    static SECTIONS: [SectionSpec; 4] = [
+    static SECTIONS: [SectionSpec; 5] = [
+        SectionSpec {
+            id: SectionId::Account,
+            title: "Account",
+            // + your details and the Google account (`ui::account`).
+            rows: &[RowSpec {
+                title: "Profile",
+                subtitle: Some("Your student details"),
+                icon: Some(IconName::User),
+                kind: RowKind::Nav(NavTarget::Profile),
+            }],
+        },
+        SectionSpec {
+            id: SectionId::Notifications,
+            title: "Notifications",
+            // Renders its own rows (`ui::notifications`).
+            rows: &[RowSpec {
+                title: "Background notifications",
+                subtitle: None,
+                icon: None,
+                kind: RowKind::Custom,
+            }],
+        },
         SectionSpec {
             id: SectionId::Appearance,
             title: "Appearance",
@@ -133,50 +159,40 @@ pub fn sections() -> &'static [SectionSpec] {
             }],
         },
         SectionSpec {
-            id: SectionId::Account,
-            title: "Account",
+            id: SectionId::App,
+            title: "App",
+            // After the update rows, behind "Developer tools" (`ui::app`).
             rows: &[
                 RowSpec {
-                    title: "Profile",
-                    subtitle: Some("Your student details"),
-                    icon: Some(IconName::User),
-                    kind: RowKind::Nav(NavTarget::Profile),
+                    title: "Sync status",
+                    subtitle: Some("What the last sync stored, per resource"),
+                    icon: Some(IconName::Refresh),
+                    kind: RowKind::Nav(NavTarget::SyncStatus),
                 },
                 RowSpec {
-                    title: "Sign out",
-                    subtitle: Some("Removes your data and saved password from this device."),
-                    icon: Some(IconName::Close),
-                    kind: RowKind::Action(ActionId::Logout),
+                    title: "Test roll-call reminder",
+                    subtitle: Some("Checks the hostel log now"),
+                    icon: Some(IconName::Bell),
+                    kind: RowKind::Action(ActionId::TestRollcall),
+                },
+                RowSpec {
+                    title: "Test daily attendance",
+                    subtitle: Some("Sends today's summary now"),
+                    icon: Some(IconName::Bell),
+                    kind: RowKind::Action(ActionId::TestDaily),
                 },
             ],
         },
         SectionSpec {
-            id: SectionId::Developer,
-            title: "Developer",
+            id: SectionId::SignOut,
+            title: "Sign out",
+            // After "Sign out of Google" when signed in (`ui::sign_out`).
             rows: &[RowSpec {
-                title: "Sync status",
-                subtitle: Some("What the last sync stored, per resource."),
-                icon: Some(IconName::Refresh),
-                kind: RowKind::Nav(NavTarget::SyncStatus),
+                title: "Sign out of the portal",
+                subtitle: Some("Removes this account's data and saved password from this device"),
+                icon: Some(IconName::Close),
+                kind: RowKind::Action(ActionId::Logout),
             }],
-        },
-        SectionSpec {
-            id: SectionId::About,
-            title: "About",
-            rows: &[
-                RowSpec {
-                    title: "Version",
-                    subtitle: None,
-                    icon: Some(IconName::Info),
-                    kind: RowKind::Info(InfoKey::AppVersion),
-                },
-                RowSpec {
-                    title: "Built on",
-                    subtitle: None,
-                    icon: Some(IconName::Book),
-                    kind: RowKind::Info(InfoKey::BuiltOn),
-                },
-            ],
         },
     ];
     &SECTIONS
@@ -221,7 +237,8 @@ mod tests {
     }
 
     #[test]
-    fn sections_start_with_appearance() {
-        assert_eq!(sections()[0].id, SectionId::Appearance);
+    fn account_first_sign_out_last() {
+        assert_eq!(sections()[0].id, SectionId::Account);
+        assert_eq!(sections().last().map(|s| s.id), Some(SectionId::SignOut));
     }
 }

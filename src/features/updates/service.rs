@@ -53,8 +53,7 @@ pub fn last_failed(kit: &Sastrakit) -> bool {
 
 /// Forces a refresh of the feeds (public site, no login needed).
 pub async fn refresh(kit: &Sastrakit) -> Result<(), String> {
-    let report = kit
-        .sync(SyncOptions::only([Resource::Announcements]))
+    let report = crate::core::sync_worker::sync(kit, SyncOptions::only([Resource::Announcements]))
         .await
         .map_err(|e| e.to_string())?;
     match report

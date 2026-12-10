@@ -24,6 +24,32 @@ Other ways to start it:
 Every release is marked as the latest release (never a pre-release), so the
 permanent download links below always point at it.
 
+## Maintainer workflow (private dev repo)
+
+Day-to-day work happens in a private dev repository; the public repo only
+receives one squashed commit per release.
+
+```text
+feature branch ──PR (squash)──► dev main ──just publish──► public master ──► Release
+```
+
+1. Branch from `main`, commit, push, open a PR in the dev repo. CI runs on it.
+2. Squash-merge into `main`, so `main` keeps one clean commit per change.
+3. `just build-all` runs the Release workflow on the dev repo for the current
+   branch: a `.dev` APK, the Windows installer and the Linux `.deb`, attached to
+   the run (or to a private release there when the version is new).
+4. To release: bump `version` in `Cargo.toml` on `main`, push, wait for CI,
+   then `just publish` (`--dry-run` first if you like). It checks that `main`
+   is clean, pushed and green, that the version is new, that no private file is
+   in the tree, and that nothing landed on public `master` since the last
+   publish (a merged outside PR: cherry-pick it into `main` first). Then it
+   pushes one commit, `opennet v<version>`, listing the changes and crediting
+   every author with `Co-authored-by`, and tags the dev commit
+   `published/v<version>`. The public Release workflow does the rest.
+
+Remotes in the dev clone: `origin` = the dev repo, `upstream` = the public
+repo.
+
 ## What gets published
 
 Each file is attached twice: with the version in its name, and under a name
@@ -140,6 +166,21 @@ Keep both identifiers as they are. `[android] identifier` is the package
 name every released APK has used; `[bundle] identifier` keys the Windows
 install, so changing it makes the next installer install a second copy
 instead of upgrading.
+
+## Android packaging
+
+`dx build --android --release` alone gives a Gradle *debug* build (debuggable,
+no R8), the Dioxus template launcher icon and `versionCode` 1, because dx
+0.7.10 only runs Gradle's release build when a keystore is configured in
+`Dioxus.toml` and ignores the Android `icon` setting. The Release workflow
+therefore runs `tools/android-release.sh` after `dx build`: it copies our
+icons from `android/res/` into the generated Gradle project, sets
+`versionCode` to `major*10000 + minor*100 + patch`, declares the background
+receivers and job service in the manifest (dx 0.7 cannot add `<application>`
+children; see `src/background/`), runs `assembleRelease`
+(R8 with wry's and `android/opennet-rules.pro`'s keep rules) and zip-aligns
+the APK, which the workflow then signs and checks (it fails if the APK is
+debuggable).
 
 ## Dev builds from a fork
 

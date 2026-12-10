@@ -167,10 +167,12 @@ impl FeeService {
     }
 
     async fn run(&self, options: SyncOptions) -> Result<(), FeeError> {
-        let report = self.sync.sync(options).await.map_err(|e| match e {
-            sastrakit::Error::NotLoggedIn => FeeError::SessionExpired,
-            _ => FeeError::Offline,
-        })?;
+        let report = crate::core::sync_worker::sync(&self.sync, options)
+            .await
+            .map_err(|e| match e {
+                sastrakit::Error::NotLoggedIn => FeeError::SessionExpired,
+                _ => FeeError::Offline,
+            })?;
         match report.failed.iter().find(|(r, _)| is_fee_resource(*r)) {
             Some((_, kind)) => Err(map_kind(*kind)),
             None => Ok(()),

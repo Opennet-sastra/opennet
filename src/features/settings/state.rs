@@ -4,6 +4,7 @@ use dioxus::prelude::*;
 
 use super::model::{ActionId, PrefKey, Prefs};
 use super::service;
+use crate::background::prefs::TestStart;
 use crate::features::auth::state::AuthState;
 use crate::features::auth::use_auth;
 use crate::ui::layout::toast_host::ToastHandle;
@@ -20,7 +21,7 @@ pub struct SettingsState {
     /// Action currently running (drives `ConfirmDialog.busy`, disables rows).
     pub busy: Signal<Option<ActionId>>,
     auth: AuthState,
-    toast: ToastHandle,
+    pub(super) toast: ToastHandle,
 }
 
 // `AuthState` is not `PartialEq`; the signals identify the state.
@@ -93,6 +94,21 @@ pub async fn run_action(state: SettingsState, action: ActionId) {
             bytes.set(service::cache_size().await.ok());
             cleared
         }
+        ActionId::TestRollcall | ActionId::TestDaily => {
+            let job = if action == ActionId::TestRollcall {
+                "test_rollcall"
+            } else {
+                "test_daily"
+            };
+            let (start, message) = crate::background::prefs::run_test(job).await;
+            let tone = match start {
+                TestStart::Started => Tone::Info,
+                TestStart::Warning => Tone::Warning,
+                TestStart::Failed => Tone::Danger,
+            };
+            state.toast.show(message, tone);
+            Ok(())
+        }
     };
     match result {
         Ok(()) if action == ActionId::Logout => {
@@ -103,7 +119,10 @@ pub async fn run_action(state: SettingsState, action: ActionId) {
                 navigator().replace(Route::Login {});
             }
         }
-        Ok(()) => state.toast.show("Cache cleared.", Tone::Success),
+        Ok(()) if action == ActionId::ClearCache => {
+            state.toast.show("Cache cleared.", Tone::Success);
+        }
+        Ok(()) => {} // tests toast their own message
         Err(e) => state.toast.show(e, Tone::Danger),
     }
     busy.set(None);

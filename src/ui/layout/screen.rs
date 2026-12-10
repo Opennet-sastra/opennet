@@ -14,7 +14,9 @@ pub struct PullRefreshAvailable(pub bool);
 /// - `padded`: horizontal gutter `Space::Lg` (default true).
 /// - `on_refresh`: enables pull-to-refresh on the scrolling body (see
 ///   `PullRefresh`); `refreshing` docks its spinner and shows a thin progress
-///   strip under the header meanwhile.
+///   strip under the header, for at most `refresh_feedback::SPINNER_MAX`:
+///   after that the refresh carries on in the background. A pull also
+///   watches the sync it starts and toasts the reason if it fails.
 /// - `children`: body. The TabBar sits in flow below the screen, so it never
 ///   covers content.
 #[component]
@@ -27,6 +29,8 @@ pub fn Screen(
     children: Element,
 ) -> Element {
     let mut scrolled = use_signal(|| false);
+    let refreshing = use_capped(refreshing);
+    let on_refresh = on_refresh.map(with_failure_toast);
     let available = PullRefreshAvailable(scroll && on_refresh.is_some());
     let mut pull = use_context_provider(|| Signal::new(available));
     if *pull.peek() != available {
@@ -81,6 +85,48 @@ pub fn Screen(
             }
         }
     }
+}
+
+/// `refreshing`, but false again `SPINNER_MAX` after it turned true.
+fn use_capped(refreshing: bool) -> bool {
+    let mut shown = use_signal(|| refreshing);
+    let mut generation = use_signal(|| 0_u32);
+    use_effect(use_reactive!(|refreshing| {
+        let current = *generation.peek() + 1;
+        generation.set(current);
+        shown.set(refreshing);
+        if refreshing {
+            spawn(async move {
+                tokio::time::sleep(super::refresh_feedback::SPINNER_MAX).await;
+                if *generation.peek() == current {
+                    shown.set(false);
+                }
+            });
+        }
+    }));
+    refreshing && shown()
+}
+
+/// Wraps a screen's refresh: subscribes to sastrakit before the refresh
+/// starts, then reports the sync's failure as a toast (one watcher at a time).
+fn with_failure_toast(on_refresh: EventHandler<()>) -> EventHandler<()> {
+    let auth = crate::features::auth::use_auth();
+    let toast = super::use_toast();
+    let mut watching = use_signal(|| false);
+    EventHandler::new(move |()| {
+        let events = (!*watching.peek())
+            .then(|| auth.kit())
+            .flatten()
+            .map(|k| k.subscribe());
+        on_refresh.call(());
+        if let Some(events) = events {
+            watching.set(true);
+            spawn(async move {
+                super::refresh_feedback::report_failure(events, toast).await;
+                watching.set(false);
+            });
+        }
+    })
 }
 
 pub(crate) const CSS: &str = ".ui-screen{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--c-bg);animation:ui-fade-in 200ms ease-out}\

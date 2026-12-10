@@ -21,13 +21,14 @@ offline-first app: attendance, marks, grades, timetable, exams, fees, the mess
 menu and a live campus map. It logs in to the student portal for you (the
 captcha is solved on your phone) and keeps your data on your device.
 
-<!-- Screenshots: replace the PNGs in .github/assets/screenshots/ (same names). -->
 <div align="center">
-<img src=".github/assets/screenshots/home.png" width="19%" alt="Home">
-<img src=".github/assets/screenshots/attendance.png" width="19%" alt="Attendance">
-<img src=".github/assets/screenshots/timetable.png" width="19%" alt="Timetable">
-<img src=".github/assets/screenshots/map.png" width="19%" alt="Campus map">
-<img src=".github/assets/screenshots/cgpa.png" width="19%" alt="Grades and CGPA">
+<img src=".github/assets/screenshots/home.webp" width="23%" alt="Home: next meal, attendance, CGPA and quick links">
+<img src=".github/assets/screenshots/attendance.webp" width="23%" alt="Attendance per course with skips left">
+<img src=".github/assets/screenshots/map.webp" width="23%" alt="Offline campus map">
+<img src=".github/assets/screenshots/calendar.webp" width="23%" alt="Academic calendar">
+<br><br>
+<img src=".github/assets/screenshots/updates.webp" width="23%" alt="Academic updates from sastra.edu">
+<img src=".github/assets/screenshots/more.webp" width="23%" alt="Everything else in More">
 </div>
 
 ## Download
@@ -46,11 +47,12 @@ your browser or file manager the first time.
 | | |
 |---|---|
 | **Attendance** | Per-course attendance, your target percentage, and a bunk planner for how many classes you can miss |
-| **Timetable** | Today's classes on the home screen, day order from the academic calendar, friends' timetables side by side |
+| **Timetable** | Your week with the day order from the academic calendar, friends' timetables side by side |
 | **Marks & grades** | CIA and assignment scores, results, SGPA/CGPA and a target planner |
 | **Exams** | Upcoming exams and halls |
 | **Courses & syllabus** | This semester's courses with their syllabus PDFs, saved for offline reading; curriculum by semester |
-| **Campus map** | Offline 3D campus map that knows which building you're in; optional friends on the map |
+| **Notifications** | Hostel roll-call reminder (time from your hostel and gender, only if the hostel log doesn't show you in), an evening summary of today's present, absent and not-updated classes, and a heads-up when new marks, exam changes or fee dues arrive |
+| **Campus map** | Offline 3D campus map that knows which building you're in; optional friends on the map, even with the app closed |
 | **Campus life** | Mess menu (next meal on Home), academic calendar, news and circulars, faculty directory |
 | **You** | Profile, hostel in/out logs, fee dues and receipts |
 | **Made to fit** | Light, Dark and Auto themes; works offline from the last sync |
@@ -73,7 +75,11 @@ open-source Rust library that any SASTRA app can use.
   your Google account (name, email, photo), your friend list and the campus
   *zone id* you are in (a building, not coordinates). Friends you added see
   your name, photo and zone, only while sharing is on. Raw GPS coordinates
-  never leave the phone.
+  never leave the phone. With the app closed this needs location "Allow all
+  the time"; it only runs inside the campus geofence, and you can turn it off
+  in Settings.
+- **Notifications** are worked out on the phone: the background jobs talk
+  only to SASTRA's portal (your attendance and hostel log) and the calendar.
 - No ads, no analytics, no third-party trackers.
 
 ## Project layout
@@ -83,13 +89,14 @@ src/
 ├── main.rs        entry point
 ├── ui/            design system: theme, primitives, patterns, layout (router, shell)
 ├── screens.rs     one component per route
-├── core/          logging, Supabase client config
+├── core/          logging, Supabase client config, portal-sync worker thread
+├── background/    notifications and campus sharing while the app is closed
 └── features/      one folder per feature: attendance/ timetable/ cgpa/ campus_map/ ...
-android/           MainActivity.kt: Google sign-in and PDF bridges
+android/           MainActivity.kt: Google sign-in, PDF, alarms, background jobs, geofence
 assets/            fonts, icons, map renderer (MapLibre) and sample map
 supabase/          database migrations, seed data, RLS tests
 tools/             calendar and mess-menu data pipelines, fetch-map.sh
-docs/              campus map internals, releasing
+docs/              campus map internals, background jobs, releasing
 ```
 
 Each feature folder is split by concern: `model.rs` (types), `logic.rs` (pure,

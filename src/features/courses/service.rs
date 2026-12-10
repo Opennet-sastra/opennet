@@ -18,8 +18,7 @@ pub fn last_failed(kit: &Sastrakit) -> bool {
 
 /// Forces a refresh of the course registration.
 pub async fn refresh(kit: &Sastrakit) -> Result<(), String> {
-    let report = kit
-        .sync(SyncOptions::only([Resource::Courses]))
+    let report = crate::core::sync_worker::sync(kit, SyncOptions::only([Resource::Courses]))
         .await
         .map_err(|e| e.to_string())?;
     match report.failed.iter().find(|(r, _)| *r == Resource::Courses) {

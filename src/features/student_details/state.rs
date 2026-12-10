@@ -91,14 +91,4 @@ impl DetailsState {
         self.details.set(Some(service::load(&kit)?));
         Ok(())
     }
-
-    /// Records "Skip for now".
-    pub fn skip(mut self) -> Result<(), String> {
-        let kit = self.kit()?;
-        service::mark_prompted(&kit)?;
-        if let Some(d) = self.details.write().as_mut() {
-            d.prompted = true;
-        }
-        Ok(())
-    }
 }

@@ -105,6 +105,9 @@ fn use_back_handler() {
 /// - Android back (`use_back_handler` + `back_nav::resolve_back`): closes a
 ///   sheet, pops a pushed screen, returns to Home, then double-press to exit.
 ///
+/// - app-wide change toasts: new internal marks, exam schedule changes and fee
+///   changes toast on whichever screen is open (`use_change_toasts`).
+///
 /// Not wired yet: foreground `RefreshRegistry::refresh_all`.
 #[component]
 pub fn AppShell() -> Element {
@@ -120,6 +123,37 @@ pub fn AppShell() -> Element {
     let active = route.tab();
 
     use_back_handler();
+    use_change_toasts();
+    // Android keeps alarms and the campus geofence across restarts; refresh
+    // them on launch and whenever Google sign-in changes (presence needs it).
+    // Every launch, until allowed: roll-call and daily notifications need it
+    // (Kotlin asks only when not granted; Android itself stops showing the
+    // prompt after two refusals). The map asks for location when it opens.
+    use_hook(|| {
+        document::eval(
+            "window.OpennetAndroid && window.OpennetAndroid.requestNotifications && window.OpennetAndroid.requestNotifications();",
+        );
+    });
+    // The roll-call time follows your details (hostel + gender).
+    let details = crate::features::student_details::use_details();
+    use_effect(move || {
+        use crate::background::prefs::{self, RollCall};
+        let signed_in = account.signed_in();
+        let stored = prefs::load();
+        let next = if !auth.logged_in() {
+            stored.resolve(None)
+        } else if let Some(d) = details.get() {
+            stored.resolve(RollCall::for_student(d.residence, d.gender))
+        } else {
+            stored // details still loading: keep what was worked out last time
+        };
+        if next != stored {
+            if let Err(e) = prefs::save(next) {
+                log::warn!("background prefs: {e}");
+            }
+        }
+        prefs::push_schedule(next, signed_in);
+    });
     // Any navigation (including during the exit window) re-adds the sentinel.
     use_effect(use_reactive!(|route| {
         let _ = &route;
@@ -166,6 +200,16 @@ pub fn AppShell() -> Element {
             }
         }
     }
+}
+
+/// Portal news on any screen: new internal marks, exam schedule changes and
+/// fee changes (new dues, due dates, payments) each show a toast. The exam and
+/// fee contexts live here, so their screens read them instead of creating
+/// their own.
+fn use_change_toasts() {
+    crate::features::internal_marks::state::use_new_marks_toasts();
+    crate::features::exam_schedule::state::use_exam_schedule_provider();
+    crate::features::fees::state::use_fees_provider();
 }
 
 pub(crate) const CSS: &str =

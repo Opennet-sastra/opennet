@@ -254,24 +254,40 @@ jobs:
       - name: Build
         run: dx build --android --release --target aarch64-linux-android
 
-      - name: Sign and package
+      # dx's own APK is a Gradle debug build with the Dioxus template icon and
+      # versionCode 1; tools/android-release.sh rebuilds it as a real release.
+      - name: Release APK (our icons, versionCode, R8)
+        run: tools/android-release.sh "dist/opennet-${{ needs.plan.outputs.tag }}-android-arm64.apk"
+
+      - name: Sign and check
         run: |
           set -euo pipefail
-          apk=$(find target/dx -path '*outputs/apk*' -name '*.apk' -newer Cargo.toml | head -1)
-          [ -n "$apk" ] || { echo "::error::No APK found under target/dx"; exit 1; }
-          mkdir -p dist
           out="dist/opennet-${{ needs.plan.outputs.tag }}-android-arm64.apk"
-          cp "$apk" "$out"
-          apksigner=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           if [ -n "$KEYSTORE_B64" ]; then
             echo "$KEYSTORE_B64" | base64 -d > /tmp/release.jks
-            "$apksigner" sign --ks /tmp/release.jks --ks-pass env:KEYSTORE_PASSWORD \
+            "$tools/apksigner" sign --ks /tmp/release.jks --ks-pass env:KEYSTORE_PASSWORD \
               --ks-key-alias "$KEY_ALIAS" --key-pass env:KEY_PASSWORD "$out"
             rm -f /tmp/release.jks
           else
-            echo "::warning::ANDROID_KEYSTORE_BASE64 is not set: the APK keeps this runner's throwaway debug signature, so phones must uninstall the previous version before installing this one. See docs/releasing.md."
+            # A throwaway key, made on this runner.
+            if [ ! -f "$HOME/.android/debug.keystore" ]; then
+              mkdir -p "$HOME/.android"
+              keytool -genkeypair -keystore "$HOME/.android/debug.keystore" -storepass android \
+                -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 \
+                -dname "CN=Android Debug,O=Android,C=US" >/dev/null 2>&1
+            fi
+            echo "::warning::ANDROID_KEYSTORE_BASE64 is not set: the APK is signed with this runner's throwaway debug key, so phones must uninstall the previous version before installing this one. See docs/releasing.md."
+            "$tools/apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android \
+              --ks-key-alias androiddebugkey --key-pass pass:android "$out"
           fi
-          "$apksigner" verify --print-certs "$out" | head -3
+          "$tools/apksigner" verify --print-certs "$out" | head -3
+          "$tools/aapt2" dump badging "$out" > /tmp/badging.txt
+          head -1 /tmp/badging.txt
+          grep -E "^(application-label|application-icon-160):" /tmp/badging.txt || true
+          if grep -q "^application-debuggable" /tmp/badging.txt; then
+            echo "::error::The APK is debuggable"; exit 1
+          fi
           # Same APK under a name that never changes, so
           # releases/latest/download/opennet-android-arm64.apk always serves the
           # newest build (Share screen QR code, website, in-app updates).

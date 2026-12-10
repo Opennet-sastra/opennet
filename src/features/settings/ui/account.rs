@@ -3,11 +3,14 @@ use dioxus::prelude::*;
 use super::super::model::{NavTarget, RowKind, SectionSpec};
 use super::super::state::SettingsState;
 use super::row::SettingRow;
+use crate::features::account::ui::GoogleAccountRow;
 use crate::features::auth::use_auth;
+use crate::features::student_details::ui::DetailsRow;
 use crate::ui::layout::Route;
 use crate::ui::primitives::{Card, ListRow, Section};
 
-/// Account: profile summary (name, reg no) → Profile, then the Logout row (destructive, confirmed).
+/// Account: profile summary (name, reg no) → Profile, your details (hostel,
+/// gender, date of birth), and the Google account used for friends.
 #[component]
 pub fn AccountSection(spec: SectionSpec, state: SettingsState) -> Element {
     let auth = use_auth();
@@ -36,6 +39,8 @@ pub fn AccountSection(spec: SectionSpec, state: SettingsState) -> Element {
                         SettingRow { key: "{row.title}", spec: row, state }
                     }
                 }
+                DetailsRow {}
+                GoogleAccountRow {}
             }
         }
     }
