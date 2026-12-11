@@ -236,7 +236,7 @@ fn AttendanceCard() -> Element {
             Stack { gap: Space::Sm,
                 Stack { axis: Axis::Horizontal, align: Align::Between,
                     Text { variant: TextVariant::Heading, "Attendance" }
-                    Text { variant: TextVariant::Heading, tone, "{pct:.0}%" }
+                    Text { variant: TextVariant::Heading, tone, "{att_logic::percent_text(summary.percent)}" }
                 }
                 ProgressBar { value: pct, tone, label: "Overall attendance" }
                 Text { variant: TextVariant::Caption,
