@@ -478,6 +478,26 @@ pub fn course_plans(
         .collect()
 }
 
+/// The saved lab-day picks after choosing `day` for the lab `course_code`:
+/// any earlier pick for that lab is replaced, other labs' picks are kept.
+pub fn with_lab_day(
+    prefs: &[LabDayPreference],
+    course_code: &str,
+    day: Weekday,
+) -> Vec<LabDayPreference> {
+    let code = normalize_course_code(course_code);
+    let mut out: Vec<LabDayPreference> = prefs
+        .iter()
+        .filter(|p| normalize_course_code(&p.course_code) != code)
+        .cloned()
+        .collect();
+    out.push(LabDayPreference {
+        course_code: course_code.to_string(),
+        day,
+    });
+    out
+}
+
 /// Keeps a picked lab only on its picked day: drops its entries on other
 /// days where it sits alone in the slot (shared slots are rotation slots and
 /// stay as they are). Stale picks are ignored.
@@ -999,6 +1019,23 @@ mod tests {
         assert_eq!(apply_lab_days(&entries, &[pick(Weekday::Tue)]).len(), 2);
         // A pick for a day the lab never runs changes nothing.
         assert_eq!(apply_lab_days(&entries, &[pick(Weekday::Mon)]).len(), 3);
+    }
+
+    #[test]
+    fn with_lab_day_replaces_only_that_labs_pick() {
+        let pick = |code: &str, day| LabDayPreference {
+            course_code: code.into(),
+            day,
+        };
+        let saved = [pick("CSE310", Weekday::Thu), pick("PHY101", Weekday::Tue)];
+        assert_eq!(
+            with_lab_day(&saved, "CSE310", Weekday::Fri),
+            vec![pick("PHY101", Weekday::Tue), pick("CSE310", Weekday::Fri)]
+        );
+        assert_eq!(
+            with_lab_day(&[], "CSE310", Weekday::Thu),
+            vec![pick("CSE310", Weekday::Thu)]
+        );
     }
 
     #[test]

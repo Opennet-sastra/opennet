@@ -5,11 +5,11 @@
 
 use sastrakit::Sastrakit;
 
-use super::logic::{apply_lab_days, count_working_days, daily_hours_from_entries};
+use super::logic::{apply_lab_days, count_working_days, daily_hours_from_entries, with_lab_day};
 use super::model::{CourseInputs, DailyHours, PlannerInputs, SemesterBounds, WorkingDayCorrection};
 use crate::features::academic_calendar::logic::query;
 use crate::features::academic_calendar::model::AcademicCalendar;
-use crate::features::attendance::model::{LocalDate, PerWeekday};
+use crate::features::attendance::model::{LocalDate, PerWeekday, Weekday};
 use crate::features::timetable::logic::labs_needing_choice;
 use crate::features::timetable::service::TimetableService;
 
@@ -49,6 +49,15 @@ pub fn course_inputs(kit: &Sastrakit) -> Option<CourseInputs> {
         entries: apply_lab_days(&timetable.entries, &picks),
         labs_needing_day,
     })
+}
+
+/// Saves "I attend lab `course_code` on `day`" with the timetable's lab-day
+/// picks, so the Timetable tab shows the same choice.
+pub fn save_lab_day(kit: &Sastrakit, course_code: &str, day: Weekday) -> Result<(), String> {
+    let service = TimetableService::new(kit.clone());
+    let mut edits = service.load_edits();
+    edits.lab_days = with_lab_day(&edits.lab_days, course_code, day);
+    service.save_edits(&edits).map_err(|e| format!("{e:?}"))
 }
 
 const HOURS_FILE: &str = "bunk-daily-hours";

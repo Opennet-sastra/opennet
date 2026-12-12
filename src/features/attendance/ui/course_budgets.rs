@@ -29,7 +29,7 @@ pub fn budget_line(plan: &CourseBunkPlan) -> (String, String, Tone) {
         Some(CoursePlanGap::NeedsLabDay { options }) => {
             let days: Vec<&str> = options.iter().map(|d| weekday_short(*d)).collect();
             (
-                format!("Pick your lab day ({}) in Timetable", days.join(" or ")),
+                format!("Tap to pick your lab day ({})", days.join(" or ")),
                 "-".into(),
                 Tone::Neutral,
             )
@@ -52,9 +52,14 @@ pub fn budget_line(plan: &CourseBunkPlan) -> (String, String, Tone) {
 }
 
 /// One row per course, in portal order; names come from `courses` (matched
-/// by normalised code).
+/// by normalised code). Rows of labs waiting for a day pick are tappable and
+/// hand their course code to `on_pick_lab`.
 #[component]
-pub fn CourseBudgets(plans: Vec<CourseBunkPlan>, courses: Vec<CourseView>) -> Element {
+pub fn CourseBudgets(
+    plans: Vec<CourseBunkPlan>,
+    courses: Vec<CourseView>,
+    on_pick_lab: EventHandler<String>,
+) -> Element {
     if plans.is_empty() {
         return rsx! {};
     }
@@ -75,6 +80,8 @@ pub fn CourseBudgets(plans: Vec<CourseBunkPlan>, courses: Vec<CourseView>) -> El
                         let name = name_of(&plan.course_code);
                         let initial = name.chars().next().unwrap_or('?').to_uppercase().to_string();
                         let (line, value, tone) = budget_line(plan);
+                        let needs_day = matches!(plan.gap, Some(CoursePlanGap::NeedsLabDay { .. }));
+                        let code = plan.course_code.clone();
                         rsx! {
                             ListRow {
                                 key: "{plan.course_code}",
@@ -83,6 +90,9 @@ pub fn CourseBudgets(plans: Vec<CourseBunkPlan>, courses: Vec<CourseView>) -> El
                                 initial,
                                 value,
                                 status_tone: tone,
+                                onclick: needs_day.then(|| {
+                                    EventHandler::new(move |_| on_pick_lab.call(code.clone()))
+                                }),
                             }
                         }
                     }
@@ -125,7 +135,7 @@ mod tests {
         };
         assert_eq!(
             budget_line(&plan(0, 0, 0, Some(lab))).0,
-            "Pick your lab day (Thu or Fri) in Timetable"
+            "Tap to pick your lab day (Thu or Fri)"
         );
         assert_eq!(
             budget_line(&plan(0, 0, 2, Some(CoursePlanGap::NotInTimetable))).0,

@@ -11,12 +11,13 @@ use super::course_list::CourseList;
 use super::course_streak_detail::CourseStreakDetail;
 use super::daily_hours_sheet::DailyHoursSheet;
 use super::day_list::DayList;
+use super::lab_day_picker::LabDayPicker;
 use super::recalibrate_sheet::RecalibrateSheet;
 use super::summary_card::SummaryCard;
 use super::view_mode_toggle::ViewModeToggle;
 use crate::features::attendance::bunk_planner::logic as bunk_logic;
 use crate::features::attendance::bunk_planner::model::{
-    CourseInputs, DailyHours, PlannerInputs, WorkingDayCorrection,
+    CourseInputs, CoursePlanGap, DailyHours, PlannerInputs, WorkingDayCorrection,
 };
 use crate::features::attendance::bunk_planner::service as bunk_service;
 use crate::features::attendance::logic;
@@ -81,6 +82,8 @@ pub fn AttendanceScreen() -> Element {
     let mut streak_for = use_signal(|| None::<String>);
     // Absent-dates sheet: course code it is open for.
     let mut absent_for = use_signal(|| None::<String>);
+    // Lab-day picker: course code of the tapped bunk-planner row.
+    let mut lab_for = use_signal(|| None::<String>);
     let mut set_planner = move |kit: &sastrakit::Sastrakit, inputs: Option<PlannerInputs>| {
         if let Some(i) = &inputs {
             correction.set(bunk_service::load_corrections(&i.bounds));
@@ -351,7 +354,11 @@ pub fn AttendanceScreen() -> Element {
                         on_adjust: move |()| sheet.set(Some(PlannerSheet::Hours)),
                         on_recalibrate: move |()| sheet.set(Some(PlannerSheet::Recalibrate)),
                     }
-                    CourseBudgets { plans: course_plans, courses: views.clone() }
+                    CourseBudgets {
+                        plans: course_plans.clone(),
+                        courses: views.clone(),
+                        on_pick_lab: move |code: String| lab_for.set(Some(code)),
+                    }
                 }
                 ViewModeToggle {
                     mode: mode(),
@@ -433,6 +440,48 @@ pub fn AttendanceScreen() -> Element {
                     course_name: course.record.course_title.clone().unwrap_or_else(|| course.record.course_code.clone()),
                     days: shown_days(),
                     on_close: move |()| absent_for.set(None),
+                }
+            }
+            if let Some((code, name, raw_code, options)) = lab_for().and_then(|code| {
+                // The pick is saved under the timetable's own code for the lab.
+                let key = logic::normalize_course_code(&code);
+                let plan = course_plans.iter().find(|p| p.course_code == code)?;
+                let Some(CoursePlanGap::NeedsLabDay { options }) = &plan.gap else {
+                    return None;
+                };
+                let raw = course_inputs
+                    .read()
+                    .as_ref()?
+                    .labs_needing_day
+                    .iter()
+                    .find(|(lab, _)| logic::normalize_course_code(lab) == key)
+                    .map(|(lab, _)| lab.clone())?;
+                let name = views
+                    .iter()
+                    .find(|v| v.record.course_code == code)
+                    .and_then(|v| v.record.course_title.clone())
+                    .unwrap_or_else(|| code.clone());
+                Some((code, name, raw, options.clone()))
+            }) {
+                LabDayPicker {
+                    key: "{code}",
+                    course_code: code,
+                    course_name: name,
+                    options,
+                    selected: None,
+                    on_save: move |day| {
+                        let Some(kit) = auth.kit() else {
+                            return;
+                        };
+                        match bunk_service::save_lab_day(&kit, &raw_code, day) {
+                            Ok(()) => course_inputs.set(bunk_service::course_inputs(&kit)),
+                            Err(e) => {
+                                log::warn!("attendance: could not save lab day: {e}");
+                                toast.show("Couldn't save your lab day. Try again.", Tone::Danger);
+                            }
+                        }
+                    },
+                    on_close: move |()| lab_for.set(None),
                 }
             }
             if let (Some(i), Some(h)) = (inputs, hours_now) {
