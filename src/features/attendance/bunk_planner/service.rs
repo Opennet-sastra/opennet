@@ -5,11 +5,12 @@
 
 use sastrakit::Sastrakit;
 
-use super::logic::{count_working_days, daily_hours_from_entries};
-use super::model::{DailyHours, PlannerInputs, SemesterBounds, WorkingDayCorrection};
+use super::logic::{apply_lab_days, count_working_days, daily_hours_from_entries};
+use super::model::{CourseInputs, DailyHours, PlannerInputs, SemesterBounds, WorkingDayCorrection};
 use crate::features::academic_calendar::logic::query;
 use crate::features::academic_calendar::model::AcademicCalendar;
 use crate::features::attendance::model::{LocalDate, PerWeekday};
+use crate::features::timetable::logic::labs_needing_choice;
 use crate::features::timetable::service::TimetableService;
 
 /// Planner inputs for the semester around `today`, from the saved calendar and
@@ -31,6 +32,22 @@ pub fn inputs_from(
         working: count_working_days(&days, bounds.start, bounds.end),
         working_done: count_working_days(&days, bounds.start, today.min(bounds.end)),
         timetable_hours: daily_hours_from_entries(&entries),
+    })
+}
+
+/// Timetable entries (lab picks applied) and labs still needing a pick, for
+/// the per-course plans. `None` without a saved timetable.
+pub fn course_inputs(kit: &Sastrakit) -> Option<CourseInputs> {
+    let service = TimetableService::new(kit.clone());
+    let timetable = service.cached()?;
+    let picks = service.load_edits().lab_days;
+    let labs_needing_day = labs_needing_choice(&service.bell(), &timetable, &picks)
+        .into_iter()
+        .map(|c| (c.course.code, c.allowed_days))
+        .collect();
+    Some(CourseInputs {
+        entries: apply_lab_days(&timetable.entries, &picks),
+        labs_needing_day,
     })
 }
 
