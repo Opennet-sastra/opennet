@@ -6,6 +6,7 @@ use super::absent_dates_sheet::AbsentDatesSheet;
 use super::action_menu::ActionMenu;
 use super::banners::AttendanceBanners;
 use super::bunk_card::BunkCard;
+use super::course_budgets::CourseBudgets;
 use super::course_list::CourseList;
 use super::course_streak_detail::CourseStreakDetail;
 use super::daily_hours_sheet::DailyHoursSheet;
@@ -15,7 +16,7 @@ use super::summary_card::SummaryCard;
 use super::view_mode_toggle::ViewModeToggle;
 use crate::features::attendance::bunk_planner::logic as bunk_logic;
 use crate::features::attendance::bunk_planner::model::{
-    DailyHours, PlannerInputs, WorkingDayCorrection,
+    CourseInputs, DailyHours, PlannerInputs, WorkingDayCorrection,
 };
 use crate::features::attendance::bunk_planner::service as bunk_service;
 use crate::features::attendance::logic;
@@ -65,6 +66,7 @@ pub fn AttendanceScreen() -> Element {
     let mut semester = use_signal(|| None::<SemesterProgress>);
     // Bunk planner: calendar + timetable inputs, user hours and corrections.
     let mut planner = use_signal(|| None::<PlannerInputs>);
+    let mut course_inputs = use_signal(|| None::<CourseInputs>);
     let mut custom_hours = use_signal(bunk_service::load_daily_hours);
     let mut correction = use_signal(WorkingDayCorrection::default);
     let mut sheet = use_signal(|| None::<PlannerSheet>);
@@ -79,10 +81,11 @@ pub fn AttendanceScreen() -> Element {
     let mut streak_for = use_signal(|| None::<String>);
     // Absent-dates sheet: course code it is open for.
     let mut absent_for = use_signal(|| None::<String>);
-    let mut set_planner = move |inputs: Option<PlannerInputs>| {
+    let mut set_planner = move |kit: &sastrakit::Sastrakit, inputs: Option<PlannerInputs>| {
         if let Some(i) = &inputs {
             correction.set(bunk_service::load_corrections(&i.bounds));
         }
+        course_inputs.set(inputs.and_then(|_| bunk_service::course_inputs(kit)));
         planner.set(inputs);
     };
 
@@ -96,7 +99,7 @@ pub fn AttendanceScreen() -> Element {
         let saved = semester_service::cached(&kit);
         if let Some(cal) = &saved {
             semester.set(semester_service::progress_from(cal, &kit, today));
-            set_planner(bunk_service::inputs_from(cal, &kit, today));
+            set_planner(&kit, bunk_service::inputs_from(cal, &kit, today));
         }
         spawn(async move {
             let latest = match semester_service::refresh(&kit, saved.as_ref()).await {
@@ -115,7 +118,7 @@ pub fn AttendanceScreen() -> Element {
                 semester_service::ensure_timetable(&kit).await;
             }
             semester.set(semester_service::progress_from(&cal, &kit, today));
-            set_planner(bunk_service::inputs_from(&cal, &kit, today));
+            set_planner(&kit, bunk_service::inputs_from(&cal, &kit, today));
         });
     });
 
@@ -243,6 +246,27 @@ pub fn AttendanceScreen() -> Element {
     let has_rows = !views.is_empty();
     let inputs = planner();
     let hours_now = inputs.map(|i| custom_hours().unwrap_or(i.timetable_hours));
+    // Per-course budgets over the whole semester (corrections included),
+    // using the hours shown on screen (OD preview applied) as "missed".
+    let course_plans = match (inputs, course_inputs.read().as_ref()) {
+        (Some(i), Some(ci)) if show_bunk() => {
+            let records: Vec<AttendanceRecord> = views
+                .iter()
+                .map(|v| AttendanceRecord {
+                    absent_hours: v.absent,
+                    ..v.record.clone()
+                })
+                .collect();
+            bunk_logic::course_plans(
+                &records,
+                &ci.entries,
+                &ci.labs_needing_day,
+                &bunk_logic::effective_days(&i.working, &correction()),
+                target,
+            )
+        }
+        _ => Vec::new(),
+    };
     let plan = inputs.zip(hours_now).and_then(|(i, h)| {
         bunk_logic::plan_for(
             &i,
@@ -327,6 +351,7 @@ pub fn AttendanceScreen() -> Element {
                         on_adjust: move |()| sheet.set(Some(PlannerSheet::Hours)),
                         on_recalibrate: move |()| sheet.set(Some(PlannerSheet::Recalibrate)),
                     }
+                    CourseBudgets { plans: course_plans, courses: views.clone() }
                 }
                 ViewModeToggle {
                     mode: mode(),
