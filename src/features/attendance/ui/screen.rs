@@ -2,7 +2,8 @@
 
 use dioxus::prelude::*;
 
-use super::absent_dates_sheet::AbsentDatesSheet;
+use super::absence_reason_sheet::{AbsenceReasonSheet, ReasonSave};
+use super::absent_dates_sheet::{hour_line, AbsentDatesSheet};
 use super::action_menu::ActionMenu;
 use super::banners::AttendanceBanners;
 use super::bunk_card::BunkCard;
@@ -10,6 +11,7 @@ use super::course_budgets::CourseBudgets;
 use super::course_list::CourseList;
 use super::course_streak_detail::CourseStreakDetail;
 use super::daily_hours_sheet::DailyHoursSheet;
+use super::day_card::day_label;
 use super::day_list::DayList;
 use super::lab_day_picker::LabDayPicker;
 use super::recalibrate_sheet::RecalibrateSheet;
@@ -25,7 +27,7 @@ use crate::features::attendance::model::{
     AttendanceRecord, DayRecord, EditMode, HourCell, HourOverride, LocalDate, Target, ViewMode,
 };
 use crate::features::attendance::overrides::logic as marks;
-use crate::features::attendance::overrides::model::{OverrideStore, ToggleOutcome};
+use crate::features::attendance::overrides::model::{HourKey, OverrideStore, ToggleOutcome};
 use crate::features::attendance::overrides::service as marks_service;
 use crate::features::attendance::semester_progress::model::SemesterProgress;
 use crate::features::attendance::semester_progress::service as semester_service;
@@ -82,6 +84,8 @@ pub fn AttendanceScreen() -> Element {
     let mut streak_for = use_signal(|| None::<String>);
     // Absent-dates sheet: course code it is open for.
     let mut absent_for = use_signal(|| None::<String>);
+    // Absence-reason sheet: the tapped absent hour (from the Absent-dates sheet).
+    let mut reason_hour = use_signal(|| None::<(LocalDate, HourCell)>);
     // Lab-day picker: course code of the tapped bunk-planner row.
     let mut lab_for = use_signal(|| None::<String>);
     let mut set_planner = move |kit: &sastrakit::Sastrakit, inputs: Option<PlannerInputs>| {
@@ -435,11 +439,49 @@ pub fn AttendanceScreen() -> Element {
             if let Some(course) = absent_for()
                 .and_then(|code| views.iter().find(|v| v.record.course_code == code).cloned())
             {
-                AbsentDatesSheet {
-                    course_code: course.record.course_code.clone(),
-                    course_name: course.record.course_title.clone().unwrap_or_else(|| course.record.course_code.clone()),
-                    days: shown_days(),
-                    on_close: move |()| absent_for.set(None),
+                if let Some((date, cell)) = reason_hour() {
+                    {
+                        let key = HourKey { date, period: cell.period };
+                        let name = course.record.course_title.clone().unwrap_or_else(|| course.record.course_code.clone());
+                        let store = overrides.read();
+                        rsx! {
+                            AbsenceReasonSheet {
+                                key: "{date:?}-{cell.period.0}",
+                                hour: key,
+                                heading: format!("{} · {} · {name}", day_label(date), hour_line(&cell)),
+                                current: marks::reason_for(&store, key).cloned(),
+                                tags: store.reason_tags.clone(),
+                                on_save: move |(key, reason, tags): ReasonSave| {
+                                    let Some(kit) = auth.kit() else {
+                                        return;
+                                    };
+                                    let before = overrides.peek().clone();
+                                    let mut next = before.clone();
+                                    marks::set_reason(&mut next, key, reason);
+                                    next.reason_tags = tags;
+                                    if next == before {
+                                        return;
+                                    }
+                                    overrides.set(next.clone());
+                                    if let Err(e) = marks_service::save(&kit, &next) {
+                                        log::warn!("attendance: could not save reason: {e}");
+                                        overrides.set(before);
+                                        toast.show("Couldn't save your reason. Try again.", Tone::Danger);
+                                    }
+                                },
+                                on_close: move |()| reason_hour.set(None),
+                            }
+                        }
+                    }
+                } else {
+                    AbsentDatesSheet {
+                        course_code: course.record.course_code.clone(),
+                        course_name: course.record.course_title.clone().unwrap_or_else(|| course.record.course_code.clone()),
+                        days: shown_days(),
+                        reasons: overrides.read().reasons.clone(),
+                        on_reason: move |hour| reason_hour.set(Some(hour)),
+                        on_close: move |()| absent_for.set(None),
+                    }
                 }
             }
             if let Some((code, name, raw_code, options)) = lab_for().and_then(|code| {
