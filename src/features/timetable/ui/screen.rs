@@ -9,7 +9,7 @@ use dioxus::prelude::*;
 
 use super::batch_sheet::BatchSheet;
 use super::day_tabs::DayTabs;
-use super::day_view::DayView;
+use super::day_view::{DayView, FriendWeek};
 use super::header::TimetableHeader;
 use super::now_banner::NowBanner;
 use super::states::{StaleBanner, TimetableEmpty, TimetableFailed, TimetableLoading};
@@ -194,6 +194,27 @@ fn DayContent() -> Element {
     let state = use_timetable_state();
     let week = use_week_schedule(state);
     let status = use_now_status(state);
+    // Friends' weeks for "free too" on free rows: saved timetables only,
+    // rebuilt when the shown week changes (not on every tab switch).
+    let friends = use_memo(move || -> Vec<FriendWeek> {
+        let bell = state.bell.read();
+        let calendar = state.calendar.read();
+        let week_start = *state.week_start.read();
+        let none = crate::features::timetable::model::UserEdits::default();
+        crate::features::friends::store::load()
+            .iter()
+            .map(|f| {
+                let tt = crate::features::friends::logic::to_timetable(f);
+                let mut week = crate::features::timetable::logic::build_week(
+                    &bell, &tt, &none, &calendar, week_start,
+                );
+                week.owner = crate::features::timetable::model::Owner::Friend {
+                    reg_no: f.reg_no.clone(),
+                };
+                (f.nickname.clone(), week)
+            })
+            .collect()
+    });
     let now = *state.now.read();
     let selected = *state.selected_day.read();
     let day: Option<DaySchedule> = week
@@ -225,7 +246,7 @@ fn DayContent() -> Element {
             }
         }
         if let Some(day) = day {
-            DayView { day, now }
+            DayView { day, now, friends: friends() }
         }
         // The "Pick your lab days" card returns with the lab-days sheet; a
         // button with nowhere to go would just stay on screen.
