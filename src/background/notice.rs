@@ -14,6 +14,8 @@ pub enum Channel {
     Classes,
     /// Exam reminders: the evening before and three days ahead.
     Exams,
+    /// Fee reminders: due within two days, or overdue.
+    Fees,
 }
 
 /// One notification. `id` is stable per kind, so a newer one replaces the older.
@@ -34,3 +36,5 @@ pub const TEST_ID: i32 = 1003;
 pub const CLASS_ALERT_ID: i32 = 1100;
 /// Exam reminders (`exam_alerts`).
 pub const EXAM_ID: i32 = 1200;
+/// Fee reminders (`features::fees::reminder`).
+pub const FEE_ID: i32 = 1300;

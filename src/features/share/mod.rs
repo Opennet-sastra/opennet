@@ -88,7 +88,8 @@ pub fn ShareScreen() -> Element {
                         }
                         if let Some(svg) = qr {
                             div {
-                                style: "align-self:center;width:232px;height:232px;padding:8px;background:#fff;border-radius:var(--radius-md)",
+                                class: "ui-qr",
+                                style: "--qr:232px",
                                 dangerous_inner_html: "{svg}",
                             }
                         }

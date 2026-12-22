@@ -1,0 +1,75 @@
+name: Database migrations
+
+# Applies new supabase/migrations/*.sql files to the hosted Supabase project.
+#
+#   pull request  -> test the migrations, then a dry run: lists what would be applied
+#   push to main  -> test, then apply (`supabase db push`)
+#   manual run    -> same as a push to main, from the chosen branch
+#
+# Needs one repository secret, SUPABASE_ACCESS_TOKEN (a personal access token
+# from supabase.com/dashboard/account/tokens). Without it (forks, the public
+# repo) every job here is skipped. See docs/migrations.md.
+
+on:
+  push:
+    branches: [main]
+    paths: ["supabase/migrations/**", ".github/workflows/migrations.yml"]
+  pull_request:
+    paths: ["supabase/migrations/**", ".github/workflows/migrations.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Never run two pushes at once, and never cancel one halfway.
+concurrency:
+  group: supabase-migrations
+  cancel-in-progress: false
+
+env:
+  SUPABASE_PROJECT_REF: bxvjxstnsjuizsieqeuu
+
+jobs:
+  migrate:
+    name: ${{ github.event_name == 'pull_request' && 'dry run' || 'apply' }}
+    runs-on: ${{ github.repository == 'megabyte44/opennet-dev' && 'opennet-box' || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      # Only used if the CLI's temporary login role fails; leave unset normally.
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+    steps:
+      - name: Skip without the Supabase token
+        if: env.SUPABASE_ACCESS_TOKEN == ''
+        run: echo "::notice::SUPABASE_ACCESS_TOKEN is not set; skipping migrations."
+
+      - uses: actions/checkout@v4
+        if: env.SUPABASE_ACCESS_TOKEN != ''
+
+      # The friends migrations run on an in-memory Postgres first, so a broken
+      # file fails here instead of half-way through the real database.
+      - uses: actions/setup-node@v4
+        if: env.SUPABASE_ACCESS_TOKEN != ''
+        with:
+          node-version: 22
+      - name: Test migrations (PGlite)
+        if: env.SUPABASE_ACCESS_TOKEN != ''
+        working-directory: supabase/tests
+        run: npm ci && npm test
+
+      - uses: supabase/setup-cli@v3
+        if: env.SUPABASE_ACCESS_TOKEN != ''
+        with:
+          version: latest
+
+      - name: Migrations, local vs hosted
+        if: env.SUPABASE_ACCESS_TOKEN != ''
+        run: supabase migration list --remote="$SUPABASE_PROJECT_REF"
+
+      - name: Dry run
+        if: env.SUPABASE_ACCESS_TOKEN != ''
+        run: supabase db push --dry-run --remote="$SUPABASE_PROJECT_REF"
+
+      - name: Apply
+        if: env.SUPABASE_ACCESS_TOKEN != '' && github.event_name != 'pull_request'
+        run: supabase db push --yes --remote="$SUPABASE_PROJECT_REF"

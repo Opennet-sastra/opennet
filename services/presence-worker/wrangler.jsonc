@@ -1,0 +1,23 @@
+// The opennet friends service on Cloudflare Workers (friends, requests and
+// campus spots on MongoDB). See README.md.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "opennet-presence",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  // One Durable Object holds the MongoDB connection (a plain Worker would
+  // open a new TCP + TLS connection per request) and the rate limits.
+  "durable_objects": {
+    "bindings": [{ "name": "PRESENCE", "class_name": "Presence" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Presence"] }],
+  "vars": {
+    // Public: the project URL. Tokens are checked against its JWKS.
+    "SUPABASE_URL": "https://bxvjxstnsjuizsieqeuu.supabase.co",
+    "PRESENCE_DB": "opennet"
+  },
+  // Secrets (wrangler secret put): MONGODB_URI (required),
+  // SUPABASE_JWT_SECRET (optional: legacy HS256 tokens, and local tests).
+  "observability": { "enabled": true }
+}

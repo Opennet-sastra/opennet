@@ -89,12 +89,12 @@ pub fn TopBar(
 
 pub(crate) const CSS: &str = ".ui-topbar{display:flex;flex-direction:column;gap:var(--space-xs);padding:var(--space-sm) max(var(--space-lg),var(--safe-right)) var(--space-xs) max(var(--space-lg),var(--safe-left));background:var(--c-bg)}\
 .ui-topbar--detail{padding-left:max(var(--space-md),var(--safe-left));padding-right:max(var(--space-md),var(--safe-right))}\
-.ui-topbar__row{display:flex;align-items:center;gap:var(--space-sm);min-height:48px}\
+.ui-topbar__row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-sm);min-height:48px}\
 .ui-topbar__leading{flex:none;display:flex;align-items:center}\
-.ui-topbar__titles{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center}\
+.ui-topbar__titles{flex:1 1 7em;min-width:0;display:flex;flex-direction:column;justify-content:center}\
 .ui-topbar__title{margin:0;font-size:var(--fs-xl);font-weight:700;line-height:1.2;letter-spacing:-0.01em;color:var(--c-text);overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}\
 .ui-topbar--detail .ui-topbar__title{font-size:var(--fs-lg);font-weight:600;white-space:nowrap;display:block}\
 .ui-topbar__subtitle{margin:0;font-size:var(--fs-sm);line-height:1.3;color:var(--c-text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\
 .ui-topbar>.ui-topbar__subtitle{margin-top:calc(-1 * var(--space-xs))}\
-.ui-topbar__actions{flex:none;display:flex;align-items:center;gap:var(--space-sm)}\
+.ui-topbar__actions{flex:none;max-width:100%;margin-left:auto;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:var(--space-sm)}@media (max-width:360px){.ui-topbar__actions{gap:var(--space-xs)}.ui-topbar .ui-btn.ui-btn--icon{width:44px;height:44px;min-width:44px}}\
 .ui-topbar .ui-btn.ui-btn--icon{width:48px;height:48px;min-width:48px;padding:0;border-radius:var(--radius-full);background:var(--c-surface);color:var(--c-text);border:0}";

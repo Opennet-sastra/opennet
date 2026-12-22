@@ -3,14 +3,14 @@
 mod arrears_notice;
 mod calculator;
 mod calculator_row;
-mod combination_table;
-mod grade_distribution;
-mod hero;
+pub(crate) mod combination_table;
+pub(crate) mod grade_distribution;
+pub(crate) mod hero;
 mod planner;
 mod screen;
 mod semester_sheet;
-mod semester_timeline;
-mod sgpa_trend;
+pub(crate) mod semester_timeline;
+pub(crate) mod sgpa_trend;
 
 pub use screen::CgpaScreen;
 

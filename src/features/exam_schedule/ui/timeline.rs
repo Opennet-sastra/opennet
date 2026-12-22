@@ -156,13 +156,13 @@ fn ExamItem(row: ExamRow) -> Element {
 
 /// Styles for the hero and the timeline (injected once by the screen).
 pub const CSS: &str = "\
-.ex-hero{display:flex;align-items:center;gap:var(--space-lg);padding:var(--space-lg) var(--space-xl);border-radius:var(--radius-lg);background:var(--c-primary-tint);color:var(--c-text)}\
+.ex-hero{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-md) var(--space-lg);padding:var(--space-lg) var(--space-xl);border-radius:var(--radius-lg);background:var(--c-primary-tint);color:var(--c-text)}\
 .ex-hero--today{background:var(--c-primary);color:var(--c-on-primary)}\
 .ex-hero__count{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:76px;flex:none}\
-.ex-hero__figure{font-size:44px;font-weight:800;line-height:1;color:var(--c-primary);font-variant-numeric:tabular-nums}\
+.ex-hero__figure{font-size:44px;font-weight:800;line-height:1.1;color:var(--c-primary);font-variant-numeric:tabular-nums}\
 .ex-hero--today .ex-hero__figure{font-size:26px;color:inherit}\
 .ex-hero__unit{font-size:var(--fs-sm);font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--c-text-secondary);margin-top:2px}\
-.ex-hero__body{display:flex;flex-direction:column;gap:var(--space-sm);min-width:0;flex:1;border-left:1px solid var(--c-border);padding-left:var(--space-lg)}\
+.ex-hero__body{display:flex;flex-direction:column;gap:var(--space-sm);min-width:0;flex:1 1 10em;border-left:1px solid var(--c-border);padding-left:var(--space-lg)}\
 .ex-hero--today .ex-hero__body{border-left-color:color-mix(in srgb,currentColor 35%,transparent)}\
 .ex-hero__eyebrow{font-size:var(--fs-xs);font-weight:700;text-transform:uppercase;letter-spacing:.08em;opacity:.75}\
 .ex-hero__exam{display:flex;flex-direction:column;gap:2px;min-width:0}\

@@ -31,7 +31,7 @@ use super::theme::css::theme_css;
 pub(crate) const BASE_CSS: &str = "*,*::before,*::after{box-sizing:border-box}\
 :root{--ease-out:cubic-bezier(.05,.7,.1,1);--ease-std:cubic-bezier(.2,0,0,1);--ease-in:cubic-bezier(.3,0,.8,.15);--safe-top:env(safe-area-inset-top,0px);--safe-right:env(safe-area-inset-right,0px);--safe-bottom:env(safe-area-inset-bottom,0px);--safe-left:env(safe-area-inset-left,0px)}\
 html,body{margin:0;padding:0;height:100%;overflow:hidden;overscroll-behavior:none;background:var(--c-bg)}\
-body{font-family:'Urbanist',system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',sans-serif;font-size:var(--fs-md);line-height:1.45;color:var(--c-text);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;-webkit-text-size-adjust:100%;text-size-adjust:100%;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;touch-action:manipulation;user-select:none;-webkit-user-select:none;font-variant-numeric:tabular-nums}\
+body{font-family:'Urbanist',system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',sans-serif;font-size:var(--fs-md);line-height:1.45;color:var(--c-text);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;-webkit-text-size-adjust:100%;text-size-adjust:100%;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;touch-action:manipulation;user-select:none;-webkit-user-select:none;font-variant-numeric:tabular-nums;overflow-wrap:break-word}\
 #main{height:100%}\
 .ui-theme{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--c-bg);color:var(--c-text);transition:background-color 200ms ease,color 200ms ease}\
 h1,h2,h3,h4,p{margin:0}\
@@ -49,6 +49,7 @@ img,svg{display:block}\
 /// Every component stylesheet, in a stable order (base and theme first).
 const PARTS: &[&str] = &[
     BASE_CSS,
+    FIT_CSS,
     // primitives
     text::CSS,
     icon::CSS,
@@ -132,9 +133,49 @@ pub fn full_stylesheet() -> String {
     STYLESHEET.clone()
 }
 
-/// Injects the stylesheet once (built on first use) as a `style` element.
+/// Shrinks the text of every `.ui-fit` element (one line, `white-space:nowrap`)
+/// until it fits its box, by setting `--fit` (a font-size multiplier, 0.5–1).
+/// Re-runs on DOM changes, window and box resizes (ResizeObserver on each
+/// element's parent: a grid gaining a column), and font loads. CSS alone can't do this:
+/// Android's font-size setting (WebView textZoom) scales text but not boxes,
+/// so only a measurement knows whether a number like ₹12,34,567 fits.
+pub(crate) const FIT_JS: &str = "(function(){if(window.__uiFit)return;window.__uiFit=1;\
+var fit=function(el){el.style.removeProperty('--fit');var w=el.clientWidth;if(!w)return;var s=el.scrollWidth;\
+if(s>w+1){el.style.setProperty('--fit',Math.max(0.5,w/s*0.97).toFixed(3));}};\
+var q=0,seen=new WeakSet(),ro=window.ResizeObserver?new ResizeObserver(function(){sched();}):null;\
+var run=function(){q=0;document.querySelectorAll('.ui-fit').forEach(function(el){\
+if(ro&&!seen.has(el)){seen.add(el);ro.observe(el.parentElement||el);}fit(el);});};\
+var sched=function(){if(!q)q=requestAnimationFrame(run);};\
+new MutationObserver(sched).observe(document.documentElement,{subtree:true,childList:true,characterData:true});\
+window.addEventListener('resize',sched);if(document.fonts)document.fonts.ready.then(sched);sched();})();";
+
+/// Keeps the focused text field visible when the keyboard opens: the window
+/// shrinks (Android `adjustResize`), then the field is scrolled to the middle
+/// of what is left. Runs on focus and on resizes while a field has focus.
+pub(crate) const FIELD_JS: &str = "(function(){if(window.__uiField)return;window.__uiField=1;\
+var t=0;var show=function(){clearTimeout(t);t=setTimeout(function(){var el=document.activeElement;\
+if(el&&el.matches&&el.matches('input,textarea,select')){el.scrollIntoView({block:'center',inline:'nearest'});}},120);};\
+document.addEventListener('focusin',function(e){if(e.target.matches&&e.target.matches('input,textarea,select'))show();});\
+window.addEventListener('resize',show);})();";
+
+/// `.ui-qr`: a white square for a QR code SVG, `--qr` wide at most and never
+/// wider than its column (the SVG scales to it).
+/// `.ui-fit`: one line, font-size scaled by `--fit` (see `FIT_JS`); cut with
+/// an ellipsis only if even half size doesn't fit. No transitions: with
+/// reduced motion every property gets a 1ms one (below), and the fitter would
+/// measure the old size mid-transition.
+const FIT_CSS: &str = ".ui-qr{align-self:center;width:min(var(--qr,240px),100%);aspect-ratio:1;padding:8px;background:#fff;border-radius:var(--radius-md)}.ui-qr>svg{width:100%;height:100%}.ui-fit{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.ui-fit,.ui-fit *,.ui-fit ::before{transition:none!important}";
+
+/// Injects the stylesheet once (built on first use) as a `style` element,
+/// and starts the `.ui-fit` text fitter.
 #[component]
 pub fn GlobalStyles() -> Element {
+    // After the first mount, so the webview's document is ready; both
+    // scripts guard against running twice.
+    use_effect(|| {
+        let _ = document::eval(FIT_JS);
+        let _ = document::eval(FIELD_JS);
+    });
     rsx! {
         style { dangerous_inner_html: STYLESHEET.as_str() }
     }

@@ -4,8 +4,8 @@ use super::super::model::SectionSpec;
 use super::super::state::SettingsState;
 use super::row::SettingRow;
 use crate::features::app_update::UpdatesRows;
-use crate::features::campus_map::live;
 use crate::features::campus_map::ui::sim_sheet::{set_simulator_enabled, simulator_enabled};
+use crate::features::campus_map::{live, presence_server};
 use crate::ui::primitives::{Card, IconName, ListRow, Section, Switch, TextField};
 
 /// App: update rows, then the spec's developer rows (sync status,
@@ -16,7 +16,9 @@ use crate::ui::primitives::{Card, IconName, ListRow, Section, Switch, TextField}
 pub fn AppSection(spec: SectionSpec, state: SettingsState) -> Element {
     let mut developer = use_signal(|| false);
     let mut simulator = use_signal(simulator_enabled);
+    let mut samples = use_signal(crate::background::widget_samples_enabled);
     let mut live_url = use_signal(live::saved_text);
+    let mut presence_url = use_signal(presence_server::saved_text);
     rsx! {
         Section { title: spec.title,
             Card { padded: false,
@@ -24,7 +26,7 @@ pub fn AppSection(spec: SectionSpec, state: SettingsState) -> Element {
                 if crate::core::channel::DEVELOPER_TOOLS {
                 ListRow {
                     title: "Developer tools",
-                    subtitle: "Sync status, notification tests, location simulator",
+                    subtitle: "Sync status, notification tests, location simulator, widget samples",
                     leading: IconName::Settings,
                     value: if developer() { "Hide" } else { "Show" },
                     chevron: false,
@@ -50,6 +52,22 @@ pub fn AppSection(spec: SectionSpec, state: SettingsState) -> Element {
                             }
                         },
                     }
+                    ListRow {
+                        title: "Sample data in home widgets",
+                        subtitle: "Made-up attendance, classes and menu, to try the widgets",
+                        leading: IconName::Grid,
+                        chevron: false,
+                        trailing: rsx! {
+                            Switch {
+                                checked: samples(),
+                                label: "Sample data in home widgets",
+                                onchange: move |on: bool| {
+                                    samples.set(on);
+                                    crate::background::set_widget_samples_enabled(on);
+                                },
+                            }
+                        },
+                    }
                 }
                 }
             }
@@ -65,6 +83,24 @@ pub fn AppSection(spec: SectionSpec, state: SettingsState) -> Element {
                         oninput: move |v: String| {
                             live::set_url(&v);
                             live_url.set(v);
+                        },
+                    }
+                    TextField {
+                        label: "Presence server URL",
+                        value: presence_url(),
+                        placeholder: presence_server::built_in().unwrap_or_else(|| "https://…".to_string()),
+                        error: (!presence_url().trim().is_empty()
+                            && !presence_url().trim().eq_ignore_ascii_case("off")
+                            && live::normalize(&presence_url()).is_none())
+                            .then(|| "Must start with https://, or be off".to_string()),
+                        helper: if presence_server::built_in().is_some() {
+                            "Experiment: friends' places on the map go through the MongoDB presence service shown above (built into this build). Type off to use Supabase, or another URL. Friends must use the same server to see each other."
+                        } else {
+                            "Experiment: friends' places on the map go through this MongoDB presence service instead of Supabase. Friends must use it too to see each other. Leave empty to use Supabase."
+                        },
+                        oninput: move |v: String| {
+                            presence_server::set_url(&v);
+                            presence_url.set(v);
                         },
                     }
                 }

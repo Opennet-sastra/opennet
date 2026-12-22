@@ -21,6 +21,40 @@ fn when(unix: i64) -> String {
     )
 }
 
+/// Fees due within two days or overdue (`fees::reminder`): Danger when
+/// overdue, else Warning. `link`: adds a "View fees" action (Home).
+#[component]
+pub fn FeeReminderBanner(#[props(default)] link: bool) -> Element {
+    let (state, _) = use_fees();
+    let reminder = state.snapshot.read().as_ref().and_then(|s| {
+        crate::features::fees::reminder::reminder(s, crate::features::fees::service::today_ist())
+    });
+    let Some(r) = reminder else {
+        return rsx! {};
+    };
+    let message = format!("{}. {}", r.title, r.body);
+    let tone = if r.overdue {
+        Tone::Danger
+    } else {
+        Tone::Warning
+    };
+    rsx! {
+        if link {
+            Banner {
+                tone,
+                icon: IconName::Alert,
+                message,
+                action_label: "View fees",
+                on_action: move |()| {
+                    navigator().push(Route::Fees {});
+                },
+            }
+        } else {
+            Banner { tone, icon: IconName::Alert, message }
+        }
+    }
+}
+
 /// Banner per condition: NotSupportedYet (Info), SessionExpired (Danger,
 /// "Log in"), Offline/Parse with cache shown (Warning, "Showing data from
 /// <time>"), any Processing demand (Info, "Payment being verified").

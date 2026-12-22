@@ -1,5 +1,5 @@
-//! About opennet: what the app is for, what it promises, what is coming next,
-//! how to build with us and why it exists, plus a link to the official website.
+//! About opennet, written to be skimmed: a one-line pitch, five promises
+//! (headline + one line each), what is inside, what is next, and links.
 //! Static copy only; edit the constants below to change the text. Tapping the
 //! version twice shows how many students have signed in so far (Supabase
 //! `user_count`, a count of profiles; nothing else leaves the server).
@@ -7,6 +7,7 @@
 use dioxus::prelude::*;
 
 use crate::core::supabase::{http, SupabaseConfig};
+use crate::features::app_update::RELEASE_MONTHS;
 use crate::ui::layout::{Screen, TopBar};
 use crate::ui::theme::Space;
 use crate::ui::{Button, ButtonVariant, Card, Icon, IconName, Section, Stack, Text, TextVariant};
@@ -17,36 +18,71 @@ pub const WEBSITE_URL: &str = "https://opennet.punith.tech";
 /// Source code and releases.
 pub const SOURCE_URL: &str = "https://github.com/Opennet-sastra/opennet";
 
-const TAGLINE: &str = "Built by the Opennet-sastra community, for SASTRA students.";
+const TAGLINE: &str = "Your SASTRA portal in one fast app. Free, open source, made by students.";
 
-const FOCUS: &[&str] = &[
-    "Your portal in one fast app: attendance, internal marks, grades and CGPA, exam schedule, fees and hostel.",
-    "Daily campus life: timetable, mess menu, academic calendar, updates and the faculty directory.",
-    "Built for students, not for anyone else's sake. It is a project we do for ourselves and for you.",
+/// One promise: a short headline and one line under it. Kept short on
+/// purpose: students skim, so each point must read in a glance.
+#[derive(PartialEq)]
+struct Fact {
+    icon: IconName,
+    title: &'static str,
+    line: &'static str,
+}
+
+const PROMISES: &[Fact] = &[
+    Fact {
+        icon: IconName::Check,
+        title: "Your marks stay on your phone",
+        line: "Attendance, marks, grades and timetable are never sent to us.",
+    },
+    Fact {
+        icon: IconName::User,
+        title: "Your password goes only to SASTRA",
+        line: "You log in to the real portal. We never see it.",
+    },
+    Fact {
+        icon: IconName::Map,
+        title: "Only friends you add see you on the map",
+        line: "They see the 30 m square you are in, never your exact spot. Turn on ghost mode to hide.",
+    },
+    Fact {
+        icon: IconName::Bell,
+        title: "No spam",
+        line: "You only get the reminders you turn on.",
+    },
+    Fact {
+        icon: IconName::Calendar,
+        title: "Fixes first",
+        line: "If attendance or the calendar is wrong, we fix that before building anything new.",
+    },
 ];
 
-const PROMISES: &[&str] = &[
-    "Stable versions only. No constant updates, no half-finished features pushed to you.",
-    "No constant push notifications. The app speaks when you open it.",
-    "Calendar and attendance come first: if something there is wrong, we fix it before building anything new.",
-    "Your portal data (attendance, marks, grades, timetable) stays on your phone. We have no server that receives it and no database that stores it; everything runs on your mobile.",
-    "Your password only ever goes to SASTRA's own portal.",
-    "We don't track or spy on your location. When you share with friends, only a campus zone id (like \"library\") is sent, never GPS coordinates. Only friends you accept can see it, and they stop seeing it after 30 minutes without an update.",
+const WHATS_IN: &[Fact] = &[
+    Fact {
+        icon: IconName::Chart,
+        title: "Portal",
+        line: "Attendance, marks, CGPA, exams, fees, hostel.",
+    },
+    Fact {
+        icon: IconName::Clock,
+        title: "Daily",
+        line: "Timetable, mess menu, calendar, updates, faculty.",
+    },
+    Fact {
+        icon: IconName::Users,
+        title: "Friends",
+        line: "Scan each other's QR once: see them on the map and when you are both free.",
+    },
 ];
 
-const FUTURE: &[&str] = &[
-    "Friends on the campus map, with privacy controls.",
-    "Syllabus for every course, offline.",
-    "More of campus life, added only when it is stable.",
-];
+/// What comes next: the release rhythm, and that reports shape it.
+const NEXT: &str = "Each new version brings the fixes and ideas students report.";
 
-const BUILD_WITH_US: &[&str] = &[
-    "We are not a competition. The code is open so everyone can use it, learn from it and build on it.",
-    "Interested students can fork our GitHub repository, add new features and ship their own app.",
-    "Or build with us: join the Opennet-sastra community and open a pull request. We'll ship your work in the public app and you get to showcase your talent.",
-];
+/// Credits for the campus map's data (its licences ask for them; the map
+/// itself shows no credit button).
+const MAP_CREDITS: &str = "Map data © OpenStreetMap contributors (ODbL). Buildings: Overture Maps Foundation (ODbL), incl. Google Open Buildings and Microsoft Building Footprints. Trees: contains modified Copernicus Sentinel data.";
 
-const WHY: &str = "Other apps store your data on their servers. We don't. We want to be the reliable option: software that just works and keeps your data with you. We don't push anyone to use our app; we simply offer it, and whoever wants to use it can.";
+const HELP: &str = "Found a bug or have an idea? More → Report a problem. The code is open too: build it yourself and send a pull request on GitHub.";
 
 /// Two taps on the version this close together (ms) count as a double tap.
 const DOUBLE_TAP_MS: i64 = 600;
@@ -150,65 +186,65 @@ pub fn AboutScreen() -> Element {
                         }
                     }
                 }
-                Points { title: "What this app is", icon: IconName::Grid, points: FOCUS }
-                Points { title: "Our promises", icon: IconName::Check, points: PROMISES }
-                Points { title: "Future plans", icon: IconName::Compass, points: FUTURE }
-                Points { title: "Build with us", icon: IconName::Users, points: BUILD_WITH_US }
-                Section { title: "Why we built it",
-                    Card {
-                        Text { variant: TextVariant::Body, "{WHY}" }
+                Facts { title: "Our promises", facts: PROMISES }
+                Facts { title: "What's inside", facts: WHATS_IN }
+                Card {
+                    Stack { gap: Space::Sm,
+                        Text { variant: TextVariant::Body, "{RELEASE_MONTHS}" }
+                        Text { variant: TextVariant::Body, "{NEXT}" }
+                        Text { variant: TextVariant::Caption, muted: true, "{HELP}" }
                     }
                 }
-                Button {
-                    label: "Visit the official website",
-                    icon: IconName::Compass,
-                    variant: ButtonVariant::Primary,
-                    full_width: true,
-                    onclick: move |_| {
-                        if let Err(e) = webbrowser::open(WEBSITE_URL) {
-                            log::warn!("about: cannot open the website: {e}");
-                        }
-                    },
+                Stack { gap: Space::Sm,
+                    Button {
+                        label: "Visit the website",
+                        icon: IconName::Compass,
+                        variant: ButtonVariant::Primary,
+                        full_width: true,
+                        onclick: move |_| {
+                            if let Err(e) = webbrowser::open(WEBSITE_URL) {
+                                log::warn!("about: cannot open the website: {e}");
+                            }
+                        },
+                    }
+                    Button {
+                        label: "Code on GitHub",
+                        icon: IconName::Book,
+                        variant: ButtonVariant::Ghost,
+                        full_width: true,
+                        onclick: move |_| {
+                            if let Err(e) = webbrowser::open(SOURCE_URL) {
+                                log::warn!("about: cannot open the source page: {e}");
+                            }
+                        },
+                    }
                 }
-                Text { variant: TextVariant::Caption, muted: true, "{WEBSITE_URL}" }
-                Button {
-                    label: "Share opennet with friends",
-                    icon: IconName::Users,
-                    variant: ButtonVariant::Secondary,
-                    full_width: true,
-                    onclick: move |_| { navigator().push(crate::ui::layout::Route::Share {}); },
-                }
-                Button {
-                    label: "Source code on GitHub",
-                    icon: IconName::Book,
-                    variant: ButtonVariant::Ghost,
-                    full_width: true,
-                    onclick: move |_| {
-                        if let Err(e) = webbrowser::open(SOURCE_URL) {
-                            log::warn!("about: cannot open the source page: {e}");
-                        }
-                    },
-                }
+                Text { variant: TextVariant::Caption, muted: true, "{MAP_CREDITS}" }
             }
         }
     }
 }
 
-/// A titled card with one row per point, each led by the section's icon.
+/// A titled card of facts: icon, bold headline, one muted line.
 #[component]
-fn Points(title: String, icon: IconName, points: &'static [&'static str]) -> Element {
+fn Facts(title: String, facts: &'static [Fact]) -> Element {
     rsx! {
         Section { title,
             Card {
                 Stack { gap: Space::Md,
-                    for (i, point) in points.iter().enumerate() {
+                    for fact in facts.iter() {
                         div {
-                            key: "{i}",
+                            key: "{fact.title}",
                             style: "display:flex;gap:12px;align-items:flex-start",
                             span { style: "flex:none;color:var(--c-primary);margin-top:2px",
-                                Icon { name: icon, size: 18 }
+                                Icon { name: fact.icon, size: 20 }
                             }
-                            Text { variant: TextVariant::Body, "{point}" }
+                            div { style: "display:flex;flex-direction:column;gap:2px;min-width:0",
+                                span { style: "font-weight:600",
+                                    Text { variant: TextVariant::Body, "{fact.title}" }
+                                }
+                                Text { variant: TextVariant::Caption, muted: true, "{fact.line}" }
+                            }
                         }
                     }
                 }

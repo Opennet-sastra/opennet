@@ -59,7 +59,7 @@ pub fn SummaryCard(
         Card {
             Stack { gap: Space::Lg,
                 Stack { axis: Axis::Horizontal, gap: Space::Md, align: Align::Between,
-                    Stack { axis: Axis::Horizontal, gap: Space::Lg, align: Align::Center,
+                    Stack { axis: Axis::Horizontal, gap: Space::Lg, align: Align::Center, wrap: true,
                         ProgressRing { value: pct, size: 96, tone,
                             // Two decimals need a smaller figure to fit inside the ring.
                             span { style: "font-size:0.72em", "{logic::percent_text(summary.percent)}" }

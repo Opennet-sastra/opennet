@@ -370,8 +370,10 @@ pause_s)` points and its `expected` zone names; the tests pick it up.
 
 ## Licences and attribution
 
-- Map data © OpenStreetMap contributors, **ODbL 1.0**. The attribution is
-  shown in the map's (compact) attribution control.
+- Map data © OpenStreetMap contributors, **ODbL 1.0**. The credits are shown
+  in About opennet (`MAP_CREDITS` in `src/features/about/mod.rs`) and the
+  README; the map has no attribution control. Keep `MAP_CREDITS` in step with
+  the geojson's `attribution` string.
 - Tree canopy: derived from Copernicus Sentinel-2 imagery ("contains modified
   Copernicus Sentinel data"), credited in the attribution string.
 - Detected building footprints: Overture Maps Foundation (**ODbL**), derived

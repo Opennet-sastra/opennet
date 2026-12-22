@@ -76,6 +76,8 @@ pub struct BackgroundPrefs {
     pub daily_summary: bool,
     /// Exam reminders, checked in the same evening job (`exam_alerts`).
     pub exam_reminders: bool,
+    /// Fee reminders (due within two days or overdue), same evening job.
+    pub fee_reminders: bool,
     /// Share your campus zone with friends while the app is closed.
     pub campus_presence: bool,
     /// Random per phone, picked once (see [`load`]): spreads the alarm times.
@@ -89,6 +91,7 @@ impl Default for BackgroundPrefs {
             rollcall: None,
             daily_summary: true,
             exam_reminders: true,
+            fee_reminders: true,
             campus_presence: false,
             seed: None,
         }
@@ -100,7 +103,7 @@ impl Default for BackgroundPrefs {
 pub struct Schedule {
     /// Alarms that run the roll-call job.
     pub rollcall: Vec<u16>,
-    /// Alarm that runs the evening job: the daily summary and exam reminders.
+    /// Alarm that runs the evening job: the daily summary, exam and fee reminders.
     pub daily: Option<u16>,
     /// Alarms that run the class-alert job (see `class_alerts`); each alarm
     /// hands its minute to the job.
@@ -136,7 +139,7 @@ impl BackgroundPrefs {
                     .collect(),
                 None => Vec::new(),
             },
-            daily: (self.daily_summary || self.exam_reminders)
+            daily: (self.daily_summary || self.exam_reminders || self.fee_reminders)
                 .then_some(DAILY_FROM + (seed / 15) % (DAILY_SPREAD_MIN + 1)),
             geofence: (self.campus_presence && signed_in_friends).then(campus::geofence),
             class_alerts: Vec::new(),
@@ -145,7 +148,7 @@ impl BackgroundPrefs {
 
     /// Whether any choice needs the notification permission.
     pub fn wants_notifications(self) -> bool {
-        self.rollcall.is_some() || self.daily_summary || self.exam_reminders
+        self.rollcall.is_some() || self.daily_summary || self.exam_reminders || self.fee_reminders
     }
 }
 
@@ -387,6 +390,7 @@ mod tests {
         assert_eq!(p.rollcall, Some(RollCall::Girls));
         assert!(p.daily_summary);
         assert!(p.exam_reminders);
+        assert!(p.fee_reminders);
     }
 
     #[test]
@@ -398,6 +402,7 @@ mod tests {
         assert!(only_exams.schedule(false).daily.is_some());
         let neither = BackgroundPrefs {
             exam_reminders: false,
+            fee_reminders: false,
             ..only_exams
         };
         assert_eq!(neither.schedule(false).daily, None);

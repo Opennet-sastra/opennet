@@ -62,14 +62,16 @@ pub enum Route {
         Calendar {},
         #[route("/friends")]
         Friends {},
-        #[route("/map/friends")]
-        MapFriends {},
+        #[route("/timetable/friends")]
+        TimetableFriends {},
         #[route("/settings")]
         Settings {},
         #[route("/about")]
         About {},
         #[route("/share")]
         Share {},
+        #[route("/feedback")]
+        Feedback {},
         #[route("/settings/sync-status")]
         SyncStatus {},
     #[end_layout]
@@ -95,9 +97,9 @@ impl Route {
         match self {
             Self::Welcome {} | Self::Login {} | Self::NotFound { .. } => None,
             Self::Home {} => Some(AppTab::Home),
-            Self::Timetable {} => Some(AppTab::Timetable),
+            Self::Timetable {} | Self::TimetableFriends {} => Some(AppTab::Timetable),
             Self::Attendance {} | Self::Hostel {} => Some(AppTab::Attendance),
-            Self::CampusMap {} | Self::MapFriends {} => Some(AppTab::Map),
+            Self::CampusMap {} => Some(AppTab::Map),
             Self::More {}
             | Self::Marks {}
             | Self::Grades {}
@@ -114,6 +116,7 @@ impl Route {
             | Self::Settings {}
             | Self::About {}
             | Self::Share {}
+            | Self::Feedback {}
             | Self::SyncStatus {} => Some(AppTab::More),
         }
     }

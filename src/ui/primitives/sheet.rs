@@ -288,7 +288,7 @@ fn swipe_js(id: &str) -> String {
 pub(crate) const CSS: &str = ".ui-sheet__scrim{position:fixed;inset:0;z-index:100;display:flex;background:var(--c-scrim);animation:ui-sheet-fade 330ms var(--ease-std)}\
 .ui-sheet__scrim--closing{pointer-events:none;animation:ui-sheet-fade-out 300ms var(--ease-in) forwards}\
 .ui-sheet{position:relative;outline:none;display:flex;flex-direction:column;background:var(--c-surface);color:var(--c-text);max-height:calc(100% - var(--safe-top) - 24px);min-width:0}\
-.ui-sheet--bottom{align-self:flex-end;width:100%;border-radius:var(--radius-lg) var(--radius-lg) 0 0;padding-bottom:var(--safe-bottom);animation:ui-sheet-up 630ms var(--ease-out);animation-timing-function:linear(0,.06 2%,.24 6%,.5 12%,.75 20%,.92 30%,1.015 42%,1.02 50%,1.006 65%,1)}\
+.ui-sheet--bottom{align-self:flex-end;width:100%;max-width:var(--m-content-max-w);margin:0 auto;border-radius:var(--radius-lg) var(--radius-lg) 0 0;padding-bottom:var(--safe-bottom);animation:ui-sheet-up 630ms var(--ease-out);animation-timing-function:linear(0,.06 2%,.24 6%,.5 12%,.75 20%,.92 30%,1.015 42%,1.02 50%,1.006 65%,1)}\
 .ui-sheet--bottom::after{content:'';position:absolute;left:0;right:0;top:100%;height:48px;background:inherit}\
 .ui-sheet__handle{flex:none;width:var(--m-sheet-handle-w);height:4px;border-radius:2px;background:var(--c-border);margin:10px auto 0}\
 .ui-sheet__dismiss{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}\

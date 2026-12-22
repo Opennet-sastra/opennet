@@ -53,7 +53,7 @@ pub fn NotificationsSection(spec: SectionSpec, state: SettingsState) -> Element 
         _ => "Needs hostel and gender: Account → Hostel, gender & date of birth".to_owned(),
     };
     let presence_note = if account.signed_in() {
-        "Friends see your building, even with the app closed"
+        "Friends see your 30 m spot on campus, even with the app closed (a notification shows while you are on campus)"
     } else {
         "Sign in with Google (Account, above) first"
     };
@@ -95,6 +95,18 @@ pub fn NotificationsSection(spec: SectionSpec, state: SettingsState) -> Element 
                             checked: current.exam_reminders,
                             label: "Exam reminders",
                             onchange: move |v: bool| update(&|p| p.exam_reminders = v),
+                        }
+                    },
+                }
+                ListRow {
+                    title: "Fee reminders",
+                    subtitle: "In the evening when a fee is due within 2 days or overdue",
+                    leading: IconName::Alert,
+                    trailing: rsx! {
+                        Switch {
+                            checked: current.fee_reminders,
+                            label: "Fee reminders",
+                            onchange: move |v: bool| update(&|p| p.fee_reminders = v),
                         }
                     },
                 }

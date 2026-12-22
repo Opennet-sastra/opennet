@@ -1,0 +1,12 @@
+{
+  "name": "opennet-ui-check",
+  "private": true,
+  "type": "module",
+  "description": "Layout check: renders the UI gallery in Chromium at phone widths and Android font sizes.",
+  "scripts": {
+    "check": "cd ../.. && cargo test ui_gallery -- --ignored && node tools/ui-check/check.mjs"
+  },
+  "dependencies": {
+    "puppeteer-core": "^26.3.0"
+  }
+}

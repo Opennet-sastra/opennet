@@ -42,6 +42,11 @@ captcha is solved on your phone) and keeps your data on your device.
 The app tells you when an update is out. On Android, allow installing from
 your browser or file manager the first time.
 
+**Release schedule:** new versions come out four times a year, in
+**December, April, July and September**, with the fixes and ideas collected
+since the last one. Found a problem? Use **More → Report a problem** in the app
+(no GitHub account needed), or open an issue here.
+
 **Had opennet 1.0 on Android?** From 1.1 it is a new Android package, so it
 can't update in place. Your old app updates once more to a notice that links
 here: install the new opennet, sign in again, then uninstall the old one.
@@ -184,4 +189,10 @@ only shows data you can already see with your own login.
 
 Dual-licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at
 your option. Bundled fonts, MapLibre and map data keep their own licenses; see
-[LICENSE](LICENSE). Map data © OpenStreetMap contributors.
+[LICENSE](LICENSE).
+
+Campus map credits: map data © OpenStreetMap contributors (ODbL); building
+footprints from Overture Maps Foundation (ODbL), incl. Google Open Buildings
+and Microsoft ML Building Footprints; tree canopy contains modified Copernicus
+Sentinel data. The app shows these in About opennet (the map itself has no
+credit button).

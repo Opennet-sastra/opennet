@@ -84,6 +84,14 @@ impl DetailsState {
         self.editing.set(false);
     }
 
+    /// Saves only the DOB and refreshes the cached copy.
+    pub fn save_dob(mut self, dob: sastrakit::NaiveDate) -> Result<(), String> {
+        let kit = self.kit()?;
+        service::save_dob(&kit, dob)?;
+        self.details.set(Some(service::load(&kit)?));
+        Ok(())
+    }
+
     /// Saves and refreshes the cached copy.
     pub fn save(mut self, input: &DetailsInput) -> Result<(), String> {
         let kit = self.kit()?;

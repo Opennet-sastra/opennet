@@ -9,7 +9,7 @@
 
 use std::io::{ErrorKind, Read, Write};
 use std::net::{TcpListener, TcpStream};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -263,8 +263,10 @@ struct UserDto {
     user_metadata: serde_json::Value,
 }
 
-/// Why a token call failed. `Rejected` means the refresh token is no longer
-/// valid (signed out elsewhere, revoked): the stored session must go.
+/// Why a token call failed. `Rejected` means Supabase said the refresh token
+/// is dead (revoked, already used, user gone): the stored session must go.
+/// Anything else, including other 4xx answers, is `Unreachable`: the session
+/// is kept and the call tried again later (see `logic::session_gone`).
 #[derive(Debug)]
 pub enum TokenError {
     Rejected(String),
@@ -282,6 +284,7 @@ impl TokenError {
 async fn session_from(response: reqwest::Response) -> Result<Session, TokenError> {
     let status = response.status();
     if !status.is_success() {
+        // A captive portal's HTML page reads as `Null`: not a verdict.
         let body: serde_json::Value = response.json().await.unwrap_or_default();
         let text = |k: &str| {
             body.get(k)
@@ -293,7 +296,7 @@ async fn session_from(response: reqwest::Response) -> Result<Session, TokenError
             .or_else(|| text("message"))
             .or_else(|| text("error"))
             .unwrap_or_else(|| format!("Supabase answered {status}"));
-        return Err(if status.is_client_error() {
+        return Err(if logic::session_gone(status.as_u16(), &body) {
             TokenError::Rejected(message)
         } else {
             TokenError::Unreachable(message)
@@ -333,12 +336,112 @@ pub async fn refresh(session: &Session) -> Result<Session, TokenError> {
     Ok(fresh)
 }
 
+/// The newer of `session` and the stored copy (the other process may have
+/// refreshed since `session` was read).
+fn newest(session: &Session) -> Session {
+    match load_session() {
+        Some(stored)
+            if stored.user.id == session.user.id && stored.expires_at > session.expires_at =>
+        {
+            stored
+        }
+        _ => session.clone(),
+    }
+}
+
 /// The session, refreshed first when it is about to expire.
+///
+/// Supabase rotates the refresh token on every refresh and treats a second
+/// use of an old one as theft, ending the session everywhere. The app and the
+/// background job (a separate process per location fix) both refresh, so:
+/// one refresh at a time (a lock in this process plus a lock file between
+/// processes), the stored copy re-read before refreshing, and before giving
+/// up on a rejected token (the other process may have just rotated it).
 pub async fn fresh(session: &Session) -> Result<Session, TokenError> {
-    if logic::needs_refresh(session.expires_at, now()) {
-        refresh(session).await
-    } else {
-        Ok(session.clone())
+    static IN_PROCESS: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    let current = newest(session);
+    if !logic::needs_refresh(current.expires_at, now()) {
+        return Ok(current);
+    }
+    let _here = IN_PROCESS.lock().await;
+    let _between = RefreshLock::acquire().await;
+    // Someone may have refreshed while we waited for the locks.
+    let current = newest(&current);
+    if !logic::needs_refresh(current.expires_at, now()) {
+        return Ok(current);
+    }
+    match refresh(&current).await {
+        Err(TokenError::Rejected(why)) => match load_session() {
+            // Rotated by the other process after we read it: use that copy.
+            Some(stored)
+                if stored.user.id == current.user.id
+                    && stored.refresh_token != current.refresh_token =>
+            {
+                log::info!("account: refresh token was rotated elsewhere; using the stored one");
+                if logic::needs_refresh(stored.expires_at, now()) {
+                    refresh(&stored).await
+                } else {
+                    Ok(stored)
+                }
+            }
+            _ => Err(TokenError::Rejected(why)),
+        },
+        other => other,
+    }
+}
+
+/// Lock file next to the session, held while one process refreshes. Taken by
+/// creating the file (atomic); a lock older than `STALE` is from a process
+/// that died mid-refresh and is taken over. Waiting gives up after `WAIT`
+/// and refreshes anyway (better than not at all).
+struct RefreshLock(Option<PathBuf>);
+
+impl RefreshLock {
+    const STALE: Duration = Duration::from_secs(30);
+    const WAIT: Duration = Duration::from_secs(20);
+
+    async fn acquire() -> Self {
+        let Some(path) = data_dir().map(|d| d.join("google-session.lock")) else {
+            return Self(None);
+        };
+        let deadline = Instant::now() + Self::WAIT;
+        loop {
+            match std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&path)
+            {
+                Ok(_) => return Self(Some(path)),
+                Err(e) if e.kind() == ErrorKind::AlreadyExists => {
+                    let stale = std::fs::metadata(&path)
+                        .and_then(|m| m.modified())
+                        .ok()
+                        .and_then(|t| t.elapsed().ok())
+                        .is_none_or(|age| age > Self::STALE);
+                    if stale {
+                        let _ = std::fs::remove_file(&path);
+                        continue;
+                    }
+                    if Instant::now() > deadline {
+                        log::warn!("account: refresh lock still held; refreshing anyway");
+                        return Self(None);
+                    }
+                    tokio::time::sleep(Duration::from_millis(200)).await;
+                }
+                Err(e) => {
+                    log::warn!("account: no refresh lock ({e}); refreshing anyway");
+                    return Self(None);
+                }
+            }
+        }
+    }
+}
+
+impl Drop for RefreshLock {
+    fn drop(&mut self) {
+        if let Some(path) = &self.0 {
+            let _ = std::fs::remove_file(path);
+        }
     }
 }
 
@@ -413,45 +516,53 @@ fn vault() -> Option<Arc<OsVault>> {
         .clone()
 }
 
-/// The stored session, if any. Unreadable files are treated as signed out.
-pub fn load_session() -> Option<Session> {
-    let text = std::fs::read_to_string(session_path()?).ok()?;
+/// Reads a file written by [`write_sealed`]. `None` if missing or unreadable.
+pub(crate) fn read_sealed(path: &Path) -> Option<Vec<u8>> {
+    let text = std::fs::read_to_string(path).ok()?;
     let file: SealedFile = serde_json::from_str(&text).ok()?;
     let sealed = Sealed {
         ciphertext: STANDARD.decode(file.ciphertext).ok()?,
         nonce: STANDARD.decode(file.nonce).ok()?,
         key_alias: file.key_alias,
     };
-    let plain = vault()?
+    vault()?
         .decrypt(&sealed)
-        .map_err(|e| log::warn!("account: stored session unreadable: {e}"))
-        .ok()?;
+        .map_err(|e| log::warn!("vault: {} unreadable: {e}", path.display()))
+        .ok()
+}
+
+/// Encrypts `plain` with the OS vault (Android Keystore, desktop keyring)
+/// and writes it to `path`. Also used for the friends file and friend keys.
+pub(crate) fn write_sealed(path: &Path, plain: &[u8]) -> Result<(), String> {
+    let vault = vault().ok_or("The secure store is not available on this device.")?;
+    let sealed = vault.encrypt(plain).map_err(|e| e.to_string())?;
+    let file = SealedFile {
+        key_alias: sealed.key_alias,
+        nonce: STANDARD.encode(sealed.nonce),
+        ciphertext: STANDARD.encode(sealed.ciphertext),
+    };
+    let text = serde_json::to_string(&file).map_err(|e| e.to_string())?;
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    std::fs::write(path, text).map_err(|e| e.to_string())
+}
+
+/// The stored session, if any. Unreadable files are treated as signed out.
+pub fn load_session() -> Option<Session> {
+    let plain = read_sealed(&session_path()?)?;
     serde_json::from_slice(&plain).ok()
 }
 
 /// Seals and writes the session. Errors are only logged (the user just signs
 /// in again next launch).
 pub fn save_session(session: &Session) {
-    let (Some(path), Some(vault)) = (session_path(), vault()) else {
+    let Some(path) = session_path() else {
         return;
     };
     let result = serde_json::to_vec(session)
         .map_err(|e| e.to_string())
-        .and_then(|plain| vault.encrypt(&plain).map_err(|e| e.to_string()))
-        .and_then(|sealed| {
-            let file = SealedFile {
-                key_alias: sealed.key_alias,
-                nonce: STANDARD.encode(sealed.nonce),
-                ciphertext: STANDARD.encode(sealed.ciphertext),
-            };
-            serde_json::to_string(&file).map_err(|e| e.to_string())
-        })
-        .and_then(|text| {
-            if let Some(dir) = path.parent() {
-                std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-            }
-            std::fs::write(&path, text).map_err(|e| e.to_string())
-        });
+        .and_then(|plain| write_sealed(&path, &plain));
     if let Err(e) = result {
         log::warn!("account: could not store the session: {e}");
     }

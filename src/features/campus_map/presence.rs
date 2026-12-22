@@ -1,6 +1,7 @@
 //! Friends on the map, through the Supabase RPCs in
 //! who is in which zone (`friends_presence`,
-//! `set_my_zone`), invite codes (`create_invite`, `redeem_invite`),
+//! `set_my_zone`), invite codes (`create_invite`; redeeming is in
+//! `features::friends::remote`),
 //! `remove_friend` and ghost mode (`profiles.sharing`).
 //!
 //! Every call takes the app's `AccountState`, the one owner of the session:
@@ -145,7 +146,9 @@ pub fn initial(name: &str) -> String {
 }
 
 /// A fresh session from the app's account state.
-async fn session(account: AccountState) -> Result<(SupabaseConfig, Session), PresenceError> {
+pub(crate) async fn session(
+    account: AccountState,
+) -> Result<(SupabaseConfig, Session), PresenceError> {
     let cfg = SupabaseConfig::from_build_env().ok_or(PresenceError::NotConfigured)?;
     let s = account
         .fresh_session()
@@ -155,7 +158,7 @@ async fn session(account: AccountState) -> Result<(SupabaseConfig, Session), Pre
 }
 
 /// The error for a failed response: `Refused` when the body carries a `hint`.
-fn error_from(status: reqwest::StatusCode, body: &str) -> PresenceError {
+pub(crate) fn error_from(status: reqwest::StatusCode, body: &str) -> PresenceError {
     if status == reqwest::StatusCode::UNAUTHORIZED {
         return PresenceError::SignedOut;
     }
@@ -239,14 +242,20 @@ fn network_error(e: reqwest::Error) -> PresenceError {
     PresenceError::Network(e.to_string())
 }
 
-/// Calls an RPC and returns the response body.
-async fn rpc(
+/// Calls an RPC and returns the response body. Also used by
+/// `features::friends::remote` for the friends RPCs.
+pub(crate) async fn rpc(
     account: AccountState,
     name: &str,
     args: serde_json::Value,
 ) -> Result<String, PresenceError> {
     let retry = match name {
-        "friends_presence" | "set_my_zone" | "remove_friend" => Retry::Safe,
+        "friends_presence"
+        | "set_my_zone"
+        | "remove_friend"
+        | "friends_overview"
+        | "set_my_reg_no"
+        | "set_friend_share_zone" => Retry::Safe,
         _ => Retry::Never,
     };
     send(account, retry, |cfg, _| {
@@ -257,16 +266,22 @@ async fn rpc(
     .await
 }
 
-fn unexpected(e: impl std::fmt::Display) -> PresenceError {
+pub(crate) fn unexpected(e: impl std::fmt::Display) -> PresenceError {
     PresenceError::Server(format!("unexpected answer: {e}"))
 }
 
 pub async fn friends(account: AccountState) -> Result<Vec<FriendPresence>, PresenceError> {
+    if let Some(base) = super::presence_server::url() {
+        return super::presence_server::friends(account, &base).await;
+    }
     let body = rpc(account, "friends_presence", serde_json::json!({})).await?;
     parse(&body).map_err(unexpected)
 }
 
 pub async fn set_my_zone(account: AccountState, zone: Option<&str>) -> Result<(), PresenceError> {
+    if let Some(base) = super::presence_server::url() {
+        return super::presence_server::set_my_zone(account, &base, zone).await;
+    }
     rpc(
         account,
         "set_my_zone",
@@ -286,6 +301,9 @@ pub async fn set_my_zone_stored(zone: Option<&str>) -> Result<(), PresenceError>
         TokenError::Rejected(_) => PresenceError::SignedOut,
         TokenError::Unreachable(m) => PresenceError::Network(m),
     })?;
+    if let Some(base) = super::presence_server::url() {
+        return super::presence_server::put_spot(&base, &s.access_token, zone).await;
+    }
     send_with(&cfg, &s, Retry::Safe, |cfg, _| {
         http()
             .post(format!("{}/rest/v1/rpc/set_my_zone", cfg.url))
@@ -323,30 +341,6 @@ pub async fn create_invite(account: AccountState) -> Result<Invite, PresenceErro
         code: row.code,
         expires_at,
     })
-}
-
-#[derive(Deserialize)]
-struct RedeemRow {
-    display_name: Option<String>,
-}
-
-/// Redeems a friend's code. `Ok(None)` = wrong, used or expired code;
-/// `Ok(Some(name))` = you're now friends with `name`.
-pub async fn redeem_invite(
-    account: AccountState,
-    code: &str,
-) -> Result<Option<String>, PresenceError> {
-    let body = rpc(
-        account,
-        "redeem_invite",
-        serde_json::json!({ "p_code": code }),
-    )
-    .await?;
-    let rows: Vec<RedeemRow> = serde_json::from_str(&body).map_err(unexpected)?;
-    Ok(rows
-        .into_iter()
-        .next()
-        .map(|r| r.display_name.unwrap_or_default()))
 }
 
 /// Unfriends `friend_id` in both directions.
@@ -400,8 +394,9 @@ pub fn display_code(code: &str) -> String {
 /// The message sent with an invite code.
 pub fn invite_message(code: &str) -> String {
     format!(
-        "Add me as a friend on opennet's campus map: open Map → Friends → Add a friend and \
-         enter {}\n(The code works once, for 24 hours. We'll only see which building the other is in.)",
+        "Add me as a friend on opennet: open Friends → Enter a friend's code and type {}\n\
+         (Works once, for 24 hours. We'll only see the 30 m square the other is in on campus. \
+         Meet up and scan each other's QR to share timetables too.)",
         display_code(code)
     )
 }

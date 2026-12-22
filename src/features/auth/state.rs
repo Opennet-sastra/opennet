@@ -249,6 +249,11 @@ impl AuthState {
             service::wipe(&handle).await?;
         }
         let removed = self.active_id();
+        // Friends keeps this account's DOB (plain) while it is signed in.
+        let removed_reg = self.registry.peek().get(&removed).map(|a| a.reg_no.clone());
+        if let Some(reg) = removed_reg.filter(|r| !r.is_empty()) {
+            crate::features::friends::identity::forget(&reg);
+        }
         self.registry.with_mut(|r| {
             r.remove(&removed);
             r.return_to = None;

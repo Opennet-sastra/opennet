@@ -1,13 +1,25 @@
-//! Friends' timetables: each friend's timetable is
-//! fetched by this phone from SASTRA's parent portal (reg no + DOB + on-device
-//! captcha) and stored only on this phone. No opennet server involved.
+//! Friends: one list for the whole app (docs/friends.md).
 //!
-//! Shown as the "Friends" tab of the timetable screen (and the Friends route).
+//! A friend is added by scanning their QR (map + timetable, both ways), by
+//! their reg no + date of birth (timetable only, no account needed), or by a
+//! typed invite code (map only). Timetables are always read from SASTRA's
+//! parent portal by this phone and stored only here (sealed); the server only
+//! knows who is friends with whom, and carries sealed cards it cannot read.
 
+pub mod card; // sealed reg no + DOB for a friend's one-time key
+pub mod cloud; // friends on the MongoDB service (dev builds with a presence server)
+pub mod flow; // make my QR, add from a QR, collect friends' cards
+pub mod identity; // which portal account is me, and its DOB (plain)
 pub mod logic; // portal timetable -> app timetable, "now" status, free together
+pub mod me; // my QR keys and friends' cards waiting (sealed)
 pub mod model; // stored friends
+pub mod qr; // the friend QR payload
+pub mod remote; // friends RPCs on Supabase
+pub mod scan; // in-app QR scanner bridge
 pub mod service; // parent-portal fetch
-pub mod store; // friends file in the app data dir
+pub mod state; // the shared friends list (context)
+pub mod store; // friends file in the app data dir (sealed)
 pub mod ui;
 
-pub use ui::FriendsTab;
+pub use state::use_friends_provider;
+pub use ui::{FriendsScreen, FriendsTab};

@@ -330,6 +330,7 @@ mod tests {
             reg_no: "123".into(),
             nickname: "Arun".into(),
             dob: "2004-03-05".into(),
+            account_id: None,
             timetable: FriendTimetable {
                 slots: vec![
                     FriendSlot {

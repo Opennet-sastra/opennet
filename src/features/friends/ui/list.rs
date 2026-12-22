@@ -3,7 +3,6 @@
 
 use dioxus::prelude::*;
 
-use super::add_sheet::AddFriendSheet;
 use super::detail::FriendDetail;
 use super::{use_friends_store, FriendsStore};
 use crate::features::friends::logic::{status_at, to_timetable};
@@ -11,6 +10,7 @@ use crate::features::friends::model::{Friend, FriendNow};
 use crate::features::timetable::logic::{format_clock, today_schedule};
 use crate::features::timetable::model::{ClockTime, UserEdits};
 use crate::features::timetable::state::use_timetable_state;
+use crate::ui::layout::Route;
 use crate::ui::theme::Space;
 use crate::ui::{
     Banner, Button, ButtonVariant, Card, CardVariant, EmptyState, IconName, ListRow, Stack, Text,
@@ -51,12 +51,16 @@ fn status_text(now: &FriendNow) -> (String, &'static str, Option<Tone>) {
     }
 }
 
-/// The tab body. Owns the friends list and which friend is open.
+/// A friend (reg no) to open when the tab next mounts: set by the Friends
+/// screen's "Timetable" row before it navigates here.
+pub static OPEN_FRIEND: GlobalSignal<Option<String>> = Signal::global(|| None);
+
+/// The tab body. Owns which friend is open. Adding and managing friends
+/// happens on the Friends screen.
 #[component]
 pub fn FriendsTab() -> Element {
     let store = use_friends_store();
-    let mut open = use_signal(|| None::<String>);
-    let mut adding = use_signal(|| false);
+    let mut open = use_signal(|| OPEN_FRIEND.write().take());
 
     let friend = open.read().as_ref().and_then(|reg| {
         store
@@ -75,10 +79,7 @@ pub fn FriendsTab() -> Element {
         FriendsList {
             store,
             on_open: move |reg: String| open.set(Some(reg)),
-            on_add: move |()| adding.set(true),
-        }
-        if adding() {
-            AddFriendSheet { store, on_close: move |()| adding.set(false) }
+            on_add: move |()| { navigator().push(Route::Friends {}); },
         }
     }
 }
@@ -97,8 +98,8 @@ fn FriendsList(
             EmptyState {
                 icon: IconName::Users,
                 title: "See when friends are free",
-                message: "Add a friend with their register number and date of birth. Their timetable is fetched from SASTRA's parent portal and kept only on this phone.",
-                action_label: "Add friend",
+                message: "Scan a friend's QR on the Friends screen. Their timetable is read from SASTRA's parent portal and kept only on this phone.",
+                action_label: "Add friends",
                 on_action: move |()| on_add.call(()),
             }
         };
@@ -149,8 +150,9 @@ fn FriendsList(
                 }
             }
             Button {
-                label: "Add friend",
-                variant: ButtonVariant::Primary,
+                label: "Manage friends",
+                icon: IconName::Users,
+                variant: ButtonVariant::Secondary,
                 full_width: true,
                 onclick: move |_| on_add.call(()),
             }

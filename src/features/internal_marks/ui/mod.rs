@@ -2,7 +2,7 @@
 
 mod breakdown_row;
 mod cia_planner;
-mod course_card;
+pub(crate) mod course_card;
 mod empty;
 mod grade_targets;
 mod screen;

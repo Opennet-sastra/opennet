@@ -102,6 +102,7 @@ fn HomeContent(refreshing: bool, on_refresh: EventHandler<()>) -> Element {
                 on_close: move |()| accounts_open.set(false),
             }
             crate::features::app_update::UpdateBanner {}
+            crate::features::fees::ui::banners::FeeReminderBanner { link: true }
             if kit.is_none() {
                 Banner {
                     tone: Tone::Warning,
@@ -182,7 +183,23 @@ impl PartialEq for ServiceProp {
 
 #[component]
 fn MessRoot(kit: KitProp, service: ServiceProp) -> Element {
-    use_mess_provider(service.0.clone(), kit.0.clone());
+    let state = use_mess_provider(service.0.clone(), kit.0.clone());
+    // A tap on the mess widget asks this card to open the week sheet or the
+    // picker, whether the app was already on Home or just started.
+    use_future(move || async move {
+        use crate::features::mess::widget::{take, wait, Request};
+        loop {
+            match take() {
+                Some(Request::Sheet(date)) => state.open_sheet(date),
+                Some(Request::Picker) => {
+                    let mut picker = state.picker;
+                    picker.set(true);
+                }
+                None => {}
+            }
+            wait().await;
+        }
+    });
     rsx! {
         crate::features::mess::MessCard {}
         crate::features::mess::MessWeekSheet {}
@@ -332,9 +349,9 @@ fn StatRow() -> Element {
         .as_ref()
         .and_then(|k| k.fees().ok())
         .and_then(|f| logic::fee_due_inr(&f))
-        .map_or_else(dash, logic::format_inr);
+        .map_or_else(dash, logic::compact_inr);
     rsx! {
-        Grid { columns: 2,
+        Grid { columns: 2, min_col_em: 8.0,
             StatTile {
                 value: cgpa,
                 label: "CGPA",

@@ -5,7 +5,7 @@ use std::time::Duration;
 use dioxus::prelude::*;
 
 use super::balance_card::BalanceCard;
-use super::banners::FeeBanners;
+use super::banners::{FeeBanners, FeeReminderBanner};
 use super::dom_id;
 use super::due_list::DueList;
 use super::receipt_filter::ReceiptFilter;
@@ -86,6 +86,7 @@ pub fn FeesScreen() -> Element {
     let body = if has_data {
         rsx! {
             Stack { gap: Space::Lg,
+                FeeReminderBanner {}
                 FeeBanners {}
                 BalanceCard {}
                 DueList {}

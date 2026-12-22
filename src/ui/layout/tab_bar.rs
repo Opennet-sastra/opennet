@@ -52,7 +52,7 @@ fn TabBarItem(tab: AppTab, active: bool, onselect: EventHandler<AppTab>) -> Elem
             onclick: move |_| onselect.call(tab),
             span { class: "ui-tabbar__pill",
                 Icon { name: tab.icon(), size: 22 }
-                span { class: "ui-tabbar__label", "{tab.label()}" }
+                span { class: "ui-tabbar__label ui-fit", "{tab.label()}" }
             }
         }
     }
@@ -64,7 +64,7 @@ pub(crate) const CSS: &str = ".ui-tabbar{flex:none;display:flex;background:var(-
 .ui-tabbar__indicator{position:absolute;top:0;left:var(--safe-left);height:var(--m-tab-bar-h);width:calc((100% - var(--safe-left) - var(--safe-right)) / var(--n));display:flex;align-items:center;justify-content:center;pointer-events:none;transform:translateX(calc(var(--k,0) * 100%));transition:transform 570ms var(--ease-out),opacity 240ms var(--ease-std);transition-timing-function:linear(0,.06 2%,.24 6%,.5 12%,.75 20%,.92 30%,1.015 42%,1.02 50%,1.006 65%,1),var(--ease-std)}\
 .ui-tabbar__indicator-pill{width:min(calc(100% - 8px),84px);height:48px;border-radius:var(--radius-full);background:var(--c-primary)}\
 .ui-tabbar__item{position:relative;flex:1;min-width:0;height:var(--m-tab-bar-h);min-height:44px;display:flex;align-items:center;justify-content:center;color:var(--c-text);transition:color 300ms var(--ease-std)}\
-.ui-tabbar__pill{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:44px;min-height:48px;max-width:100%;padding:4px var(--space-sm);box-sizing:border-box;border-radius:var(--radius-full);transition:transform 160ms var(--ease-std)}\
+.ui-tabbar__pill{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:44px;min-height:48px;max-width:100%;padding:4px var(--space-xs);box-sizing:border-box;border-radius:var(--radius-full);transition:transform 160ms var(--ease-std)}\
 .ui-tabbar__item:active .ui-tabbar__pill{transform:scale(0.94)}\
 .ui-tabbar__item--active{color:var(--c-on-primary)}\
-.ui-tabbar__label{font-size:var(--fs-xs);font-weight:600;line-height:1;letter-spacing:0.01em;white-space:nowrap}";
+.ui-tabbar__label{font-size:calc(var(--fs-xs) * var(--fit,1));font-weight:600;line-height:1.1;letter-spacing:0}";

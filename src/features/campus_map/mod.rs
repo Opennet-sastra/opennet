@@ -10,6 +10,7 @@
 pub mod grid;
 pub mod live;
 pub mod presence;
+pub mod presence_server;
 pub mod sim;
 pub mod tracker;
 pub mod ui;

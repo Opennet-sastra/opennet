@@ -91,6 +91,9 @@ pub async fn run(job: Job) -> Vec<Notice> {
             if prefs.exam_reminders {
                 out.extend(exam_notice(now.date).await);
             }
+            if prefs.fee_reminders {
+                out.extend(fee_notice().await);
+            }
             out
         }
         Job::TestRollCall => {
@@ -142,8 +145,11 @@ pub fn class_alert_notices(
 
 /// The active account's store, if it is signed in to the portal.
 pub fn kit() -> Option<Sastrakit> {
-    let slot = accounts::load().active;
-    match open_kit(&slot) {
+    kit_for_slot(&accounts::load().active)
+}
+
+pub(super) fn kit_for_slot(slot: &str) -> Option<Sastrakit> {
+    match open_kit(slot) {
         Ok(handle) if handle.kit.is_logged_in() => Some(handle.kit),
         Ok(_) => None,
         Err(e) => {
@@ -310,6 +316,25 @@ pub async fn exam_notice(today: LocalDate) -> Option<Notice> {
     let kit = kit()?;
     sync_with(&kit, [Resource::ExamSchedule], false).await;
     exam_alerts::reminder(&read_with_dates(&kit, today), today)
+}
+
+/// Fees due within two days or overdue, from freshly synced dues.
+pub async fn fee_notice() -> Option<Notice> {
+    use crate::features::fees::{reminder, service};
+    let kit = kit()?;
+    sync_with(
+        &kit,
+        [Resource::FeeDuesSastra, Resource::FeeDuesHostel],
+        false,
+    )
+    .await;
+    let r = reminder::reminder(&service::read(&kit)?, service::today_ist())?;
+    Some(Notice {
+        id: super::notice::FEE_ID,
+        channel: Channel::Fees,
+        title: r.title,
+        body: r.body,
+    })
 }
 
 /// `date`'s classes from the timetable and its hours from the attendance

@@ -8,7 +8,7 @@ use dioxus::prelude::*;
 
 use crate::features::campus_map;
 use crate::ui::layout::{Route, Screen, TopBar};
-use crate::ui::primitives::{Card, EmptyState, IconName, ListRow, Section};
+use crate::ui::primitives::{Button, ButtonVariant, Card, EmptyState, IconName, ListRow, Section};
 
 /// Placeholder body for a screen whose feature is not built yet.
 #[component]
@@ -176,7 +176,7 @@ pub fn More() -> Element {
                 ),
                 (
                     "Friends",
-                    "Compare timetables",
+                    "Scan a QR: map and timetables",
                     IconName::Users,
                     Route::Friends {},
                 ),
@@ -204,10 +204,10 @@ pub fn More() -> Element {
                     Route::Settings {},
                 ),
                 (
-                    "Share opennet",
-                    "QR code and links for friends",
-                    IconName::Users,
-                    Route::Share {},
+                    "Report a problem",
+                    "Bugs and ideas, straight to the team",
+                    IconName::Pencil,
+                    Route::Feedback {},
                 ),
                 (
                     "About opennet",
@@ -225,7 +225,19 @@ pub fn More() -> Element {
     }
     rsx! {
         Screen {
-            header: rsx! { TopBar { title: "More" } },
+            header: rsx! {
+                TopBar {
+                    title: "More",
+                    actions: rsx! {
+                        Button {
+                            icon: IconName::Share,
+                            aria_label: "Share opennet",
+                            variant: ButtonVariant::Ghost,
+                            onclick: move |_| { navigator().push(Route::Share {}); },
+                        }
+                    },
+                }
+            },
             for (title, links) in groups {
                 LinkGroup {
                     key: "{title}",
@@ -253,16 +265,17 @@ pub fn Exams() -> Element {
     }
 }
 
-/// Friends on the campus map: invite codes, ghost mode, remove.
+/// Friends: one list for the map and timetables, QR add, management.
 #[component]
-pub fn MapFriends() -> Element {
+pub fn Friends() -> Element {
     rsx! {
-        crate::features::campus_map::ui::MapFriendsScreen {}
+        crate::features::friends::FriendsScreen {}
     }
 }
 
+/// The Timetable screen opened on its Friends tab.
 #[component]
-pub fn Friends() -> Element {
+pub fn TimetableFriends() -> Element {
     rsx! {
         crate::features::timetable::ui::screen::FriendsScreen {}
     }
@@ -342,6 +355,13 @@ pub fn Settings() -> Element {
 pub fn Share() -> Element {
     rsx! {
         crate::features::share::ShareScreen {}
+    }
+}
+
+#[component]
+pub fn Feedback() -> Element {
+    rsx! {
+        crate::features::feedback::FeedbackScreen {}
     }
 }
 

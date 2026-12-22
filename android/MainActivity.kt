@@ -15,6 +15,13 @@
 //   OpennetAndroid.pdfPage(path, index, widthPx) -> "data:image/jpeg;base64,..." or ""
 //   Only files inside the app's own data folder are opened.
 //
+// Friend QR scanner (src/features/friends/scan.rs), an in-app camera:
+//   JS -> Kotlin:  OpennetAndroid.scanQr()
+//   Kotlin -> JS:  window.__opennetScan(jsonString)
+//     {"text": "..."} or {"error": "cancelled" | "no_camera" | "<message>"}
+//   ScanActivity shows the camera (CameraX) and decodes with ZXing, on the
+//   phone, offline. It is declared by tools/android-release.sh.
+//
 // Background notifications and campus presence (src/background/):
 //   OpennetAndroid.configureBackground(json)  alarms + campus geofence
 //   OpennetAndroid.requestNotifications()      POST_NOTIFICATIONS (Android 13+)
@@ -34,6 +41,7 @@ import android.app.AlertDialog
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.app.Service
 import android.app.job.JobInfo
 import android.app.job.JobParameters
 import android.app.job.JobScheduler
@@ -43,11 +51,36 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
+import android.graphics.drawable.GradientDrawable
+import android.os.Bundle
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.view.WindowManager
+import android.widget.FrameLayout
+import android.widget.TextView
+import androidx.activity.ComponentActivity
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.ImageProxy
+import androidx.camera.core.Preview
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.view.PreviewView
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.BinaryBitmap
+import com.google.zxing.DecodeHintType
+import com.google.zxing.MultiFormatReader
+import com.google.zxing.PlanarYUVLuminanceSource
+import com.google.zxing.ReaderException
+import com.google.zxing.common.HybridBinarizer
 import android.net.Uri
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
 import android.os.Build
+import android.os.IBinder
+import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.os.PersistableBundle
 import android.os.PowerManager
@@ -74,6 +107,7 @@ import com.google.android.gms.location.Geofence
 import com.google.android.gms.location.GeofenceStatusCodes
 import com.google.android.gms.location.GeofencingEvent
 import com.google.android.gms.location.GeofencingRequest
+import com.google.android.gms.location.LocationCallback
 import com.google.android.gms.location.LocationRequest
 import com.google.android.gms.location.LocationResult
 import com.google.android.gms.location.LocationServices
@@ -88,12 +122,19 @@ import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.Calendar
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
+import kotlin.math.roundToInt
 
 // Must match [android] identifier in Dioxus.toml (dx's generated Kotlin uses
 // BuildConfig from this package). Fork and farewell builds rewrite both;
 // see release.yml.
 typealias BuildConfig = io.github.opennet_sastra.opennet.BuildConfig
+
+/** WebView text zoom bounds, in percent of the default size. */
+private const val MIN_TEXT_ZOOM = 85
+private const val MAX_TEXT_ZOOM = 150
 
 class MainActivity : WryActivity() {
     private val scope = MainScope()
@@ -142,6 +183,21 @@ class MainActivity : WryActivity() {
             // A new grant may let the geofence register now.
             BgSchedule.apply(this)
         }
+
+    // The friend QR scanner; its answer goes back to the page.
+    private val scanner =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            val reply = result.data?.getStringExtra(ScanActivity.EXTRA_REPLY)
+                ?: JSONObject().put("error", "cancelled").toString()
+            replyScan(reply)
+        }
+
+    private fun replyScan(json: String) {
+        val quoted = JSONObject.quote(json)
+        runOnUiThread {
+            webView?.evaluateJavascript("window.__opennetScan && window.__opennetScan($quoted)", null)
+        }
+    }
 
     private fun granted(permission: String) =
         ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
@@ -203,8 +259,40 @@ class MainActivity : WryActivity() {
 
     override fun onWebViewCreate(webView: WebView) {
         this.webView = webView
+        // The keyboard shrinks the window instead of covering the page, so
+        // the focused field can scroll above it (see FIELD_JS in the app).
+        @Suppress("DEPRECATION")
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        // Follow the phone's font size, within what the layouts are checked at
+        // (tools/ui-check: 85-150%). Text grows, boxes don't, so beyond 150%
+        // numbers and labels would only get cut.
+        val fontPercent = (resources.configuration.fontScale * 100f).roundToInt()
+        webView.settings.textZoom = fontPercent.coerceIn(MIN_TEXT_ZOOM, MAX_TEXT_ZOOM)
+        // region Home widgets
+        acceptWidgetTap(intent)
+        // endregion Home widgets
         webView.addJavascriptInterface(Bridge(), "OpennetAndroid")
     }
+
+    // region Home widgets
+    // Cold starts can arrive well before the signed-in router exists. Store
+    // only the destination, and consume it exactly once on the bridge thread.
+    private val widgetTap = java.util.concurrent.atomic.AtomicReference<String?>()
+    private val WIDGET_TAPS = Regex("attendance|timetable|home|mess:picker|mess:\\d{4}-\\d{2}-\\d{2}")
+
+    private fun acceptWidgetTap(source: Intent) {
+        if (source.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        val target = source.getStringExtra("opennet_widget") ?: return
+        source.removeExtra("opennet_widget")
+        if (WIDGET_TAPS.matches(target)) widgetTap.set(target)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        acceptWidgetTap(intent)
+        webView?.evaluateJavascript("window.__opennetWidget && window.__opennetWidget()", null)
+    }
+    // endregion Home widgets
 
     override fun onDestroy() {
         scope.cancel()
@@ -241,6 +329,14 @@ class MainActivity : WryActivity() {
     private val pdfLock = Any()
 
     inner class Bridge {
+        // region Home widgets
+        @JavascriptInterface
+        fun takeWidgetTap(): String? = widgetTap.getAndSet(null)
+
+        @JavascriptInterface
+        fun refreshWidgets(clear: Boolean) = invalidateWidgets(applicationContext, clear)
+        // endregion Home widgets
+
         /** Number of pages, or -1 if the file cannot be read. */
         @JavascriptInterface
         fun pdfPageCount(path: String): Int = withPdf(path) { it.pageCount } ?: -1
@@ -309,6 +405,18 @@ class MainActivity : WryActivity() {
                 return "Android refused to schedule the job: $why"
             }
             return "ok$previous"
+        }
+
+        /** Opens the friend QR scanner; answers through `window.__opennetScan`. */
+        @JavascriptInterface
+        fun scanQr() {
+            runOnUiThread {
+                try {
+                    scanner.launch(Intent(this@MainActivity, ScanActivity::class.java))
+                } catch (e: Exception) {
+                    replyScan(JSONObject().put("error", e.message ?: e.javaClass.simpleName).toString())
+                }
+            }
         }
 
         /** Asks for the notification permission where Android needs one (13+). */
@@ -420,6 +528,148 @@ class MainActivity : WryActivity() {
     }
 }
 
+// ── Friend QR scanner ───────────────────────────────────────────────────────
+
+/**
+ * Full-screen camera that reads one QR code and returns its text
+ * ([EXTRA_REPLY], the bridge's JSON). Decoding is ZXing on the phone; frames
+ * never leave it. Asks for the camera permission itself.
+ */
+class ScanActivity : ComponentActivity() {
+    companion object {
+        const val EXTRA_REPLY = "reply"
+    }
+
+    private val analysis = Executors.newSingleThreadExecutor()
+    private val done = AtomicBoolean(false)
+    private lateinit var preview: PreviewView
+    private val reader = MultiFormatReader().apply {
+        setHints(
+            mapOf(
+                DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeFormat.QR_CODE),
+                DecodeHintType.TRY_HARDER to true,
+            ),
+        )
+    }
+
+    private val askCamera =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+            if (ok) startCamera() else finishWith(JSONObject().put("error", "no_camera"))
+        }
+
+    private fun dp(v: Int) =
+        TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), resources.displayMetrics).toInt()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val match = FrameLayout.LayoutParams.MATCH_PARENT
+        val wrap = FrameLayout.LayoutParams.WRAP_CONTENT
+        val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
+        preview = PreviewView(this)
+        root.addView(preview, FrameLayout.LayoutParams(match, match))
+        val frame = View(this).apply {
+            background = GradientDrawable().apply {
+                setStroke(dp(3), Color.WHITE)
+                cornerRadius = dp(20).toFloat()
+            }
+        }
+        root.addView(frame, FrameLayout.LayoutParams(dp(250), dp(250), Gravity.CENTER))
+        val hint = TextView(this).apply {
+            text = "Point at your friend's opennet QR\n(Friends → My QR on their phone)"
+            setTextColor(Color.WHITE)
+            textSize = 16f
+            gravity = Gravity.CENTER
+            setShadowLayer(6f, 0f, 0f, Color.BLACK)
+        }
+        root.addView(
+            hint,
+            FrameLayout.LayoutParams(match, wrap, Gravity.TOP).apply { topMargin = dp(72) },
+        )
+        val cancel = TextView(this).apply {
+            text = "Cancel"
+            setTextColor(Color.WHITE)
+            textSize = 17f
+            setPadding(dp(28), dp(14), dp(28), dp(14))
+            background = GradientDrawable().apply {
+                setColor(0x66000000)
+                cornerRadius = dp(28).toFloat()
+            }
+            setOnClickListener { finishWith(JSONObject().put("error", "cancelled")) }
+        }
+        root.addView(
+            cancel,
+            FrameLayout.LayoutParams(wrap, wrap, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
+                .apply { bottomMargin = dp(48) },
+        )
+        setContentView(root)
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            startCamera()
+        } else {
+            askCamera.launch(Manifest.permission.CAMERA)
+        }
+    }
+
+    private fun startCamera() {
+        val future = ProcessCameraProvider.getInstance(this)
+        future.addListener({
+            try {
+                val provider = future.get()
+                val shown = Preview.Builder().build().also { it.setSurfaceProvider(preview.surfaceProvider) }
+                val frames = ImageAnalysis.Builder()
+                    .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                    .build()
+                frames.setAnalyzer(analysis) { image -> decode(image) }
+                provider.unbindAll()
+                provider.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, shown, frames)
+            } catch (e: Exception) {
+                Log.w("opennet", "scanner: camera failed: $e")
+                finishWith(JSONObject().put("error", e.message ?: "camera unavailable"))
+            }
+        }, ContextCompat.getMainExecutor(this))
+    }
+
+    /** Looks for a QR in the brightness plane of one camera frame. */
+    private fun decode(image: ImageProxy) {
+        try {
+            if (done.get()) return
+            val plane = image.planes[0]
+            val buffer = plane.buffer
+            val data = ByteArray(buffer.remaining())
+            buffer.get(data)
+            val source = PlanarYUVLuminanceSource(
+                data, plane.rowStride, image.height, 0, 0, image.width, image.height, false,
+            )
+            val text = try {
+                reader.decodeWithState(BinaryBitmap(HybridBinarizer(source))).text
+            } catch (e: ReaderException) {
+                null
+            } finally {
+                reader.reset()
+            }
+            if (text != null && done.compareAndSet(false, true)) {
+                runOnUiThread { finishWith(JSONObject().put("text", text)) }
+            }
+        } catch (e: Exception) {
+            Log.w("opennet", "scanner: frame skipped: $e")
+        } finally {
+            image.close()
+        }
+    }
+
+    private fun finishWith(reply: JSONObject) {
+        if (isFinishing) return
+        setResult(RESULT_OK, Intent().putExtra(EXTRA_REPLY, reply.toString()))
+        finish()
+    }
+
+    override fun onDestroy() {
+        analysis.shutdown()
+        super.onDestroy()
+    }
+}
+
 // ── Background work ─────────────────────────────────────────────────────────
 
 /** The Rust side of the background jobs (src/background/android.rs). */
@@ -431,7 +681,23 @@ object NativeBg {
     /** Runs one job; returns the notifications to post as a JSON array. */
     @JvmStatic
     external fun run(context: Context, kind: String, arg: String): String
+
+    // region Home widgets
+    @JvmStatic
+    external fun widgets(context: Context, dark: Boolean): String
+    // endregion Home widgets
 }
+
+// region Home widgets
+// No student data crosses the broadcast boundary. The provider reads the
+// current account directly in :bg, even when a previous account finished a job.
+private fun invalidateWidgets(context: Context, clear: Boolean = false) {
+    context.sendBroadcast(
+        Intent("dev.dioxus.main.REFRESH_WIDGETS").setPackage(context.packageName)
+            .putExtra("clear", clear),
+    )
+}
+// endregion Home widgets
 
 /** Alarms and the campus geofence from the schedule the app last sent. */
 object BgSchedule {
@@ -665,6 +931,9 @@ class BgJobService : JobService() {
                     )
                 }
             }
+            // region Home widgets
+            if (kind == "daily" || kind == "test_daily") invalidateWidgets(applicationContext)
+            // endregion Home widgets
             if (testChannel != null) BgTests.done(applicationContext)
             jobFinished(params, false)
         }
@@ -691,7 +960,29 @@ object Notices {
         manager.createNotificationChannel(
             NotificationChannel("exams", "Exam reminders", NotificationManager.IMPORTANCE_DEFAULT),
         )
+        manager.createNotificationChannel(
+            NotificationChannel("fees", "Fee reminders", NotificationManager.IMPORTANCE_DEFAULT),
+        )
+        // The ongoing notification of campus live sharing (CampusService): quiet.
+        manager.createNotificationChannel(
+            NotificationChannel(CampusService.CHANNEL, "Campus live sharing", NotificationManager.IMPORTANCE_LOW),
+        )
     }
+
+    /** Creates the channels (idempotent). */
+    fun ensureChannels(context: Context) = channels(context)
+
+    /** The logo outline as the status-bar icon (looked up by name: R's
+     *  package differs between the release and .dev builds). */
+    fun icon(context: Context): Int =
+        context.resources.getIdentifier("ic_launcher_foreground", "drawable", context.packageName)
+            .takeIf { it != 0 } ?: context.applicationInfo.icon
+
+    /** Opens the app when the notification is tapped. */
+    fun openApp(context: Context): PendingIntent? =
+        context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
+            PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_IMMUTABLE)
+        }
 
     /** Developer tests (src/background/notice.rs `TEST_ID`). */
     const val TEST_ID = 1003
@@ -745,13 +1036,8 @@ object Notices {
             return "no notification permission"
         }
         channels(context)
-        // The logo outline as the status-bar icon (looked up by name: R's
-        // package differs between the release and .dev builds).
-        val icon = context.resources.getIdentifier("ic_launcher_foreground", "drawable", context.packageName)
-            .takeIf { it != 0 } ?: context.applicationInfo.icon
-        val open = context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
-            PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_IMMUTABLE)
-        }
+        val icon = icon(context)
+        val open = openApp(context)
         return try {
             val notification = NotificationCompat.Builder(context, channel)
                 .setSmallIcon(icon)
@@ -826,6 +1112,7 @@ object Campus {
             val wasWatching = healthy(context) || CampusState.prefs(context).getBoolean("updates", false)
             fences.removeGeofences(fenceIntent(context))
             stopUpdates(context)
+            CampusService.stop(context)
             CampusState.stopped(context, if (circle == null) "" else "location permission missing")
             if (wasWatching) BgJobs.enqueue(context, "left_campus", "")
             return
@@ -927,6 +1214,21 @@ object Campus {
             .put("fix_at", state.getLong("fix_at", 0))
             .put("fix_accuracy", state.getFloat("fix_accuracy", 0f).toDouble())
             .put("fix_inside", state.getBoolean("fix_inside", false))
+            .also { status -> mergeService(context, status) }
+    }
+
+    /** Live sharing (CampusService, ":bg" process) keeps its own state file: newer fixes win. */
+    private fun mergeService(context: Context, status: JSONObject) {
+        val svc = CampusService.state(context) ?: return
+        val running = svc.optBoolean("running") && CampusService.alive(svc)
+        status.put("service", running)
+        if (running) status.put("updates", true)
+        if (svc.optString("error").isNotEmpty()) status.put("service_error", svc.optString("error"))
+        if (svc.optLong("fix_at") > status.optLong("fix_at")) {
+            status.put("fix_at", svc.optLong("fix_at"))
+                .put("fix_accuracy", svc.optDouble("fix_accuracy", 0.0))
+                .put("fix_inside", svc.optBoolean("fix_inside"))
+        }
     }
 }
 
@@ -993,18 +1295,30 @@ class CampusReceiver : BroadcastReceiver() {
                         if (code == GeofenceStatusCodes.GEOFENCE_NOT_AVAILABLE) "location is off"
                         else GeofenceStatusCodes.getStatusCodeString(code),
                     )
-                    if (code == GeofenceStatusCodes.GEOFENCE_NOT_AVAILABLE) Campus.stopUpdates(context)
+                    if (code == GeofenceStatusCodes.GEOFENCE_NOT_AVAILABLE) {
+                        Campus.stopUpdates(context)
+                        CampusService.stop(context)
+                    }
                     return
                 }
                 when (event.geofenceTransition) {
                     Geofence.GEOFENCE_TRANSITION_ENTER -> {
                         CampusState.transition(context, "enter")
-                        Campus.startUpdates(context)
+                        // Live sharing: a foreground service with fixes every
+                        // minute. Android lets a geofence event start one; if it
+                        // still refuses, fall back to (throttled) background updates.
+                        val circle = BgSchedule.geofence(context)
+                        if (circle != null && CampusService.start(context, circle)) {
+                            Campus.stopUpdates(context)
+                        } else {
+                            Campus.startUpdates(context)
+                        }
                         event.triggeringLocation?.let { fix(context, it) }
                     }
                     Geofence.GEOFENCE_TRANSITION_EXIT -> {
                         CampusState.transition(context, "exit")
                         Campus.stopUpdates(context)
+                        CampusService.stop(context)
                         BgJobs.enqueue(context, "left_campus", "")
                     }
                 }
@@ -1026,9 +1340,212 @@ class CampusReceiver : BroadcastReceiver() {
         if (beyond == null || beyond > location.accuracy) {
             CampusState.transition(context, "exit")
             Campus.stopUpdates(context)
+            CampusService.stop(context)
             BgJobs.enqueue(context, "left_campus", "")
             return
         }
         BgJobs.enqueue(context, "fix", "${location.latitude},${location.longitude},${location.accuracy}")
+    }
+}
+
+/**
+ * Campus live sharing while the app is closed: a foreground service, with its
+ * quiet ongoing notification, that runs only while you are inside the campus
+ * geofence. Without it Android hands a closed app a location only a few times
+ * an hour (none while the phone lies still), so the shared 30 m square went
+ * stale and the server forgot it after 30 minutes.
+ *
+ * - Started by the geofence enter event (Android allows a foreground service
+ *   from it), stopped on exit, when a fix lands clearly outside the circle,
+ *   when location is switched off and when sharing is turned off.
+ * - Runs in the ":bg" process, apart from the app's UI, and hands each fix
+ *   straight to Rust (NativeBg "fix"), which sends only when the 30 m square
+ *   changes or the 10-minute heartbeat is due: one tiny request,
+ *   `{"p_zone": "<square>"}`. A fix that arrives while the previous one is
+ *   still being sent is skipped (the next one comes a minute later).
+ * - Its state goes to a small file (STATE_FILE) that Settings → Check campus
+ *   sharing reads from the main process.
+ */
+class CampusService : Service() {
+    companion object {
+        const val CHANNEL = "campus"
+        private const val NOTIFICATION_ID = 1400
+        /** One fix a minute: walking crosses a 30 m square in about 20 s. */
+        private const val INTERVAL_MS = 60_000L
+        /** The state file counts as stale (service killed) after this long without a write. */
+        private const val ALIVE_MS = 5 * 60_000L
+        private const val STATE_FILE = "campus-service.json"
+        private const val TAG = "opennet"
+
+        /** Starts (or refreshes) live sharing for the campus `circle`; false when Android refuses. */
+        fun start(context: Context, circle: JSONObject): Boolean = try {
+            val intent = Intent(context, CampusService::class.java)
+                .putExtra("lat", circle.getDouble("lat"))
+                .putExtra("lon", circle.getDouble("lon"))
+                .putExtra("radius_m", circle.getDouble("radius_m"))
+            ContextCompat.startForegroundService(context, intent)
+            true
+        } catch (e: Exception) {
+            // ForegroundServiceStartNotAllowedException and friends.
+            Log.w(TAG, "campus live sharing not started: $e")
+            false
+        }
+
+        fun stop(context: Context) {
+            try {
+                context.stopService(Intent(context, CampusService::class.java))
+            } catch (e: Exception) {
+                Log.w(TAG, "campus live sharing: stop failed: $e")
+            }
+        }
+
+        /** What the service last wrote, or null. */
+        fun state(context: Context): JSONObject? = try {
+            JSONObject(File(context.filesDir, STATE_FILE).readText())
+        } catch (e: Exception) {
+            null
+        }
+
+        /** A "running" state that was written recently (a killed service can't say it stopped). */
+        fun alive(state: JSONObject): Boolean =
+            System.currentTimeMillis() - state.optLong("written_at") < ALIVE_MS
+    }
+
+    /** Campus centre and radius: lat, lon, metres. */
+    private var circle: DoubleArray? = null
+    private val worker = Executors.newSingleThreadExecutor()
+    private val sending = AtomicBoolean(false)
+    private val state = JSONObject()
+    private val callback = object : LocationCallback() {
+        override fun onLocationResult(result: LocationResult) {
+            result.lastLocation?.let { onFix(it) }
+        }
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Foreground first: Android stops a service that doesn't within seconds.
+        if (!goForeground()) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        if (intent != null && intent.hasExtra("lat")) {
+            circle = doubleArrayOf(
+                intent.getDoubleExtra("lat", 0.0),
+                intent.getDoubleExtra("lon", 0.0),
+                intent.getDoubleExtra("radius_m", 0.0),
+            )
+        } else if (circle == null) {
+            // Restarted by Android after being killed: the circle from the state file.
+            circle = state(this)?.optJSONArray("circle")?.let { a ->
+                if (a.length() == 3) doubleArrayOf(a.getDouble(0), a.getDouble(1), a.getDouble(2)) else null
+            }
+        }
+        val c = circle
+        if (c == null) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        state.put("circle", JSONArray().put(c[0]).put(c[1]).put(c[2])).put("error", "")
+        startUpdates()
+        return START_STICKY
+    }
+
+    private fun goForeground(): Boolean = try {
+        Notices.ensureChannels(this)
+        val notification = NotificationCompat.Builder(this, CHANNEL)
+            .setSmallIcon(Notices.icon(this))
+            .setContentTitle("Sharing your campus spot")
+            .setContentText("Friends see the 30 m square you are in. Stops when you leave campus.")
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setContentIntent(Notices.openApp(this))
+            .build()
+        if (Build.VERSION.SDK_INT >= 29) {
+            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
+        }
+        true
+    } catch (e: Exception) {
+        Log.w(TAG, "campus live sharing: startForeground failed: $e")
+        state.put("error", e.toString())
+        save(false)
+        false
+    }
+
+    private fun startUpdates() {
+        val client = LocationServices.getFusedLocationProviderClient(this)
+        val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, INTERVAL_MS)
+            .setMinUpdateIntervalMillis(INTERVAL_MS / 2)
+            .build()
+        try {
+            client.removeLocationUpdates(callback)
+            client.requestLocationUpdates(request, callback, Looper.getMainLooper())
+            save(true)
+        } catch (e: SecurityException) {
+            state.put("error", "location permission missing")
+            save(false)
+            stopSelf()
+        }
+    }
+
+    private fun onFix(location: android.location.Location) {
+        val c = circle ?: return
+        val distance = FloatArray(1)
+        android.location.Location.distanceBetween(c[0], c[1], location.latitude, location.longitude, distance)
+        val beyond = distance[0] - c[2].toFloat()
+        state.put("fix_at", System.currentTimeMillis())
+            .put("fix_accuracy", location.accuracy.toDouble())
+            .put("fix_inside", beyond <= 0f)
+        save(true)
+        if (beyond > location.accuracy) {
+            // Clearly outside (Android can miss the geofence exit): clear the
+            // shared square through the regular job, then stop.
+            BgJobs.enqueue(this, "left_campus", "")
+            stopSelf()
+            return
+        }
+        if (!sending.compareAndSet(false, true)) return
+        val arg = "${location.latitude},${location.longitude},${location.accuracy}"
+        val power = getSystemService(PowerManager::class.java)
+        val wake = power?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "opennet:campus-share")
+        worker.execute {
+            try {
+                // Keep the CPU up for the request even if the screen is off.
+                wake?.acquire(30_000L)
+                NativeBg.run(applicationContext, "fix", arg)
+            } catch (e: Throwable) {
+                Log.w(TAG, "campus live sharing: share failed: $e")
+            } finally {
+                if (wake?.isHeld == true) wake.release()
+                sending.set(false)
+            }
+        }
+    }
+
+    private fun save(running: Boolean) {
+        try {
+            state.put("running", running).put("written_at", System.currentTimeMillis())
+            val file = File(filesDir, STATE_FILE)
+            val tmp = File(filesDir, "$STATE_FILE.tmp")
+            tmp.writeText(state.toString())
+            tmp.renameTo(file)
+        } catch (e: Exception) {
+            Log.w(TAG, "campus live sharing: state not saved: $e")
+        }
+    }
+
+    override fun onDestroy() {
+        try {
+            LocationServices.getFusedLocationProviderClient(this).removeLocationUpdates(callback)
+        } catch (e: Exception) {
+        }
+        worker.shutdown()
+        save(false)
+        super.onDestroy()
     }
 }

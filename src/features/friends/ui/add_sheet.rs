@@ -49,6 +49,7 @@ pub fn AddFriendSheet(store: FriendsStore, on_close: EventHandler<()>) -> Elemen
                         nickname: name,
                         dob: dob.format("%Y-%m-%d").to_string(),
                         timetable,
+                        account_id: None,
                     });
                     busy.set(false);
                     on_close.call(());

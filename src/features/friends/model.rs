@@ -3,8 +3,8 @@
 
 use serde::{Deserialize, Serialize};
 
-/// One friend. `dob` is kept only so a refresh is one tap; it is sent
-/// nowhere except the parent portal.
+/// One friend's timetable side. `dob` is kept only so a refresh is one tap;
+/// it is sent nowhere except the parent portal.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Friend {
     pub reg_no: String,
@@ -12,6 +12,10 @@ pub struct Friend {
     /// `YYYY-MM-DD`.
     pub dob: String,
     pub timetable: FriendTimetable,
+    /// Their opennet account (Supabase user id) when added by QR: the same
+    /// person on the map. `None` for reg no + DOB friends.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub account_id: Option<String>,
 }
 
 /// The scraped timetable.

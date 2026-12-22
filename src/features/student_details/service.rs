@@ -55,7 +55,20 @@ pub fn save(kit: &Sastrakit, input: &DetailsInput) -> Result<(), String> {
     }
     set(KEY_RESIDENCE, input.residence.as_str())?;
     set(KEY_GENDER, input.gender.key())?;
-    set(KEY_PROMPTED, TRUE)
+    set(KEY_PROMPTED, TRUE)?;
+    // Residence and gender decide which mess the home-screen widget shows.
+    crate::background::refresh_widgets(false);
+    Ok(())
+}
+
+/// Saves only the DOB (given on the Friends screen), leaving the rest.
+pub fn save_dob(kit: &Sastrakit, dob: sastrakit::NaiveDate) -> Result<(), String> {
+    let student = kit.student_id().ok_or("Not signed in.")?;
+    kit.set_parent_dob(dob)
+        .map_err(|e| format!("Could not save your date of birth: {e}"))?;
+    kit.store()
+        .set_setting(student, KEY_DOB_SAVED, TRUE)
+        .map_err(|e| format!("Could not save your date of birth: {e}"))
 }
 
 /// Today's date on this device (for DOB validation).

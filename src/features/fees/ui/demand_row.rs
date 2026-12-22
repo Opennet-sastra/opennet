@@ -8,11 +8,11 @@ use crate::features::fees::logic::{self, DueState};
 use crate::features::fees::model::{DemandStatus, FeeId};
 use crate::features::fees::service::today_ist;
 use crate::features::fees::state::use_fees;
-use crate::ui::primitives::{Align, Axis, Badge, ListRow, Stack, Text, TextVariant};
-use crate::ui::theme::{Space, Tone};
+use crate::ui::primitives::{Badge, ListRow, Text, TextVariant};
+use crate::ui::theme::Tone;
 
 /// ListRow: title, subtitle = formatted due date + `logic::due_label`,
-/// value = amount; trailing Badge: Overdue (Danger), Due soon (Warning),
+/// trailing = amount; badges on the line below: Overdue (Danger), Due soon (Warning),
 /// Processing (Info), "New"/"Updated" (Primary) when in `state.unseen`.
 /// Highlighted when it is the current `state.focus`.
 #[component]
@@ -56,19 +56,20 @@ pub fn DemandRow(id: FeeId) -> Element {
     let anchor = dom_id("d", &id.0);
     let trailing = rsx! {
         span { id: "{anchor}" }
-        Stack { gap: Space::Xs, align: Align::End,
-            Text { variant: TextVariant::Body, "{amount}" }
-            Stack { axis: Axis::Horizontal, gap: Space::Xs,
-                if let Some((label, tone)) = status_badge {
-                    Badge { label, tone }
-                }
-                if unseen || focused {
-                    Badge { label: "Updated", tone: Tone::Primary, solid: focused }
-                }
+        Text { variant: TextVariant::Body, "{amount}" }
+    };
+    let badges = status_badge.is_some() || unseen || focused;
+    let below = badges.then(|| {
+        rsx! {
+            if let Some((label, tone)) = status_badge {
+                Badge { label, tone }
+            }
+            if unseen || focused {
+                Badge { label: "Updated", tone: Tone::Primary, solid: focused }
             }
         }
-    };
+    });
     rsx! {
-        ListRow { title: d.title, subtitle, trailing }
+        ListRow { title: d.title, subtitle, trailing, below }
     }
 }

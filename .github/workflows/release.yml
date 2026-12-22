@@ -10,7 +10,8 @@ name: Release
 #   opennet-windows-x86_64-setup.exe
 #   opennet-linux-amd64.deb
 # plus opennet-android-arm64.apk: the farewell build for the pre-1.1 Android
-# package (src/farewell.rs), which old installs update into.
+# package (src/farewell.rs), which old installs update into. It is no longer
+# built: each release carries the previous release's copy forward.
 #
 # When it runs:
 # - push to master: only if the `version` in Cargo.toml has no `v<version>` tag
@@ -26,7 +27,6 @@ name: Release
 #   parallel codegen, which compiles minutes faster; the app runs a little
 #   slower, fine for testing. Pushes, tags and the official repo always
 #   build with the full release profile.
-# - No farewell APK (only the official app has pre-1.1 installs to move).
 
 on:
   push:
@@ -71,11 +71,14 @@ env:
   # no DEV_RELEASES_REPO, dev builds don't check for updates.
   OPENNET_DEV_BUILD: ${{ github.repository != 'Opennet-sastra/opennet' && '1' || '' }}
   OPENNET_UPDATE_REPO: ${{ github.repository == 'Opennet-sastra/opennet' && 'Opennet-sastra/opennet' || vars.DEV_RELEASES_REPO }}
+  # Presence server experiment (src/features/campus_map/presence_server.rs):
+  # built into dev builds only, from the PRESENCE_URL variable.
+  OPENNET_PRESENCE_URL: ${{ github.repository != 'Opennet-sastra/opennet' && vars.PRESENCE_URL || '' }}
 
 jobs:
   plan:
     name: Decide whether to release
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.repository == 'megabyte44/opennet-dev' && 'opennet-box' || 'ubuntu-latest' }}
     outputs:
       version: ${{ steps.v.outputs.version }}
       tag: ${{ steps.v.outputs.tag }}
@@ -145,7 +148,7 @@ jobs:
     needs: plan
     if: needs.plan.outputs.build == 'true' && needs.plan.outputs.linux == 'true'
     # Oldest supported runner, so the binary runs on older glibc versions too.
-    runs-on: ubuntu-22.04
+    runs-on: ${{ github.repository == 'megabyte44/opennet-dev' && 'opennet-box' || 'ubuntu-22.04' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -272,7 +275,7 @@ jobs:
     name: Android arm64
     needs: plan
     if: needs.plan.outputs.build == 'true' && needs.plan.outputs.android == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.repository == 'megabyte44/opennet-dev' && 'opennet-box' || 'ubuntu-latest' }}
     env:
       KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
       KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -391,22 +394,6 @@ jobs:
           tools/android-sign.sh "$out"
           if [ "${{ needs.plan.outputs.publish }}" = true ]; then cp "$out" dist/opennet-arm64.apk; fi
 
-      # The old package's last update: one "opennet moved" screen, alarms and
-      # geofence cleared. Uploaded under the old stable name, which is what
-      # the in-app updater of every pre-1.1 install downloads.
-      - name: Farewell APK (old package)
-        if: env.OPENNET_DEV_BUILD != '1'
-        run: |
-          set -euo pipefail
-          bash /tmp/set-package.sh "${{ steps.pkg.outputs.old }}"
-          dx build --android --release --target aarch64-linux-android --features farewell
-          tools/android-release.sh dist/opennet-farewell.apk
-          tools/android-sign.sh dist/opennet-farewell.apk
-          grep -q "package: name='${{ steps.pkg.outputs.old }}'" /tmp/badging.txt
-          mv dist/opennet-farewell.apk dist/opennet-android-arm64.apk
-          git checkout -- Dioxus.toml android/MainActivity.kt
-          ls -lh dist/*.apk
-
       - uses: actions/upload-artifact@v4
         with:
           name: android
@@ -417,7 +404,7 @@ jobs:
     name: Publish GitHub Release
     needs: [plan, linux, windows, android]
     if: needs.plan.outputs.publish == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.repository == 'megabyte44/opennet-dev' && 'opennet-box' || 'ubuntu-latest' }}
     permissions:
       contents: write
     steps:
@@ -425,6 +412,17 @@ jobs:
         with:
           path: dist
           merge-multiple: true
+
+      # Pre-1.1 installs update into the farewell APK (src/farewell.rs) under
+      # this name from releases/latest. It is no longer built (it never
+      # changes): copy it from the previous release so the link keeps working.
+      - name: Carry the farewell APK forward
+        if: github.repository == 'Opennet-sastra/opennet'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download -R "$GITHUB_REPOSITORY" --pattern opennet-android-arm64.apk -D dist \
+            || echo "::warning::No opennet-android-arm64.apk in the latest release; pre-1.1 installs won't find their farewell update"
 
       - name: Checksums
         run: cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt

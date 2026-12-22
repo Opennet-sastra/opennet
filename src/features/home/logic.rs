@@ -61,6 +61,29 @@ pub fn format_inr(amount: u64) -> String {
     format!("₹{}", groups.join(","))
 }
 
+/// Short rupee amount for a half-width tile: below ₹1 lakh the exact amount
+/// (`format_inr`), above it lakhs or crores to two decimals, trailing zeros
+/// dropped: 125000 -> "₹1.25 L", 150000 -> "₹1.5 L", 12345678 -> "₹1.23 Cr".
+pub fn compact_inr(amount: u64) -> String {
+    const LAKH: u64 = 100_000;
+    const CRORE: u64 = 10_000_000;
+    // Hundredths of the unit, rounded half up.
+    let hundredths = |unit: u64| (amount * 100 + unit / 2) / unit;
+    let (h, unit) = if amount < LAKH {
+        return format_inr(amount);
+    } else if amount < CRORE && hundredths(LAKH) < 10_000 {
+        (hundredths(LAKH), "L")
+    } else {
+        (hundredths(CRORE), "Cr")
+    };
+    let (whole, frac) = (h / 100, h % 100);
+    match frac {
+        0 => format!("₹{whole} {unit}"),
+        f if f % 10 == 0 => format!("₹{whole}.{} {unit}", f / 10),
+        f => format!("₹{whole}.{f:02} {unit}"),
+    }
+}
+
 /// Value and hint for the "day type" stat tile.
 pub fn day_type(order: &DayOrder, has_classes: bool) -> &'static str {
     match order {
@@ -179,6 +202,20 @@ pub fn items_line(items: &[String]) -> String {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn compact_inr_uses_lakhs_and_crores() {
+        assert_eq!(compact_inr(0), "₹0");
+        assert_eq!(compact_inr(99_999), "₹99,999");
+        assert_eq!(compact_inr(100_000), "₹1 L");
+        assert_eq!(compact_inr(125_000), "₹1.25 L");
+        assert_eq!(compact_inr(150_000), "₹1.5 L");
+        assert_eq!(compact_inr(123_456), "₹1.23 L");
+        assert_eq!(compact_inr(9_999_999), "₹1 Cr");
+        assert_eq!(compact_inr(12_345_678), "₹1.23 Cr");
+        assert_eq!(compact_inr(1_234_567_890), "₹123.46 Cr");
+    }
+
     use super::*;
     use sastrakit::FeeDueView;
 

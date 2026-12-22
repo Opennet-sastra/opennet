@@ -13,6 +13,7 @@ use dioxus::prelude::*;
 /// - `initial`: text (e.g. first letter) in the 48px circle instead of an icon.
 /// - `status_tone`: colours `value` (trailing status text, semibold).
 /// - `trailing`: custom right element (Badge, Switch); overrides `value`.
+/// - `below`: full-width line under title/subtitle (badge rows); wraps.
 /// - `chevron`: show a ›; defaults to `true` when `onclick` is set.
 /// - `disabled`.
 /// - `onclick`: makes the row pressable.
@@ -26,6 +27,7 @@ pub fn ListRow(
     initial: Option<String>,
     status_tone: Option<Tone>,
     trailing: Option<Element>,
+    below: Option<Element>,
     chevron: Option<bool>,
     #[props(default)] disabled: bool,
     onclick: Option<EventHandler<MouseEvent>>,
@@ -65,19 +67,27 @@ pub fn ListRow(
                     Icon { name: icon, size: 18 }
                 }
             }
-            div { class: "ui-row__text",
-                span { class: "ui-row__title", "{title}" }
-                if let Some(sub) = &subtitle {
-                    span { class: "ui-row__subtitle", "{sub}" }
+            // Text and trailing share one wrapping line: when the trailing
+            // part (badges, amounts) leaves the text less than ~7em, it moves
+            // under the text instead of squeezing it.
+            div { class: "ui-row__main",
+                div { class: "ui-row__text",
+                    span { class: "ui-row__title", "{title}" }
+                    if let Some(sub) = &subtitle {
+                        span { class: "ui-row__subtitle", "{sub}" }
+                    }
                 }
-            }
-            if let Some(t) = trailing {
-                div { class: "ui-row__trailing", {t} }
-            } else if let Some(v) = &value {
-                span {
-                    class: if status_tone.is_some() { "ui-row__value ui-row__value--status" } else { "ui-row__value" },
-                    style: if let Some(t) = status_tone { "color:{t.var()}" },
-                    "{v}"
+                if let Some(t) = trailing {
+                    div { class: "ui-row__trailing", {t} }
+                } else if let Some(v) = &value {
+                    span {
+                        class: if status_tone.is_some() { "ui-row__value ui-row__value--status" } else { "ui-row__value" },
+                        style: if let Some(t) = status_tone { "color:{t.var()}" },
+                        "{v}"
+                    }
+                }
+                if let Some(b) = below {
+                    div { class: "ui-row__below", {b} }
                 }
             }
             if show_chevron {
@@ -89,4 +99,20 @@ pub fn ListRow(
     }
 }
 
-pub(crate) const CSS: &str = ".ui-row{position:relative;display:flex;align-items:center;gap:var(--space-md);min-height:var(--m-row-h-compact);padding:var(--space-sm) var(--space-lg)}.ui-row--two-line{min-height:64px}.ui-row+.ui-row::before{content:'';position:absolute;top:0;right:0;left:var(--space-lg);border-top:1px solid var(--c-border)}.ui-row--leading+.ui-row--leading::before{left:calc(var(--space-lg) + 48px + var(--space-md))}.ui-row--pressable{cursor:pointer}.ui-row--pressable:active{background:var(--c-surface-alt)}.ui-row--disabled{opacity:0.45}.ui-row__leading{flex:none;display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:var(--radius-full);background:var(--c-surface-alt);color:var(--c-primary)}.ui-row__leading--text{font-size:var(--fs-lg);font-weight:600;color:var(--c-text)}.ui-row__text{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.ui-row__title{font-size:17px;font-weight:600;line-height:1.35;color:var(--c-text);overflow:hidden;text-overflow:ellipsis}.ui-row__subtitle{font-size:var(--fs-md);line-height:1.35;color:var(--c-text-secondary)}.ui-row__value--status{font-weight:600}.ui-row__value{flex:none;font-size:var(--fs-md);color:var(--c-text-secondary);text-align:end}.ui-row__trailing{flex:none;display:flex;align-items:center}.ui-row__chevron{flex:none;color:var(--c-text-muted);margin-inline-end:calc(-1 * var(--space-xs))}";
+pub(crate) const CSS: &str = ".ui-row{position:relative;display:flex;align-items:center;gap:var(--space-md);min-height:var(--m-row-h-compact);padding:var(--space-sm) var(--space-lg)}\
+.ui-row--two-line{min-height:64px}\
+.ui-row+.ui-row::before{content:'';position:absolute;top:0;right:0;left:var(--space-lg);border-top:1px solid var(--c-border)}\
+.ui-row--leading+.ui-row--leading::before{left:calc(var(--space-lg) + 48px + var(--space-md))}\
+.ui-row--pressable{cursor:pointer}.ui-row--pressable:active{background:var(--c-surface-alt)}.ui-row--disabled{opacity:0.45}\
+.ui-row__leading{flex:none;display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:var(--radius-full);background:var(--c-surface-alt);color:var(--c-primary)}\
+.ui-row__leading--text{font-size:var(--fs-lg);font-weight:600;color:var(--c-text);white-space:nowrap}\
+.ui-row__main{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-xs) var(--space-md)}\
+.ui-row__text{flex:1 1 7em;min-width:0;display:flex;flex-direction:column;gap:2px}\
+.ui-row__title{font-size:17px;font-weight:600;line-height:1.35;color:var(--c-text);overflow-wrap:break-word}\
+.ui-row__subtitle{font-size:var(--fs-md);line-height:1.35;color:var(--c-text-secondary);overflow-wrap:break-word}\
+.ui-row__value--status{font-weight:600}\
+.ui-row__value{flex:0 1 auto;min-width:0;margin-left:auto;font-size:var(--fs-md);color:var(--c-text-secondary);text-align:end;overflow-wrap:anywhere}\
+.ui-row__trailing{flex:0 1 auto;min-width:0;max-width:100%;margin-left:auto;display:flex;align-items:center;justify-content:flex-end}\
+.ui-row__trailing .ui-stack--h{flex-wrap:wrap;justify-content:flex-end}\
+.ui-row__below{flex:1 0 100%;min-width:0;display:flex;flex-wrap:wrap;gap:var(--space-xs);padding-top:2px}.ui-row__below .ui-badge{padding:0 var(--space-sm)}\
+.ui-row__chevron{flex:none;color:var(--c-text-muted);margin-inline-end:calc(-1 * var(--space-xs))}";

@@ -38,6 +38,10 @@ pub struct AndroidStatus {
     pub fix_at: i64,
     pub fix_accuracy: f64,
     pub fix_inside: bool,
+    /// Live sharing (the foreground service with its notification) is running.
+    pub service: bool,
+    /// Why live sharing last failed to start, if it did.
+    pub service_error: String,
     /// Set when the bridge itself failed.
     pub bridge_error: Option<String>,
 }
@@ -244,6 +248,13 @@ fn geofence_checks(s: &AndroidStatus) -> Vec<Check> {
         check("Campus geofence", detail, Fail, Some(Action::Retry))
     };
     let place = match (s.transition.as_str(), s.updates) {
+        ("enter", true) if s.service => {
+            let detail = format!(
+                "On campus since {}. Live sharing is on (the \"Sharing your campus spot\" notification): location about every minute.",
+                ago(s.transition_at, now)
+            );
+            check("Where", detail, Ok, None)
+        }
         ("enter", true) => {
             let detail = format!(
                 "On campus since {}. Location is checked about every 5 minutes.",
@@ -269,6 +280,13 @@ fn geofence_checks(s: &AndroidStatus) -> Vec<Check> {
         ),
     };
     let mut checks = vec![fence, place];
+    if s.transition == "enter" && !s.service && !s.service_error.is_empty() {
+        let detail = format!(
+            "Live sharing couldn't start ({}), so updates are slower. Retry, or open the app once on campus.",
+            s.service_error
+        );
+        checks.push(check("Live sharing", detail, Warn, Some(Action::Retry)));
+    }
     if s.fix_at > 0 {
         let detail = format!(
             "{}, ±{:.0} m, {} campus",

@@ -78,37 +78,7 @@ impl FeeService {
     /// Last persisted snapshot, shown instantly on launch/offline. `None`
     /// until sastrakit has synced any fee resource.
     pub fn cached(&self) -> Option<FeeSnapshot> {
-        let view = self.sync.fees().ok()?;
-        let status = self.sync.sync_status().ok()?;
-        let fee_status = |r: Resource| status.iter().find(|s| s.resource == r);
-        let mut fresh_sources = Vec::new();
-        let mut fetched_at = 0_i64;
-        let mut ever_synced = false;
-        for (resource, source) in [
-            (Resource::FeeDuesSastra, FeeSource::Campus),
-            (Resource::FeeDuesHostel, FeeSource::Hostel),
-            (Resource::PaymentReceipts, FeeSource::Receipts),
-        ] {
-            let Some(s) = fee_status(resource) else {
-                continue;
-            };
-            if let Some(at) = s.last_success_at {
-                ever_synced = true;
-                fetched_at = fetched_at.max(at);
-                if s.freshness != Freshness::Failed {
-                    fresh_sources.push(source);
-                }
-            }
-        }
-        if !ever_synced && view.dues.is_empty() && view.receipts.is_empty() {
-            return None;
-        }
-        Some(FeeSnapshot {
-            demands: view.dues.iter().filter_map(demand_from_view).collect(),
-            receipts: view.receipts.iter().map(receipt_from_view).collect(),
-            fresh_sources,
-            fetched_at_unix: fetched_at,
-        })
+        read(&self.sync)
     }
 
     /// Waits for the next stored change to a fee resource and returns it with
@@ -331,6 +301,42 @@ fn parse_ledger(text: &str) -> NotifyLedger {
 /// Open the payment portal in the system browser.
 pub fn open_payment_portal() -> Result<(), String> {
     webbrowser::open(PAYMENT_PORTAL_URL).map_err(|e| format!("Could not open the browser: {e}"))
+}
+
+/// The persisted fee snapshot (also read by the background fee reminder);
+/// `None` until sastrakit has synced any fee resource.
+pub fn read(sync: &Sastrakit) -> Option<FeeSnapshot> {
+    let view = sync.fees().ok()?;
+    let status = sync.sync_status().ok()?;
+    let fee_status = |r: Resource| status.iter().find(|s| s.resource == r);
+    let mut fresh_sources = Vec::new();
+    let mut fetched_at = 0_i64;
+    let mut ever_synced = false;
+    for (resource, source) in [
+        (Resource::FeeDuesSastra, FeeSource::Campus),
+        (Resource::FeeDuesHostel, FeeSource::Hostel),
+        (Resource::PaymentReceipts, FeeSource::Receipts),
+    ] {
+        let Some(s) = fee_status(resource) else {
+            continue;
+        };
+        if let Some(at) = s.last_success_at {
+            ever_synced = true;
+            fetched_at = fetched_at.max(at);
+            if s.freshness != Freshness::Failed {
+                fresh_sources.push(source);
+            }
+        }
+    }
+    if !ever_synced && view.dues.is_empty() && view.receipts.is_empty() {
+        return None;
+    }
+    Some(FeeSnapshot {
+        demands: view.dues.iter().filter_map(demand_from_view).collect(),
+        receipts: view.receipts.iter().map(receipt_from_view).collect(),
+        fresh_sources,
+        fetched_at_unix: fetched_at,
+    })
 }
 
 /// Today's IST date (the only clock read in the feature).

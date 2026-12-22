@@ -63,8 +63,17 @@ impl AccountState {
     }
 
     /// Runs Google sign-in (native sheet or browser), then loads the profile.
+    /// With friends on the MongoDB service (dev builds), only SASTRA student
+    /// accounts (`<reg no>@sastra.ac.in`) are kept: any other is signed out
+    /// again at once.
     pub async fn sign_in(mut self) -> Result<(), String> {
         let session = service::sign_in_with_google().await?;
+        if crate::features::friends::cloud::active()
+            && crate::features::friends::cloud::student_reg(&session.user.email).is_none()
+        {
+            service::sign_out(&session).await;
+            return Err(crate::features::friends::cloud::STUDENTS_ONLY.to_owned());
+        }
         self.session.set(Some(session));
         self.load_profile().await;
         Ok(())
@@ -73,6 +82,7 @@ impl AccountState {
     pub async fn sign_out(mut self) {
         let current = self.session.read().clone();
         if let Some(session) = current {
+            crate::features::campus_map::presence_server::forget(&session.access_token).await;
             service::sign_out(&session).await;
         }
         self.session.set(None);

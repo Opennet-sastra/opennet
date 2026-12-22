@@ -9,8 +9,7 @@ use crate::features::cgpa::logic::distribution::semester_pills;
 use crate::features::cgpa::logic::gpa::format_gpa;
 use crate::features::cgpa::logic::grade::label;
 use crate::features::cgpa::model::SemesterResult;
-use crate::ui::primitives::{Align, Axis, Badge, Card, ListRow, Stack, Text, TextVariant};
-use crate::ui::theme::Space;
+use crate::ui::primitives::{Badge, Card, ListRow, Text, TextVariant};
 
 /// Most grade pills shown on one row.
 const MAX_PILLS: usize = 4;
@@ -56,13 +55,11 @@ pub fn SemesterTimeline(semesters: Vec<SemesterResult>, on_open: EventHandler<u3
                             initial: "S{number}",
                             chevron: true,
                             trailing: rsx! {
-                                Stack { gap: Space::Xs, align: Align::End,
-                                    Text { variant: TextVariant::Body, "{sgpa}" }
-                                    Stack { axis: Axis::Horizontal, gap: Space::Xs,
-                                        for (text , tone) in pills {
-                                            Badge { key: "{text}", label: text.clone(), tone }
-                                        }
-                                    }
+                                Text { variant: TextVariant::Heading, "{sgpa}" }
+                            },
+                            below: rsx! {
+                                for (text , tone) in pills {
+                                    Badge { key: "{text}", label: text.clone(), tone }
                                 }
                             },
                             onclick: move |_| on_open.call(number),

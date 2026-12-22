@@ -30,7 +30,7 @@ pub fn StatGrid(
     onselect: Option<EventHandler<&'static str>>,
 ) -> Element {
     rsx! {
-        Grid { columns,
+        Grid { columns, min_col_em: 8.0,
             for item in items.iter() {
                 if loading {
                     div { key: "{item.key}", class: "ui-statgrid__skel",

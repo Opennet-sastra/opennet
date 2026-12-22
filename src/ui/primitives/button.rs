@@ -93,4 +93,21 @@ pub fn Button(
     }
 }
 
-pub(crate) const CSS: &str = ".ui-btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-sm);border-radius:var(--radius-full);font-weight:600;white-space:nowrap;transition:transform 120ms ease,background 160ms ease,opacity 160ms ease}.ui-btn:disabled{opacity:0.5;cursor:default}.ui-btn--sm{height:32px;padding:0 var(--space-md);font-size:var(--fs-sm)}.ui-btn--md{height:48px;padding:0 var(--space-lg);font-size:var(--fs-md)}.ui-btn--lg{height:56px;padding:0 var(--space-xl);font-size:var(--fs-md)}.ui-btn--icon{padding:0;width:48px;height:48px}.ui-btn--full{display:flex;width:100%}.ui-btn--primary{background:var(--c-primary);color:var(--c-on-primary)}.ui-btn--secondary{background:transparent;color:var(--c-primary);border:1px solid var(--c-border)}.ui-btn--ghost{background:transparent;color:var(--c-primary)}.ui-btn--ghost.ui-btn--icon{color:var(--c-text)}.ui-btn--ghost:active:not(:disabled){background:var(--c-text-tint)}.ui-btn--danger{background:var(--c-danger);color:var(--c-bg)}.ui-btn .ui-spinner__ring{border-color:currentColor;border-top-color:transparent}";
+/// Heights are minimums: a label too long for the space it gets (narrow
+/// sheet footers, large font sizes) wraps onto a second line instead of
+/// spilling out. Icon-only buttons stay fixed squares.
+pub(crate) const CSS: &str = ".ui-btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-sm);max-width:100%;border-radius:var(--radius-full);font-weight:600;line-height:1.2;text-align:center;transition:transform 120ms ease,background 160ms ease,opacity 160ms ease}\
+.ui-btn__label{min-width:0;overflow-wrap:break-word}\
+.ui-btn:disabled{opacity:0.5;cursor:default}\
+.ui-btn--sm{min-height:32px;padding:var(--space-xs) var(--space-md);font-size:var(--fs-sm)}\
+.ui-btn--md{min-height:48px;padding:var(--space-xs) var(--space-lg);font-size:var(--fs-md)}\
+.ui-btn--lg{min-height:56px;padding:var(--space-xs) var(--space-xl);font-size:var(--fs-md)}\
+.ui-btn--icon{padding:0;width:48px;height:48px;min-height:0;flex:none}\
+.ui-btn--full{display:flex;width:100%}\
+.ui-btn--primary{background:var(--c-primary);color:var(--c-on-primary)}\
+.ui-btn--secondary{background:transparent;color:var(--c-primary);border:1px solid var(--c-border)}\
+.ui-btn--ghost{background:transparent;color:var(--c-primary)}\
+.ui-btn--ghost.ui-btn--icon{color:var(--c-text)}\
+.ui-btn--ghost:active:not(:disabled){background:var(--c-text-tint)}\
+.ui-btn--danger{background:var(--c-danger);color:var(--c-bg)}\
+.ui-btn .ui-spinner__ring{border-color:currentColor;border-top-color:transparent}";

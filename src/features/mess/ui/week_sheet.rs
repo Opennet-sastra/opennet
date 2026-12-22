@@ -221,7 +221,7 @@ fn diet_color(diet: Diet) -> &'static str {
     }
 }
 
-const CSS: &str = "\
+pub(crate) const CSS: &str = "\
 .mw-strip{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}\
 .mw-day{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0;border:1px solid var(--c-border);border-radius:var(--radius-md);background:var(--c-surface);color:var(--c-text);font:inherit;cursor:pointer}\
 .mw-day--today{border-color:var(--c-primary)}\

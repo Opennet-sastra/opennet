@@ -1,13 +1,16 @@
-//! Friends tab: who's free now, a friend's timetable, add / refresh / remove.
+//! Friends UI: the Friends screen (hub, My QR, scan, one person), and the
+//! Timetable's Friends tab (who's free now, a friend's timetable).
 
 mod add_sheet;
+mod cloud_hub;
 mod detail;
+mod hub;
 mod list;
+mod my_qr;
+mod person;
+mod setup;
 
-use dioxus::prelude::*;
-
-use super::model::Friend;
-use super::store;
+pub use hub::FriendsScreen;
 pub use list::FriendsTab;
 
 /// Unix seconds now (device clock).
@@ -27,40 +30,4 @@ pub(super) fn age(fetched_at: i64) -> String {
 /// Suggest a refresh after two weeks (timetables change rarely).
 pub(super) const STALE_DAYS: i64 = 14;
 
-/// Saved friends plus a save helper; shared by the list, detail and add sheet.
-#[derive(Clone, Copy, PartialEq)]
-pub(super) struct FriendsStore {
-    pub friends: Signal<Vec<Friend>>,
-    pub error: Signal<Option<String>>,
-}
-
-impl FriendsStore {
-    /// Adds or replaces (same reg no) and saves.
-    pub fn upsert(mut self, friend: Friend) {
-        {
-            let mut list = self.friends.write();
-            match list.iter_mut().find(|f| f.reg_no == friend.reg_no) {
-                Some(slot) => *slot = friend,
-                None => list.push(friend),
-            }
-        }
-        self.persist();
-    }
-
-    pub fn remove(mut self, reg_no: &str) {
-        self.friends.write().retain(|f| f.reg_no != reg_no);
-        self.persist();
-    }
-
-    fn persist(mut self) {
-        let result = store::save(&self.friends.peek());
-        self.error.set(result.err());
-    }
-}
-
-pub(super) fn use_friends_store() -> FriendsStore {
-    use_hook(|| FriendsStore {
-        friends: Signal::new(store::load()),
-        error: Signal::new(None),
-    })
-}
+pub(super) use crate::features::friends::state::{use_friends as use_friends_store, FriendsStore};

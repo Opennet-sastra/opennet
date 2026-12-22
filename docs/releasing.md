@@ -39,7 +39,7 @@ feature branch ──PR (squash)──► dev main ──just publish──► p
 3. Test builds of the current branch, run on the dev repo and attached to the run:
    - `just build` (Android) or `just build windows` / `just build linux`:
      one platform, compiled with the **fast** profile (no LTO, parallel
-     codegen: minutes quicker, the app a little slower) and no farewell APK.
+     codegen: minutes quicker, the app a little slower).
      `just build android full` uses the real release profile. A
      single-platform run never publishes.
    - `just build-all`: all three, full release profile (and a private
@@ -200,10 +200,10 @@ instead of upgrading.
 
 Releases up to 1.0.3 used dx's default package `com.example.Opennet`; from
 1.1 the app is `io.github.opennet_sastra.opennet`. Android treats a new
-package as a different app, so installs can't update into it. Every release
-therefore also builds the old package once more with `--features farewell`
-(`src/farewell.rs`) and uploads it as `opennet-android-arm64.apk`, the name
-the pre-1.1 in-app updater downloads. That build replaces the old app in
+package as a different app, so installs can't update into it. Releases 1.1
+to 1.2.0 therefore also built the old package once more with
+`--features farewell` (`src/farewell.rs`) and uploaded it as
+`opennet-android-arm64.apk`, the name the pre-1.1 in-app updater downloads. That build replaces the old app in
 place (same package and key, newer version) and:
 
 - shows one screen: install the new opennet, sign in again, uninstall this;
@@ -212,8 +212,12 @@ place (same package and key, newer version) and:
   notification, and nothing else.
 
 The new app's updater only takes `opennet-arm64.apk` / `opennet-vX.Y.Z-arm64.apk`.
-Keep building the farewell APK for a few releases, so installs that skip a
-version still land on it.
+Since 1.2.0 the farewell APK is no longer built (about 5 minutes a release,
+and it never changes): the Release workflow copies `opennet-android-arm64.apk`
+from the previous release into each new one, so installs that skip versions
+still land on it. To rebuild it (e.g. the text changes), build with
+`--features farewell` under the old package id `com.example.Opennet` (see
+git history of `release.yml` for the step) and attach it to the release.
 
 Google sign-in is tied to package + signing key: each package needs an
 Android OAuth client in Google Cloud (project `opennet-sastra`) with the
@@ -255,3 +259,17 @@ SHA-1); until then the native account sheet fails there.
 The workflow pins the Dioxus CLI (`DX_VERSION`, must equal `dioxus` in
 `Cargo.toml`) and the NDK (`NDK_VERSION`). Update them at the top of the
 workflow.
+
+### Where the dev repo's jobs run
+
+In `megabyte44/opennet-dev`, every Linux job (CI, migrations, and the
+release's plan, Linux, Android and publish jobs) runs on a self-hosted
+runner labelled `opennet-box`: the maintainer's instabox machine, with the
+Android SDK and NDK in `/data/android-sdk` (`ANDROID_HOME` comes from the
+runner's `.env` in `/data/actions-runner`). It uses no GitHub Actions
+minutes, runs one job at a time, and picks up jobs only while that machine
+is awake. Windows builds stay on GitHub's runner. In any other repository,
+the public one included, the same jobs use GitHub's runners (the
+`runs-on:` expressions check the repository name).
+
+Runner service: `sudo /data/actions-runner/svc.sh status|start|stop`.

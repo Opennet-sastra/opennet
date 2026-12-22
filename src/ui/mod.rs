@@ -20,6 +20,9 @@ pub mod stylesheet;
 #[allow(unused, clippy::all, clippy::pedantic)]
 pub mod theme;
 
+#[cfg(test)]
+mod gallery;
+
 // Convenience re-exports so features can `use crate::ui::*;`.
 
 #[allow(unused_imports)]

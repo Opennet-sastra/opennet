@@ -8,6 +8,13 @@ check:
     cargo clippy --all-targets -- -D warnings
     cargo test
 
+# Layout check: real components with worst-case data, in Chromium at phone
+# widths (280-900px) and Android font sizes (85-150%), dark and light.
+# Needs Chromium and `npm install` in tools/ui-check once. `--shots DIR` saves screenshots.
+ui-check *ARGS:
+    cargo test ui_gallery -- --ignored
+    node tools/ui-check/check.mjs --themes dark,light {{ARGS}}
+
 # Run the desktop app locally (on Windows build.rs copies WebView2Loader.dll)
 run:
     cargo run
@@ -19,6 +26,7 @@ desktop:
 # Build a debug Android APK for ARM64 phones (needs the Dioxus CLI and the NDK).
 apk:
     dx build --android --target aarch64-linux-android
+    bash tools/android-stage.sh --debug
 
 # GitHub repo `origin` points at (owner/name).
 origin := `git remote get-url origin | sed -E 's#^(https://github.com/|git@github.com:)##; s#\.git$##'`

@@ -2,7 +2,7 @@
 
 mod account_switcher;
 mod credentials_dialog;
-mod onboarding;
+pub(crate) mod onboarding;
 mod redirect;
 mod screen;
 mod startup_error;

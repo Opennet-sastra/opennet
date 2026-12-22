@@ -55,4 +55,4 @@ pub fn Stack(
     }
 }
 
-pub(crate) const CSS: &str = ".ui-stack{display:flex;min-width:0}.ui-stack--v{flex-direction:column}.ui-stack--h{flex-direction:row}.ui-stack--start{align-items:flex-start}.ui-stack--center{align-items:center}.ui-stack--end{align-items:flex-end}.ui-stack--between{align-items:center;justify-content:space-between}.ui-stack--wrap{flex-wrap:wrap}";
+pub(crate) const CSS: &str = ".ui-stack{display:flex;min-width:0}.ui-stack--v{flex-direction:column}.ui-stack--h{flex-direction:row}.ui-stack--start{align-items:flex-start}.ui-stack--center{align-items:center}.ui-stack--end{align-items:flex-end}.ui-stack--between{align-items:center;justify-content:space-between}.ui-stack--between>.ui-text:last-child:not(:first-child){flex:none;max-width:60%;white-space:nowrap}.ui-stack--wrap{flex-wrap:wrap}.ui-stack--h:has(>.ui-btn--full){flex-wrap:wrap}.ui-stack--h.ui-stack--wrap>.ui-stack--v{flex:1 1 9em}.ui-stack--h>.ui-btn--full{width:auto;flex:1 1 8em}";

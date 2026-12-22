@@ -35,6 +35,10 @@ pub const STABLE_APK_NAME: &str = "opennet-arm64.apk";
 pub const LATEST_APK_URL: &str =
     "https://github.com/Opennet-sastra/opennet/releases/latest/download/opennet-arm64.apk";
 
+/// When stable versions come out (shown in About and Settings).
+pub const RELEASE_MONTHS: &str =
+    "New versions come out four times a year: in December, April, July and September.";
+
 /// This build's version.
 pub const CURRENT: &str = env!("CARGO_PKG_VERSION");
 
@@ -181,7 +185,7 @@ pub fn UpdatesRows() -> Element {
     rsx! {
         ListRow {
             title: "Check for updates every day",
-            subtitle: "A banner on Home when a new version is out",
+            subtitle: "A banner on Home when a new version is out (December, April, July and September)",
             leading: IconName::Refresh,
             chevron: false,
             trailing: rsx! {

@@ -479,14 +479,15 @@ pub fn CampusMap() -> Element {
 
     // ── View ──────────────────────────────────────────────────────────────
     let here = whereabouts();
+    // Under "You are in …": only when it says something (simulator, signed out).
     let sharing_line = if sim_on() && share_sim() && account.signed_in() {
-        "Simulated position · shared with friends"
+        Some("Simulated position · shared with friends")
     } else if sim_on() {
-        "Simulated position · not shared"
+        Some("Simulated position · not shared")
     } else if account.signed_in() {
-        "Shared to about 10 m, never your exact location"
+        None
     } else {
-        "Sign in with Google to share with friends"
+        Some("Sign in with Google to share with friends")
     };
     let me_initial = account
         .user()
@@ -556,7 +557,7 @@ pub fn CampusMap() -> Element {
                     icon: IconName::Users,
                     aria_label: "Friends",
                     variant: ButtonVariant::Ghost,
-                    onclick: move |_| { navigator().push(Route::MapFriends {}); },
+                    onclick: move |_| { navigator().push(Route::Friends {}); },
                 }
                 Button {
                     icon: IconName::Refresh,
@@ -627,12 +628,21 @@ pub fn CampusMap() -> Element {
                     Text { variant: TextVariant::Caption, muted: true, "{status}" }
                 }
                 Card { padded: false,
-                    ListRow {
-                        title: here.headline(),
-                        subtitle: sharing_line,
-                        initial: me_initial,
-                        chevron: false,
-                        onclick: move |_| map_call("recenter()"),
+                    if let Some(line) = sharing_line {
+                        ListRow {
+                            title: here.headline(),
+                            subtitle: line,
+                            initial: me_initial.clone(),
+                            chevron: false,
+                            onclick: move |_| map_call("recenter()"),
+                        }
+                    } else {
+                        ListRow {
+                            title: here.headline(),
+                            initial: me_initial.clone(),
+                            chevron: false,
+                            onclick: move |_| map_call("recenter()"),
+                        }
                     }
                     {friend_rows}
                 }
@@ -745,13 +755,13 @@ fn FriendsFooter(signed_in: bool, loaded: bool, empty: bool, error: Option<Strin
                 Stack { gap: Space::Sm,
                     Text { variant: TextVariant::Heading, "No friends yet" }
                     Text { variant: TextVariant::Caption,
-                        "Share your invite code. Friends only ever see which building you're in."
+                        "Scan a friend's QR on the Friends screen. They only see the 30 m square you're in."
                     }
                     Button {
                         label: "Add friends",
                         variant: ButtonVariant::Secondary,
                         full_width: true,
-                        onclick: move |_| { navigator().push(Route::MapFriends {}); },
+                        onclick: move |_| { navigator().push(Route::Friends {}); },
                     }
                 }
             }

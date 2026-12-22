@@ -43,9 +43,11 @@ fn error_text(error: &TimetableError) -> (&'static str, &'static str) {
             "Can't reach the portal",
             "Check your connection and try again.",
         ),
+        // Between semesters the portal shows no timetable table at all, which
+        // reads as a page we can't parse: say it isn't out yet.
         TimetableError::Parse(_) => (
-            "Couldn't read the timetable",
-            "The portal page looks different than expected. Try again later.",
+            "Timetable not available yet",
+            "SASTRA hasn't put up the timetable on the portal yet. It will show here once it's out.",
         ),
         TimetableError::Storage(_) => (
             "Couldn't open saved data",
@@ -63,12 +65,17 @@ fn error_text(error: &TimetableError) -> (&'static str, &'static str) {
 pub fn TimetableFailed(error: TimetableError, on_retry: EventHandler<()>) -> Element {
     let (title, message) = error_text(&error);
     let retry = error != TimetableError::NotSupportedYet;
+    // "Not out yet" is a normal state, not a warning.
+    let calm = matches!(
+        error,
+        TimetableError::NotSupportedYet | TimetableError::Parse(_) | TimetableError::NoTimetable
+    );
     rsx! {
         EmptyState {
-            icon: if error == TimetableError::NotSupportedYet { IconName::Calendar } else { IconName::Alert },
+            icon: if calm { IconName::Calendar } else { IconName::Alert },
             title,
             message,
-            tone: if retry { Tone::Warning } else { Tone::Neutral },
+            tone: if calm { Tone::Neutral } else { Tone::Warning },
             action_label: if retry { Some("Retry".to_string()) } else { None },
             on_action: move |_| on_retry.call(()),
         }

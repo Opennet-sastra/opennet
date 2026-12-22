@@ -128,7 +128,7 @@ pub fn SgpaCalculator(state: CgpaState) -> Element {
                 if let CalcOutcome::Ready { sgpa, credits, projected_cgpa } = outcome {
                     Card { variant: CardVariant::Tinted,
                         Stack { gap: Space::Md,
-                            Grid { columns: 2,
+                            Grid { columns: 2, min_col_em: 7.0,
                                 StatTile { value: format_gpa(sgpa, 2), label: "Expected SGPA", tone: Tone::Primary }
                                 StatTile { value: format_gpa(projected_cgpa, 2), label: if credits_now > 0 { "Projected CGPA" } else { "CGPA" } }
                             }

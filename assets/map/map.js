@@ -378,7 +378,7 @@ window.opennetMap = (() => {
     m.addImage(id, treeImage(theme || readTheme(), i), { pixelRatio: 2 });
   }
 
-  // CSS for the DOM bits (friend avatars, attribution), driven by the --c-* vars.
+  // CSS for the DOM bits (friend avatars), driven by the --c-* vars.
   const CSS = `
 .onm-bub{cursor:pointer;user-select:none;-webkit-user-select:none;
   font-family:Urbanist,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
@@ -401,12 +401,6 @@ window.opennetMap = (() => {
 .onm-bub:active .onm-card{transform:scale(.97)}
 @keyframes onm-pop{from{opacity:0;transform:translateY(8px) scale(.92)}}
 @media (prefers-reduced-motion:reduce){.onm-in{animation:none}}
-.maplibregl-ctrl-attrib.maplibregl-compact{background:var(--c-surface);color:var(--c-text-muted);border-radius:12px;
-  margin:0 0 8px 8px;box-shadow:0 1px 4px rgba(0,0,0,.18);min-height:24px}
-.maplibregl-ctrl-attrib.maplibregl-compact-show{padding:2px 28px 2px 8px}
-.maplibregl-ctrl-attrib a{color:var(--c-text-secondary)}
-.maplibregl-ctrl-attrib-button{background-color:transparent;border-radius:12px}
-.maplibregl-ctrl-bottom-left{z-index:2}
 .maplibregl-canvas{outline:none}`;
   function injectCss() {
     if (document.getElementById("onm-style")) return;
@@ -940,18 +934,11 @@ window.opennetMap = (() => {
       fadeDuration: reduced() ? 0 : 200,
     });
     map.on("styleimagemissing", (e) => (String(e.id).startsWith("tree-") ? addTreeIcon(map, e.id) : addPattern(map, e.id)));
-    // Compact OSM attribution (licence requirement), bottom-left; nothing else on the map.
-    map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-left");
+    // No controls on the map. The data credits (OSM, Overture, Copernicus) are
+    // in About opennet → Map data, and in the README.
     map.on("error", (e) => send({ kind: "error", message: String(e.error && e.error.message) }));
-    // The compact attribution starts open on wide cards; keep it collapsed to its (i) button.
-    const collapseAttrib = () => {
-      const el = container.querySelector(".maplibregl-ctrl-attrib");
-      if (el) { el.classList.remove("maplibregl-compact-show"); el.removeAttribute("open"); }
-    };
     map.on("load", () => {
       map.jumpTo(homeCamera());
-      collapseAttrib();
-      map.once("idle", collapseAttrib);
       send({ kind: "ready" });
       if (source === "gps") startGps();
     });

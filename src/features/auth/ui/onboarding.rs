@@ -147,6 +147,8 @@ const CSS: &str = "\
 @keyframes ob-draw{to{stroke-dashoffset:0}}\
 @keyframes ob-fade{to{opacity:1}}\
 @keyframes ob-slide{from{opacity:0;transform:translate3d(48px,0,0)}to{opacity:1;transform:none}}\
+@media (max-height:700px){.ob__hero{padding:var(--space-lg) 0 var(--space-xl)}.ob__logo{width:64px;height:64px;border-radius:15px;margin-bottom:var(--space-sm)}.ob__name{font-size:28px}}\
+@media (max-height:520px){.ob__hero{flex-direction:row;justify-content:center;gap:var(--space-md);padding:var(--space-sm) 0 var(--space-lg)}.ob__logo{width:40px;height:40px;border-radius:10px;margin:0;box-shadow:none}.ob__name{font-size:24px}.ob__tag{display:none}.ob__card{padding-top:var(--space-lg)}}\
 .ob--still{--base:1}\
 .ob--still .ob__hero .ob-in{animation:none}\
 .ob--still .ob__ring{animation:none;stroke-dashoffset:0}\

@@ -27,8 +27,9 @@ pub struct Circle {
     pub radius_m: f64,
 }
 
-/// The bundled zones, parsed once per process.
-fn index() -> &'static ZoneIndex {
+/// The bundled zones, parsed once per process (also used to name friends'
+/// spots on the Friends screen).
+pub fn index() -> &'static ZoneIndex {
     static INDEX: std::sync::OnceLock<ZoneIndex> = std::sync::OnceLock::new();
     INDEX.get_or_init(|| ZoneIndex::from_geojson(CAMPUS_GEOJSON).unwrap_or_default())
 }

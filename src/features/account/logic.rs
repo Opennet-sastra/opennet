@@ -111,6 +111,37 @@ pub fn parse_callback(target: &str) -> Option<Callback> {
     Some(Callback::Error(message))
 }
 
+/// Supabase Auth `error_code`s that mean the session itself is gone: the
+/// refresh token was revoked, already used, or the user no longer exists.
+const SESSION_GONE: &[&str] = &[
+    "refresh_token_not_found",
+    "refresh_token_already_used",
+    "session_not_found",
+    "session_expired",
+    "user_not_found",
+    "user_banned",
+];
+
+/// True only when a failed token call proves the session is over, so the app
+/// may sign the user out. Everything else (rate limits, server errors, a
+/// campus Wi-Fi login page answering 4xx in HTML, an unreadable body) is
+/// temporary: keep the session and try again later.
+pub fn session_gone(status: u16, body: &serde_json::Value) -> bool {
+    if !matches!(status, 400 | 401 | 403) {
+        return false;
+    }
+    let text = |k: &str| body.get(k).and_then(serde_json::Value::as_str);
+    if text("error_code").is_some_and(|c| SESSION_GONE.contains(&c)) {
+        return true;
+    }
+    // Older Supabase Auth: `{"error":"invalid_grant","error_description":
+    // "Invalid Refresh Token: Already Used"}`.
+    text("error") == Some("invalid_grant")
+        && text("error_description")
+            .or_else(|| text("msg"))
+            .is_some_and(|d| d.contains("Refresh Token"))
+}
+
 /// True when the access token expires within `REFRESH_MARGIN_S`.
 pub fn needs_refresh(expires_at: i64, now: i64) -> bool {
     expires_at - now < REFRESH_MARGIN_S
@@ -151,6 +182,47 @@ pub fn escape_html(s: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn only_a_dead_refresh_token_means_signed_out() {
+        use serde_json::json;
+        assert!(session_gone(
+            400,
+            &json!({"code": 400, "error_code": "refresh_token_not_found", "msg": "Invalid Refresh Token: Refresh Token Not Found"})
+        ));
+        assert!(session_gone(
+            400,
+            &json!({"error_code": "refresh_token_already_used"})
+        ));
+        assert!(session_gone(
+            403,
+            &json!({"error_code": "session_not_found"})
+        ));
+        assert!(session_gone(
+            400,
+            &json!({"error": "invalid_grant", "error_description": "Invalid Refresh Token: Already Used"})
+        ));
+        // Temporary trouble keeps the session.
+        assert!(!session_gone(
+            429,
+            &json!({"error_code": "over_request_rate_limit"})
+        ));
+        assert!(!session_gone(
+            500,
+            &json!({"error_code": "unexpected_failure"})
+        ));
+        assert!(!session_gone(
+            400,
+            &json!({"error_code": "validation_failed"})
+        ));
+        // A captive portal's HTML page: no JSON at all.
+        assert!(!session_gone(403, &serde_json::Value::Null));
+        assert!(!session_gone(
+            404,
+            &json!({"error_code": "refresh_token_not_found"})
+        ));
+    }
+
     use super::*;
 
     #[test]
