@@ -20,7 +20,7 @@ env:
 jobs:
   check:
     name: fmt · clippy · test
-    runs-on: ${{ github.repository == 'megabyte44/opennet-dev' && 'opennet-box' || 'ubuntu-latest' }}
+    runs-on: ${{ contains(fromJSON('["megabyte44/opennet-dev","Indrajitvp/opennet-dev"]'), github.repository) && 'opennet-box' || 'ubuntu-latest' }}
     env:
       MAP_DEPLOY_KEY: ${{ secrets.MAP_DEPLOY_KEY }}
     steps:

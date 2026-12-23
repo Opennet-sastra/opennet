@@ -105,8 +105,8 @@ pub(crate) const CSS: &str = ".ui-btn{display:inline-flex;align-items:center;jus
 .ui-btn--icon{padding:0;width:48px;height:48px;min-height:0;flex:none}\
 .ui-btn--full{display:flex;width:100%}\
 .ui-btn--primary{background:var(--c-primary);color:var(--c-on-primary)}\
-.ui-btn--secondary{background:transparent;color:var(--c-primary);border:1px solid var(--c-border)}\
-.ui-btn--ghost{background:transparent;color:var(--c-primary)}\
+.ui-btn--secondary{background:transparent;color:var(--c-emphasis);border:1px solid var(--c-border)}\
+.ui-btn--ghost{background:transparent;color:var(--c-emphasis)}\
 .ui-btn--ghost.ui-btn--icon{color:var(--c-text)}\
 .ui-btn--ghost:active:not(:disabled){background:var(--c-text-tint)}\
 .ui-btn--danger{background:var(--c-danger);color:var(--c-bg)}\

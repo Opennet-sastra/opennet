@@ -78,7 +78,7 @@ env:
 jobs:
   plan:
     name: Decide whether to release
-    runs-on: ${{ github.repository == 'megabyte44/opennet-dev' && 'opennet-box' || 'ubuntu-latest' }}
+    runs-on: ${{ contains(fromJSON('["megabyte44/opennet-dev","Indrajitvp/opennet-dev"]'), github.repository) && 'opennet-box' || 'ubuntu-latest' }}
     outputs:
       version: ${{ steps.v.outputs.version }}
       tag: ${{ steps.v.outputs.tag }}
@@ -148,7 +148,7 @@ jobs:
     needs: plan
     if: needs.plan.outputs.build == 'true' && needs.plan.outputs.linux == 'true'
     # Oldest supported runner, so the binary runs on older glibc versions too.
-    runs-on: ${{ github.repository == 'megabyte44/opennet-dev' && 'opennet-box' || 'ubuntu-22.04' }}
+    runs-on: ${{ contains(fromJSON('["megabyte44/opennet-dev","Indrajitvp/opennet-dev"]'), github.repository) && 'opennet-box' || 'ubuntu-22.04' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -275,7 +275,7 @@ jobs:
     name: Android arm64
     needs: plan
     if: needs.plan.outputs.build == 'true' && needs.plan.outputs.android == 'true'
-    runs-on: ${{ github.repository == 'megabyte44/opennet-dev' && 'opennet-box' || 'ubuntu-latest' }}
+    runs-on: ${{ contains(fromJSON('["megabyte44/opennet-dev","Indrajitvp/opennet-dev"]'), github.repository) && 'opennet-box' || 'ubuntu-latest' }}
     env:
       KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
       KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -404,7 +404,7 @@ jobs:
     name: Publish GitHub Release
     needs: [plan, linux, windows, android]
     if: needs.plan.outputs.publish == 'true'
-    runs-on: ${{ github.repository == 'megabyte44/opennet-dev' && 'opennet-box' || 'ubuntu-latest' }}
+    runs-on: ${{ contains(fromJSON('["megabyte44/opennet-dev","Indrajitvp/opennet-dev"]'), github.repository) && 'opennet-box' || 'ubuntu-latest' }}
     permissions:
       contents: write
     steps:
