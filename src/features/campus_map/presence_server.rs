@@ -1,7 +1,8 @@
-//! Presence server (experiment, dev and debug builds only): friends' places
-//! on the map come from the MongoDB presence service instead of Supabase.
-//! Set under Settings → Developer tools → Presence server URL; empty (the
-//! default) means Supabase, exactly as before. Design and API:
+//! Presence server: friends' places on the map come from the Cloudflare
+//! presence Worker (MongoDB behind it) instead of Supabase, in every build
+//! with a URL built in (the Release workflow's `OPENNET_PRESENCE_URL`).
+//! Dev builds can change it under Settings → Developer tools → Presence
+//! server URL (`off`: Supabase). Design and API:
 //! `docs/presence-service.md`, `services/presence/README.md`.
 //!
 //! With a URL set:
@@ -15,11 +16,12 @@
 //! - Sign-in stays Supabase's (student Google accounts only): the service
 //!   checks the same access token.
 //!
-//! Never in the official app (`core::channel::DEVELOPER_TOOLS`).
+//! The official app ignores the saved setting and uses the built-in URL.
 
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicI64, AtomicU8, Ordering};
 use std::sync::Mutex;
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde::Deserialize;
 
@@ -34,15 +36,15 @@ const FILE: &str = "presence-server-url";
 /// Grid version 0 in the packed spot: the `g30` grid.
 const GRID_V0: u32 = 0;
 
-/// Built into dev builds from the `PRESENCE_URL` repository variable (the
-/// Release workflow's `OPENNET_PRESENCE_URL`), so testers need not type it.
+/// Built in by the Release workflow (`OPENNET_PRESENCE_URL`): the
+/// `PRESENCE_URL` repository variable, else the production Worker.
 const BUILT_IN: Option<&str> = option_env!("OPENNET_PRESENCE_URL");
 
 /// The presence server URL without a trailing `/`; `None`: Supabase.
 /// The saved setting wins; `off` turns a built-in URL off.
 pub fn url() -> Option<String> {
     if !crate::core::channel::DEVELOPER_TOOLS {
-        return None;
+        return built_in();
     }
     resolve(&saved_text(), BUILT_IN)
 }
@@ -170,6 +172,130 @@ fn refused(status: reqwest::StatusCode) -> PresenceError {
     PresenceError::Server(format!("presence server answered {status}"))
 }
 
+// ── Quiet hours ──────────────────────────────────────────────────────────────
+
+/// Friends' places are off from 21:00 to 07:00 IST (UTC+5:30): no spot is sent
+/// and no friend's place is asked for, to save the service's daily requests.
+/// The service refuses both calls then too. Friend requests still work.
+pub const QUIET_FROM_IST: i64 = 21;
+pub const QUIET_TO_IST: i64 = 7;
+const IST_OFFSET_S: i64 = 5 * 3600 + 30 * 60;
+
+/// Whether `unix` seconds fall in the quiet hours.
+pub fn quiet_at(unix: i64) -> bool {
+    let hour = (unix + IST_OFFSET_S).rem_euclid(86_400) / 3600;
+    !(QUIET_TO_IST..QUIET_FROM_IST).contains(&hour)
+}
+
+pub(crate) fn quiet_error() -> PresenceError {
+    PresenceError::Refused {
+        hint: "quiet_hours".to_owned(),
+        message: "Friends' places are off from 9 PM to 7 AM.".to_owned(),
+    }
+}
+
+/// `Err` during the quiet hours.
+pub(crate) fn check_quiet() -> Result<(), PresenceError> {
+    if quiet_at(unix_now()) {
+        Err(quiet_error())
+    } else {
+        Ok(())
+    }
+}
+
+// ── Daily limits ─────────────────────────────────────────────────────────────
+//
+// Two answers pause calls until the next 00:00 UTC (05:30 IST):
+// - mine: the service allows each account 100 calls a day, then answers `429`
+//   with `x-opennet-limit: daily` and `Retry-After`;
+// - everyone's: Cloudflare's free plan allows 100,000 requests a day for the
+//   whole service, then answers `429` itself (an HTML page, error 1027).
+// A refused call still counts against Cloudflare's daily total, so after one
+// such answer this process stops calling until the reset.
+
+/// Unix seconds until which calls wait (0: not paused).
+static PAUSED_UNTIL: AtomicI64 = AtomicI64::new(0);
+/// Why: `MINE` or `EVERYONE`.
+static PAUSED_WHY: AtomicU8 = AtomicU8::new(0);
+const MINE: u8 = 1;
+const EVERYONE: u8 = 2;
+
+fn unix_now() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX))
+}
+
+fn seconds_to_utc_midnight(unix: i64) -> i64 {
+    86_400 - unix.rem_euclid(86_400)
+}
+
+fn limit_error(why: u8) -> PresenceError {
+    if why == EVERYONE {
+        PresenceError::Refused {
+            hint: "service_limit".to_owned(),
+            message: "Friends' places are paused for everyone until 5:30 AM.".to_owned(),
+        }
+    } else {
+        PresenceError::Refused {
+            hint: "daily_limit".to_owned(),
+            message: "You've used today's friends updates. They start again at 5:30 AM.".to_owned(),
+        }
+    }
+}
+
+/// `Err` while paused by a daily limit.
+pub(crate) fn check_daily() -> Result<(), PresenceError> {
+    if unix_now() < PAUSED_UNTIL.load(Ordering::Relaxed) {
+        Err(limit_error(PAUSED_WHY.load(Ordering::Relaxed)))
+    } else {
+        Ok(())
+    }
+}
+
+/// Which limit an answer is, and the seconds to wait, else `None`.
+fn limit_wait(
+    status: reqwest::StatusCode,
+    headers: &reqwest::header::HeaderMap,
+    now: i64,
+) -> Option<(u8, i64)> {
+    if status != reqwest::StatusCode::TOO_MANY_REQUESTS {
+        return None;
+    }
+    let text = |name| {
+        headers
+            .get(name)
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or("")
+    };
+    if text("x-opennet-limit") == "daily" {
+        let wait = text(reqwest::header::RETRY_AFTER.as_str())
+            .trim()
+            .parse::<i64>()
+            .unwrap_or(3600);
+        return Some((MINE, wait.clamp(60, 86_400)));
+    }
+    // The service's own 429s are JSON (burst limits); Cloudflare's is a page.
+    if text(reqwest::header::CONTENT_TYPE.as_str()).starts_with("text/html") {
+        return Some((EVERYONE, seconds_to_utc_midnight(now).max(60)));
+    }
+    None
+}
+
+/// Pauses calls when `status`/`headers` are a daily-limit answer; returns the
+/// error to show.
+pub(crate) fn note_limit(
+    status: reqwest::StatusCode,
+    headers: &reqwest::header::HeaderMap,
+) -> Option<PresenceError> {
+    let now = unix_now();
+    let (why, wait) = limit_wait(status, headers, now)?;
+    PAUSED_WHY.store(why, Ordering::Relaxed);
+    PAUSED_UNTIL.store(now + wait, Ordering::Relaxed);
+    log::info!("presence server: daily limit reached ({why}), waiting {wait} s");
+    Some(limit_error(why))
+}
+
 /// `PUT /v1/me/spot`. A code that can't be packed (an older zone id) is not
 /// sent: sending `null` would read as ghost.
 pub(crate) async fn put_spot(
@@ -187,6 +313,8 @@ pub(crate) async fn put_spot(
             Some(s)
         }
     };
+    check_quiet()?;
+    check_daily()?;
     let r = http()
         .put(format!("{base}/v1/me/spot"))
         .bearer_auth(token)
@@ -196,6 +324,8 @@ pub(crate) async fn put_spot(
         .map_err(network)?;
     if r.status().is_success() {
         Ok(())
+    } else if let Some(e) = note_limit(r.status(), r.headers()) {
+        Err(e)
     } else {
         Err(refused(r.status()))
     }
@@ -225,6 +355,8 @@ pub async fn set_my_zone(
     base: &str,
     zone: Option<&str>,
 ) -> Result<(), PresenceError> {
+    check_quiet()?;
+    check_daily()?;
     let (_, s) = super::presence::session(account).await?;
     put_spot(base, &s.access_token, zone).await
 }
@@ -234,6 +366,8 @@ pub async fn friends(
     account: AccountState,
     base: &str,
 ) -> Result<Vec<FriendPresence>, PresenceError> {
+    check_quiet()?;
+    check_daily()?;
     let (_, s) = super::presence::session(account).await?;
     let user = s.user.id.clone();
     let roster = cloud::friends(account).await?;
@@ -259,6 +393,8 @@ pub async fn friends(
             with_caches(&user, |c| c.friends = Some((tag, entries.clone())));
         }
         entries
+    } else if let Some(e) = note_limit(r.status(), r.headers()) {
+        return Err(e);
     } else {
         return Err(refused(r.status()));
     };
@@ -304,6 +440,41 @@ mod tests {
         for code in ["g30:0:0:00", "g30:4095:4095:22", "g30:90:70:12"] {
             assert_eq!(unpack(pack(code).unwrap()).as_deref(), Some(code));
         }
+    }
+
+    #[test]
+    fn only_limit_answers_pause() {
+        use reqwest::header::{HeaderMap, HeaderValue, CONTENT_TYPE, RETRY_AFTER};
+        let tmr = reqwest::StatusCode::TOO_MANY_REQUESTS;
+        let now = 1_766_448_000; // 00:00 UTC
+        let mut h = HeaderMap::new();
+        h.insert("x-opennet-limit", HeaderValue::from_static("daily"));
+        h.insert(RETRY_AFTER, HeaderValue::from_static("7200"));
+        assert_eq!(limit_wait(tmr, &h, now), Some((MINE, 7200)));
+        assert_eq!(limit_wait(reqwest::StatusCode::OK, &h, now), None);
+        h.insert(RETRY_AFTER, HeaderValue::from_static("5"));
+        assert_eq!(limit_wait(tmr, &h, now), Some((MINE, 60)));
+        h.insert(RETRY_AFTER, HeaderValue::from_static("soon"));
+        assert_eq!(limit_wait(tmr, &h, now), Some((MINE, 3600)));
+        // The service's burst limit (JSON) doesn't pause.
+        let mut burst = HeaderMap::new();
+        burst.insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));
+        assert_eq!(limit_wait(tmr, &burst, now), None);
+        // Cloudflare's own page: everyone, until 00:00 UTC.
+        let mut cf = HeaderMap::new();
+        cf.insert(
+            CONTENT_TYPE,
+            HeaderValue::from_static("text/html; charset=UTF-8"),
+        );
+        assert_eq!(limit_wait(tmr, &cf, now + 3600), Some((EVERYONE, 82_800)));
+    }
+
+    #[test]
+    fn quiet_from_9_pm_to_7_am_ist() {
+        let midnight_ist = 1_766_448_000 - (5 * 3600 + 30 * 60); // 00:00 IST
+        let at = |h: i64, m: i64| quiet_at(midnight_ist + h * 3600 + m * 60);
+        assert!(at(0, 0) && at(6, 59) && at(21, 0) && at(23, 59));
+        assert!(!at(7, 0) && !at(12, 0) && !at(20, 59));
     }
 
     #[test]

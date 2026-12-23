@@ -66,8 +66,8 @@ pub fn SemesterProgressBar(progress: SemesterProgress) -> Element {
     };
     rsx! {
         Stack { gap: Space::Sm,
-            Text { variant: TextVariant::Label, "{heading}" }
-            ProgressBar { value: progress.fraction * 100.0, label: heading.clone() }
+            Text { variant: TextVariant::Caption, "{heading}" }
+            ProgressBar { value: progress.fraction * 100.0, tone: Tone::Neutral, label: heading.clone() }
             if let Some(line) = caption(&progress) {
                 Text { variant: TextVariant::Caption, "{line}" }
             }

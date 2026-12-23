@@ -7,6 +7,7 @@ use chrono::NaiveDate;
 use dioxus::prelude::*;
 
 use super::card::{self, Card};
+use super::limit;
 use super::model::Friend;
 use super::qr::FriendQr;
 use super::remote::{self, Redeemed};
@@ -61,6 +62,13 @@ pub async fn make_qr(
     Ok((qr, Some(invite)))
 }
 
+/// True when adding the person with `reg_no` would pass the friend limit:
+/// I'm at the limit and they aren't a friend yet (re-adding keeps working).
+pub fn blocked(store: FriendsStore, reg_no: &str) -> bool {
+    let count = limit::count(&store.remote.read(), &store.friends.read());
+    limit::reached(count) && !store.people().iter().any(|p| p.reg_no() == Some(reg_no))
+}
+
 /// What adding from a QR did, for the result message.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Added {
@@ -86,6 +94,14 @@ pub async fn add_from_qr(
         dob,
         key,
     } = qr;
+    if blocked(store, &reg_no) {
+        return Added {
+            name: reg_no,
+            map: None,
+            timetable: Err(limit::LIMIT_MESSAGE.to_owned()),
+            sent_mine: false,
+        };
+    }
     let mut redeemed: Option<Redeemed> = None;
     let mut sent_mine = false;
     let map = match (code, account.signed_in()) {

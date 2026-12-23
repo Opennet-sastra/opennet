@@ -197,7 +197,7 @@ fn refusal(status: reqwest::StatusCode, body: &str) -> PresenceError {
         "too_many_requests" => {
             "You have 50 open requests. Wait for some to be accepted.".to_owned()
         }
-        "friend_limit" => "You already have 500 friends.".to_owned(),
+        "friend_limit" => super::limit::LIMIT_MESSAGE.to_owned(),
         "no_request" => "That request was cancelled.".to_owned(),
         "not_friends" => "You aren't friends any more.".to_owned(),
         "slow_down" => "Too many changes at once. Try again in a few minutes.".to_owned(),
@@ -231,6 +231,11 @@ async fn call(
     etag: Option<&str>,
 ) -> Result<(Option<String>, Option<String>), PresenceError> {
     let base = base().ok_or(PresenceError::NotConfigured)?;
+    // Sign-out and account deletion go through even past the daily limit.
+    let always = method == reqwest::Method::DELETE && path.starts_with("/me");
+    if !always {
+        presence_server::check_daily()?;
+    }
     let (_, s) = presence::session(account).await?;
     let mut req = http()
         .request(method, format!("{base}/v1{path}"))
@@ -246,6 +251,9 @@ async fn call(
     let status = r.status();
     if status == reqwest::StatusCode::NOT_MODIFIED {
         return Ok((None, None));
+    }
+    if let Some(e) = presence_server::note_limit(status, r.headers()) {
+        return Err(e);
     }
     let tag = r
         .headers()

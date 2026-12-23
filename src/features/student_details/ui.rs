@@ -195,7 +195,7 @@ fn Choice(
     }
 }
 
-/// Settings → Account: summary row that opens the details sheet.
+/// Profile: summary row that opens the details sheet.
 #[component]
 pub fn DetailsRow() -> Element {
     let details = use_details();

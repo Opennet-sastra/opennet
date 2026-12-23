@@ -2,7 +2,7 @@
 
 use dioxus::prelude::*;
 
-use crate::features::timetable::logic::format_range;
+use super::day_view::TimeColumn;
 use crate::features::timetable::model::FreeBlock;
 use crate::ui::{ListRow, Tone};
 
@@ -18,7 +18,7 @@ pub fn free_with_line(names: &[String]) -> Option<String> {
     Some(format!("{who} free too"))
 }
 
-/// "Free · 2:00–4:15" or "Lunch", as a day-list row. `free_with` lists the
+/// "Free" or "Lunch", as a day-list row. `free_with` lists the
 /// nicknames of friends free for the whole block (see `free_together_at`).
 #[component]
 pub fn FreeCard(
@@ -33,16 +33,11 @@ pub fn FreeCard(
     } else {
         "Free"
     };
-    let range = format_range(block.start, block.end);
-    let subtitle = match free_with_line(&free_with) {
-        Some(line) => format!("{range} · {line}"),
-        None => range,
-    };
     rsx! {
         ListRow {
-            initial: title[..1].to_string(),
+            lead: rsx! { TimeColumn { start: block.start, end: block.end, is_now } },
             title: title.to_string(),
-            subtitle,
+            subtitle: free_with_line(&free_with),
             value: is_now.then(|| "Now".to_string()),
             status_tone: is_now.then_some(Tone::Primary),
             chevron: false,

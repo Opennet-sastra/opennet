@@ -3,8 +3,8 @@
 //! builds only: [`super::super::widget_samples_enabled`] is always false in
 //! the official app.
 
-use super::{class::ClassCard, list, mess::MessCard, Attendance};
-use crate::features::timetable::{logic::short_date_label, model::LocalDateTime};
+use super::{class::ClassCard, list, long_date, mess::MessCard, Attendance};
+use crate::features::timetable::model::LocalDateTime;
 
 pub fn attendance() -> Attendance {
     Attendance {
@@ -14,58 +14,46 @@ pub fn attendance() -> Attendance {
     }
 }
 
-pub fn class() -> ClassCard {
+pub fn class(now: LocalDateTime) -> ClassCard {
     ClassCard {
-        label: "NOW".into(),
+        header: long_date(now.date),
         title: "Operating Systems".into(),
-        detail: "9:45–10:45 AM · VKJ 204".into(),
-        next: "Next · 10:45–11:45 AM · Computer Networks".into(),
+        time: "9:45 AM - 10:45 AM".into(),
+        venue: "VKJ 204".into(),
+        next: "Next: Computer Networks @ 11:00 AM".into(),
+        tone: "accent",
     }
 }
 
 pub fn list(now: LocalDateTime) -> list::ListCard {
-    let shown = list::target_date(now);
-    let label = if shown == now.date {
-        "Today"
-    } else {
-        "Tomorrow"
-    };
-    let row = |start: &str, end: &str, title: &str, detail: &str, kind| list::Row {
+    let row = |start: &str, end: &str, title: &str, detail: &str| list::Row {
         start: start.into(),
         end: end.into(),
         title: title.into(),
         detail: detail.into(),
-        kind,
     };
     list::ListCard {
-        header: format!("{label} · {}", short_date_label(shown)),
+        header: long_date(list::target_date(now)),
         rows: vec![
+            row("08:45", "09:45", "Database Management Systems", "VKJ 204"),
+            row("09:45", "10:45", "Operating Systems", "VKJ 204"),
+            row("11:00", "12:00", "Computer Networks", "VKJ 112"),
+            row("12:00", "01:00", "🍽️ Lunch Break", ""),
+            row("01:00", "02:00", "🆓 Free Hour", ""),
             row(
-                "8:45",
-                "9:45",
-                "Database Management Systems",
-                "VKJ 204",
-                "class",
-            ),
-            row("9:45", "10:45", "Operating Systems", "VKJ 204", "class"),
-            row("10:45", "11:45", "Computer Networks", "VKJ 112", "class"),
-            row("11:45", "12:45", "Lunch", "", "lunch"),
-            row("12:45", "1:45", "Free hour", "", "free"),
-            row(
-                "1:45",
-                "2:45",
+                "02:00",
+                "03:00",
                 "Design and Analysis of Algorithms",
                 "LTC 3",
-                "class",
             ),
-            row("2:45", "4:45", "Networks Lab", "CSE Lab 2", "class"),
+            row("03:15", "04:15", "Networks Lab", "CSE Lab 2"),
         ],
-        empty: String::new(),
+        empty: None,
     }
 }
 
-/// Twelve dishes, more than any card size shows, to try the "+N more" line.
-pub fn mess(now: LocalDateTime) -> MessCard {
+/// Twelve dishes, more than most card sizes show, to try scrolling.
+pub fn mess() -> MessCard {
     let items = [
         "Chappathi",
         "Veg Salna",
@@ -83,7 +71,6 @@ pub fn mess(now: LocalDateTime) -> MessCard {
     MessCard {
         state: "ready",
         title: "Lunch".into(),
-        subtitle: format!("Sample Mess · Odd week · {}", short_date_label(now.date)),
         items: items.iter().map(|s| (*s).to_string()).collect(),
         special: "Special: Payasam".into(),
         message: String::new(),

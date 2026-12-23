@@ -8,7 +8,11 @@ use dioxus::prelude::*;
 
 use crate::features::campus_map;
 use crate::ui::layout::{Route, Screen, TopBar};
-use crate::ui::primitives::{Button, ButtonVariant, Card, EmptyState, IconName, ListRow, Section};
+use crate::ui::primitives::{
+    Align, Avatar, AvatarSize, Axis, Button, ButtonVariant, Card, CardVariant, EmptyState, Icon,
+    IconName, ListRow, Section, Stack, Text, TextVariant,
+};
+use crate::ui::Space;
 
 /// Placeholder body for a screen whose feature is not built yet.
 #[component]
@@ -92,22 +96,119 @@ pub fn CampusMap() -> Element {
     }
 }
 
-/// One More-menu entry: title, subtitle, icon, destination.
-type Link = (&'static str, &'static str, IconName, Route);
+/// One More-menu entry: title, icon, destination.
+type Link = (&'static str, IconName, Route);
 
 #[component]
 fn LinkGroup(title: String, links: Vec<Link>) -> Element {
     rsx! {
         Section { title,
             Card { padded: false,
-                for (t, sub, icon, route) in links {
+                for (t, icon, route) in links {
                     ListRow {
                         key: "{t}",
                         title: t,
-                        subtitle: sub,
                         leading: icon,
+                        plain: true,
                         onclick: move |_| { navigator().push(route.clone()); },
                     }
+                }
+            }
+        }
+    }
+}
+
+/// Top of More: the active account's avatar, name and register number;
+/// opens the Account screen.
+#[component]
+fn AccountCard() -> Element {
+    let auth = crate::features::auth::use_auth();
+    let active = auth.active_id();
+    let entry = auth.accounts().into_iter().find(|a| a.id == active);
+    let (name, reg_no) = entry.map_or_else(
+        || ("Your account".to_owned(), None),
+        |a| (a.label(), a.name.is_some().then(|| a.reg_no.clone())),
+    );
+    rsx! {
+        Card {
+            variant: CardVariant::Elevated,
+            onclick: move |_| { navigator().push(Route::Account {}); },
+            Stack { axis: Axis::Horizontal, gap: Space::Md, align: Align::Center,
+                Avatar { name: name.clone(), size: AvatarSize::Md }
+                div { style: "flex:1;min-width:0",
+                    Text { variant: TextVariant::Heading, truncate: true, "{name}" }
+                    Text { variant: TextVariant::Caption,
+                        {reg_no.unwrap_or_else(|| "View and manage your account".to_owned())}
+                    }
+                }
+                Icon { name: IconName::ChevronRight, size: 18 }
+            }
+        }
+    }
+}
+
+/// The More menu's link groups. Day scholars have no Hostel entry; the
+/// developer-tools row exists only on dev builds.
+fn more_groups(day_scholar: bool) -> [(&'static str, Vec<Link>); 3] {
+    let mut campus = vec![
+        ("Updates", IconName::Bell, Route::Updates {}),
+        ("Faculty", IconName::Graduation, Route::Faculty {}),
+    ];
+    if !day_scholar {
+        campus.push(("Hostel", IconName::Building, Route::Hostel {}));
+    }
+    campus.push(("Friends", IconName::Users, Route::Friends {}));
+    let mut app = vec![
+        ("Themes", IconName::Sun, Route::Themes {}),
+        ("Notifications", IconName::Alert, Route::Notifications {}),
+        ("Report a problem", IconName::Message, Route::Feedback {}),
+        ("About opennet", IconName::Info, Route::About {}),
+    ];
+    if crate::core::channel::DEVELOPER_TOOLS {
+        app.push(("Developer tools", IconName::Settings, Route::DevTools {}));
+    }
+    let academics = vec![
+        ("Internal marks", IconName::FileText, Route::Marks {}),
+        ("Grades & CGPA", IconName::Award, Route::Grades {}),
+        ("Exam schedule", IconName::Clipboard, Route::Exams {}),
+        ("Courses", IconName::Book, Route::Courses {}),
+        ("Academic calendar", IconName::Calendar, Route::Calendar {}),
+        ("Fees", IconName::CreditCard, Route::Fees {}),
+    ];
+    [("Academics", academics), ("Campus", campus), ("App", app)]
+}
+
+/// One row of the menu.
+#[component]
+fn LinkRow(link: Link) -> Element {
+    let (title, icon, route) = link;
+    rsx! {
+        ListRow {
+            title,
+            leading: icon,
+            plain: true,
+            onclick: move |_| { navigator().push(route.clone()); },
+        }
+    }
+}
+
+/// Every group of the More menu below the account card. In App, the
+/// "Check for updates" row sits after Themes and Notifications.
+#[component]
+pub(crate) fn MoreLinks(day_scholar: bool) -> Element {
+    let [academics, campus, app] = more_groups(day_scholar);
+    let (head, tail) = app.1.split_at(2);
+    rsx! {
+        LinkGroup { title: academics.0, links: academics.1 }
+        LinkGroup { title: campus.0, links: campus.1 }
+        Section { title: app.0,
+            Card { padded: false,
+                for link in head.iter().cloned() {
+                    LinkRow { key: "{link.0}", link }
+                }
+                crate::features::app_update::CheckForUpdatesRow {}
+                for link in tail.iter().cloned() {
+                    LinkRow { key: "{link.0}", link }
                 }
             }
         }
@@ -117,112 +218,6 @@ fn LinkGroup(title: String, links: Vec<Link>) -> Element {
 #[component]
 pub fn More() -> Element {
     let day_scholar = crate::features::student_details::use_details().is_day_scholar();
-    let mut groups: [(&str, Vec<Link>); 3] = [
-        (
-            "Academics",
-            vec![
-                (
-                    "Internal marks",
-                    "CIA and assignment scores",
-                    IconName::FileText,
-                    Route::Marks {},
-                ),
-                (
-                    "Grades & CGPA",
-                    "Results and calculator",
-                    IconName::Award,
-                    Route::Grades {},
-                ),
-                (
-                    "Exam schedule",
-                    "Upcoming exams and halls",
-                    IconName::Clipboard,
-                    Route::Exams {},
-                ),
-                (
-                    "Courses",
-                    "Registered this semester",
-                    IconName::Book,
-                    Route::Courses {},
-                ),
-                (
-                    "Academic calendar",
-                    "Holidays, CIAs, events",
-                    IconName::Calendar,
-                    Route::Calendar {},
-                ),
-            ],
-        ),
-        (
-            "Campus",
-            vec![
-                (
-                    "Updates",
-                    "News and circulars",
-                    IconName::Bell,
-                    Route::Updates {},
-                ),
-                (
-                    "Faculty",
-                    "Directory and contacts",
-                    IconName::Users,
-                    Route::Faculty {},
-                ),
-                (
-                    "Hostel",
-                    "Room and in/out logs",
-                    IconName::Building,
-                    Route::Hostel {},
-                ),
-                (
-                    "Friends",
-                    "Scan a QR: map and timetables",
-                    IconName::Users,
-                    Route::Friends {},
-                ),
-            ],
-        ),
-        (
-            "You",
-            vec![
-                (
-                    "Profile",
-                    "Your student details",
-                    IconName::User,
-                    Route::Profile {},
-                ),
-                (
-                    "Fees",
-                    "Dues, payments and receipts",
-                    IconName::FileText,
-                    Route::Fees {},
-                ),
-                (
-                    "Settings",
-                    "Appearance and preferences",
-                    IconName::Settings,
-                    Route::Settings {},
-                ),
-                (
-                    "Report a problem",
-                    "Bugs and ideas, straight to the team",
-                    IconName::Pencil,
-                    Route::Feedback {},
-                ),
-                (
-                    "About opennet",
-                    "Our promises, plans and website",
-                    IconName::Info,
-                    Route::About {},
-                ),
-            ],
-        ),
-    ];
-    if day_scholar {
-        for (_, links) in &mut groups {
-            links.retain(|(_, _, _, route)| *route != Route::Hostel {});
-        }
-    }
     rsx! {
         Screen {
             header: rsx! {
@@ -238,18 +233,11 @@ pub fn More() -> Element {
                     },
                 }
             },
-            for (title, links) in groups {
-                LinkGroup {
-                    key: "{title}",
-                    title,
-                    links,
-                }
-            }
+            AccountCard {}
+            MoreLinks { day_scholar }
         }
     }
 }
-
-// ── Pushed detail screens ──────────────────────────────────────────────────
 
 #[component]
 pub fn Marks() -> Element {
@@ -344,10 +332,41 @@ pub fn Faculty() -> Element {
     }
 }
 
+/// Old `/settings` links: Settings is split into Account, Themes,
+/// Notifications and Developer tools, so land on More.
 #[component]
 pub fn Settings() -> Element {
+    use_effect(|| {
+        navigator().replace(Route::More {});
+    });
+    rsx! {}
+}
+
+#[component]
+pub fn Account() -> Element {
     rsx! {
-        crate::features::settings::SettingsScreen {}
+        crate::features::settings::AccountScreen {}
+    }
+}
+
+#[component]
+pub fn Themes() -> Element {
+    rsx! {
+        crate::features::settings::ThemesScreen {}
+    }
+}
+
+#[component]
+pub fn Notifications() -> Element {
+    rsx! {
+        crate::features::settings::NotificationsScreen {}
+    }
+}
+
+#[component]
+pub fn DevTools() -> Element {
+    rsx! {
+        crate::features::settings::DevToolsScreen {}
     }
 }
 
@@ -366,6 +385,13 @@ pub fn Feedback() -> Element {
 }
 
 #[component]
+pub fn Fundraiser() -> Element {
+    rsx! {
+        crate::features::fundraiser::FundraiserScreen {}
+    }
+}
+
+#[component]
 pub fn About() -> Element {
     rsx! {
         crate::features::about::AboutScreen {}
@@ -376,5 +402,27 @@ pub fn About() -> Element {
 pub fn Profile() -> Element {
     rsx! {
         crate::features::student_details::ProfileScreen {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn more_menu_has_every_link_with_its_own_icon() {
+        let all: Vec<Link> = more_groups(false).into_iter().flat_map(|g| g.1).collect();
+        let dev = usize::from(crate::core::channel::DEVELOPER_TOOLS);
+        assert_eq!(all.len(), 14 + dev);
+        for (i, a) in all.iter().enumerate() {
+            assert!(
+                all[i + 1..].iter().all(|b| a.1 != b.1 && a.2 != b.2),
+                "{} shares an icon or a destination",
+                a.0
+            );
+        }
+        let day: Vec<Link> = more_groups(true).into_iter().flat_map(|g| g.1).collect();
+        assert_eq!(day.len(), 13 + dev);
+        assert!(day.iter().all(|l| l.0 != "Hostel"));
     }
 }

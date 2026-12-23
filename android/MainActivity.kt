@@ -482,6 +482,26 @@ class MainActivity : WryActivity() {
             }
         }
 
+        /**
+         * Opens the phone's UPI app (GPay, PhonePe, Paytm, ...) for a
+         * `upi://pay` link from the app's Support sheet (src/features/upi).
+         * Answers "ok", "no_app" (no UPI app installed) or "invalid".
+         */
+        @JavascriptInterface
+        fun payUpi(link: String): String {
+            val uri = android.net.Uri.parse(link)
+            if (uri.scheme != "upi" || uri.host != "pay" || uri.getQueryParameter("pa").isNullOrEmpty()) {
+                return "invalid"
+            }
+            val intent = Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            return try {
+                startActivity(intent)
+                "ok"
+            } catch (e: android.content.ActivityNotFoundException) {
+                "no_app"
+            }
+        }
+
         private fun openSettings(intent: Intent) {
             runOnUiThread { startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         }

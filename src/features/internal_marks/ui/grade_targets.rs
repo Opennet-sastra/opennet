@@ -1,19 +1,22 @@
-//! Horizontal list of end-sem marks needed per grade; unattainable grades dimmed,
+//! Tiles with the end-sem marks needed per grade; unattainable grades dimmed,
 //! secured ones shown as "secured".
 
 use dioxus::prelude::*;
 
 use crate::features::internal_marks::logic::end_sem;
-use crate::ui::{Axis, Card, CardVariant, Space, Stack, Text, TextVariant};
+use crate::ui::{Card, CardVariant, Grid, Space, Stack, Text, TextVariant};
 
 /// `internal` is the (actual or predicted) total out of 50, unrounded.
 #[component]
-pub fn GradeTargets(internal: f32) -> Element {
+pub fn GradeTargets(
+    internal: f32,
+    #[props(default = "Grade targets".to_string())] title: String,
+) -> Element {
     let targets = end_sem::targets(internal);
     rsx! {
         Stack { gap: Space::Sm,
-            Text { variant: TextVariant::Heading, "Grade targets" }
-            Stack { axis: Axis::Horizontal, gap: Space::Sm, wrap: true,
+            Text { variant: TextVariant::Heading, "{title}" }
+            Grid { columns: 2, min_col_em: 8.0, gap: Space::Sm,
                 for t in targets {
                     Card { key: "{t.grade}", variant: CardVariant::Tinted,
                         Stack { gap: Space::Xs,

@@ -66,7 +66,8 @@ pub fn CourseDetailSheet(
         Sheet {
             open: true,
             on_close,
-            title: course_name,
+            title: "Course attendance",
+            subtitle: course_name,
             footer: rsx! {
                 Button {
                     label: "Absent dates",

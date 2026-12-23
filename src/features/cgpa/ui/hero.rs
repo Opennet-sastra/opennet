@@ -1,41 +1,40 @@
-//! Headline card: CGPA (4 dp), credits earned, courses cleared, "computed" badge
-//! when the portal value was missing. Respects the Home "hide GPA" preference.
+//! Headline card: CGPA (4 dp), credits earned, courses cleared, a "computed" line
+//! when the portal value was missing.
+//! Always shows the real number; the hide preference only affects Home.
 
 use dioxus::prelude::*;
 
 use super::plural;
 use crate::features::cgpa::logic::gpa::format_gpa;
 use crate::features::cgpa::model::{CgpaSnapshot, CgpaSource};
-use crate::ui::primitives::{Align, Badge, BadgeFill, Card, CardVariant, Stack, StatTile};
-use crate::ui::theme::{Space, Tone};
+use crate::ui::motion::CountUp;
+use crate::ui::primitives::{Align, Card, CardVariant, Stack, Text, TextVariant};
+use crate::ui::theme::Space;
 
-/// Text shown in place of a hidden GPA.
-const MASK: &str = "••••";
-
-/// The big number: 4 dp, or the mask when hidden, or a dash with no result yet.
-pub(super) fn headline(snapshot: &CgpaSnapshot, hidden: bool) -> String {
-    match (snapshot.cgpa, hidden) {
-        (_, true) => MASK.to_owned(),
-        (Some(v), false) => format_gpa(v, 4),
-        (None, false) => "–".to_owned(),
-    }
+/// The big number: 4 dp, or a dash with no result yet.
+pub(super) fn headline(snapshot: &CgpaSnapshot) -> String {
+    snapshot
+        .cgpa
+        .map_or_else(|| "–".to_owned(), |v| format_gpa(v, 4))
 }
 
 #[component]
-pub fn CgpaHero(snapshot: CgpaSnapshot, hidden: bool) -> Element {
-    let value = headline(&snapshot, hidden);
+pub fn CgpaHero(snapshot: CgpaSnapshot) -> Element {
+    let value = headline(&snapshot);
     let computed = snapshot.cgpa_source == Some(CgpaSource::Computed);
     let caption = format!(
-        "CGPA · {} earned · {} cleared",
+        "{} earned · {} cleared",
         plural(snapshot.credits_earned, "credit"),
         plural(snapshot.courses_cleared, "course"),
     );
     rsx! {
-        Card { variant: CardVariant::Tinted,
-            Stack { gap: Space::Sm, align: Align::Start,
-                StatTile { value, label: caption }
-                if computed && !hidden {
-                    Badge { label: "computed", tone: Tone::Neutral, fill: BadgeFill::Soft }
+        Card { variant: CardVariant::Main,
+            Stack { gap: Space::Xs, align: Align::Start,
+                Text { variant: TextVariant::Caption, "CGPA" }
+                span { class: "ui-text ui-text--title", CountUp { value } }
+                Text { variant: TextVariant::Caption, "{caption}" }
+                if computed {
+                    Text { variant: TextVariant::Caption, "Computed from your grades" }
                 }
             }
         }
@@ -52,12 +51,21 @@ mod tests {
             cgpa: Some(8.4521),
             ..CgpaSnapshot::default()
         };
-        assert_eq!(headline(&s, false), "8.4521");
-        assert_eq!(headline(&s, true), MASK);
+        assert_eq!(headline(&s), "8.4521");
+    }
+
+    #[test]
+    fn headline_never_masked_even_if_home_hides_cgpa() {
+        // The hide preference is Home-only; this screen has no mask path.
+        let s = CgpaSnapshot {
+            cgpa: Some(7.0),
+            ..CgpaSnapshot::default()
+        };
+        assert_eq!(headline(&s), "7.0000");
     }
 
     #[test]
     fn headline_without_result() {
-        assert_eq!(headline(&CgpaSnapshot::default(), false), "–");
+        assert_eq!(headline(&CgpaSnapshot::default()), "–");
     }
 }

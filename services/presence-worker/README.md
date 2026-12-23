@@ -86,6 +86,40 @@ The Rust server in [`../presence`](../presence) has only the earlier
 presence-only API (spots, client-sent viewers). The app's MongoDB mode needs
 this Worker.
 
+## Quiet hours
+
+Friends' places are off from **21:00 to 07:00 IST** (`QUIET_HOURS: "21-7"` in
+`wrangler.jsonc`; `"off"` turns them off). `PUT /v1/me/spot` and
+`GET /v1/friends` then answer `403 {"code": "quiet_hours"}`, checked before
+the token, so no Durable Object request is spent. Friend requests and the
+roster work at night. The app doesn't call either route then
+(`presence_server::QUIET_FROM_IST`/`QUIET_TO_IST`): change both together.
+
+## Daily limit per student
+
+Each account (one SASTRA Google account, so one reg no) gets **100 calls per
+UTC day** (`DAILY_LIMIT` in `wrangler.jsonc`). The day resets at 00:00 UTC
+(05:30 IST), with Cloudflare's own daily count.
+
+- Every call reaching the Durable Object counts, `304`s included. Each
+  answer carries `x-opennet-remaining`.
+- The app shows a popup once (reason + Support opennet, the fundraiser's
+  page), also when Cloudflare's own 100,000 a day runs out (its `429` page).
+- Past the limit: `429 {"code": "daily_limit"}` with `x-opennet-limit: daily`
+  and `Retry-After` (seconds to the reset). `DELETE /me` (sign-out) and
+  `DELETE /me/account` still work.
+- The app stops calling after the first such answer until the reset
+  (`presence_server::check_daily`): a refused call still costs one of
+  Cloudflare's 100,000 a day.
+- Counters are kept in memory and saved to Durable Object storage at most
+  once a minute, in 16 shards (`src/daily.ts`): at most ~23,000 storage writes
+  a day, under the free plan's 100,000. A restart before a save forgets up to
+  a minute of counts, in the student's favour.
+- The 10-minute burst limits (`BUDGET`) still apply on top.
+
+With 5,000 students the 100 is a ceiling, not an average: if more than ~1,000
+use all of it on one day, Cloudflare's 100,000 runs out first.
+
 ## Free plan limits (checked 2026-12-22)
 
 | Limit | Free | What it means here |
@@ -125,5 +159,6 @@ tokens, and the tests).
 ```sh
 npm run check                           # TypeScript
 npm run dev:test &                      # local Worker on :8787, local MongoDB
-npm run test:e2e                        # 12 end-to-end tests
+npm run test:e2e                        # 13 end-to-end tests
+npm run test:unit                       # quiet hours
 ```

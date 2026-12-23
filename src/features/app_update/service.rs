@@ -6,11 +6,8 @@ use super::logic::{pick_release, ReleaseDto, UpdateInfo};
 use super::releases_api;
 
 /// Persisted update settings and the last check's result.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct UpdatePrefs {
-    /// Daily automatic check (default on).
-    #[serde(default = "enabled_by_default")]
-    pub enabled: bool,
     /// Unix seconds of the last successful check.
     #[serde(default)]
     pub last_check: Option<i64>,
@@ -22,26 +19,11 @@ pub struct UpdatePrefs {
     pub dismissed: Option<String>,
 }
 
-fn enabled_by_default() -> bool {
-    true
-}
-
-impl Default for UpdatePrefs {
-    fn default() -> Self {
-        Self {
-            enabled: true,
-            last_check: None,
-            latest: None,
-            dismissed: None,
-        }
-    }
-}
-
 fn path() -> Option<std::path::PathBuf> {
     crate::ui::theme::prefs::data_dir().map(|d| d.join("update.json"))
 }
 
-/// Saved prefs, or the defaults (update check on) when missing or unreadable.
+/// Saved prefs, or the defaults when missing or unreadable.
 pub fn load() -> UpdatePrefs {
     path()
         .and_then(|p| std::fs::read_to_string(p).ok())
@@ -88,4 +70,24 @@ pub async fn fetch_latest() -> Result<Option<UpdateInfo>, String> {
         .await
         .map_err(|e| format!("Couldn't read the release list ({e})."))?;
     Ok(pick_release(&releases))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn old_prefs_with_enabled_false_still_load_and_are_ignored() {
+        let json = r#"{"enabled": false, "last_check": 42, "dismissed": "1.0.0"}"#;
+        let prefs: UpdatePrefs = serde_json::from_str(json).expect("old prefs file loads");
+        assert_eq!(prefs.last_check, Some(42));
+        assert_eq!(prefs.dismissed.as_deref(), Some("1.0.0"));
+        // Nothing turns checking off: a stale last check is still due.
+        assert!(super::super::logic::check_due(
+            prefs.last_check,
+            42 + 10 * 24 * 3600
+        ));
+        // Saving drops the old field.
+        assert!(!serde_json::to_string(&prefs).unwrap().contains("enabled"));
+    }
 }

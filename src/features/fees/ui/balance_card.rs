@@ -1,4 +1,4 @@
-//! Headline card: total due, overdue part, processing, next due date, Pay now.
+//! Headline card: total due, overdue part, processing, next due date, Go to Webstream.
 
 use dioxus::prelude::*;
 
@@ -11,9 +11,9 @@ use crate::ui::primitives::{
 };
 use crate::ui::theme::{Space, Tone};
 
-/// Card(Elevated) with Text(total due), Badge(Danger "₹X overdue") when
+/// Card(Main) with Text(total due), Badge(Danger "₹X overdue") when
 /// overdue > 0, Badge(Info "₹Y processing") when processing > 0, next-due
-/// line, and Button("Pay now") -> `service::open_payment_portal`.
+/// line, and Button("Go to Webstream") -> `service::open_payment_portal`.
 /// Shows "No dues" (Success) when due == 0.
 #[component]
 pub fn BalanceCard() -> Element {
@@ -30,7 +30,7 @@ pub fn BalanceCard() -> Element {
         }
     });
     rsx! {
-        Card { variant: CardVariant::Elevated,
+        Card { variant: CardVariant::Main,
             Stack { gap: Space::Md,
                 Text { variant: TextVariant::Label, "Total due" }
                 if has_dues {
@@ -59,7 +59,7 @@ pub fn BalanceCard() -> Element {
                 }
                 if has_dues {
                     Button {
-                        label: "Pay now",
+                        label: "Go to Webstream",
                         variant: ButtonVariant::Primary,
                         full_width: true,
                         onclick: move |_| {

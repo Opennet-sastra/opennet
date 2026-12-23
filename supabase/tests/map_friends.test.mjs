@@ -10,7 +10,9 @@ import { readFileSync, readdirSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 
 const MIGRATIONS = new URL("../migrations/", import.meta.url);
-const file = readdirSync(MIGRATIONS).filter((f) => f.includes("_map_friends")).sort();
+const file = readdirSync(MIGRATIONS)
+  .filter((f) => /_(map_friends|friends_v2|friend_limit)/.test(f))
+  .sort();
 const migration = file.map((f) => readFileSync(new URL(f, MIGRATIONS), "utf8")).join("\n");
 
 const AUTH_STUB = `
@@ -190,4 +192,32 @@ test("remove_friend cuts both directions", async () => {
   assert.deepEqual(await admin(db, "select * from public.friendships"), []);
   assert.deepEqual(await as(db, B, "select * from public.friends_presence()"), []);
   assert.deepEqual(await as(db, B, "select * from public.presence"), []);
+});
+
+test("friend limit: 5 friends, either side, v1 and v2 redeem", async () => {
+  const db = await setup();
+  const others = Array.from({ length: 5 }, (_, i) => `dddddddd-0000-4000-8000-00000000000${i + 1}`);
+  const extra = "eeeeeeee-0000-4000-8000-000000000001";
+  for (const [i, id] of [...others, extra].entries()) {
+    await db.query("insert into auth.users (id, email) values ($1, $2)", [id, `u${i}@gmail.com`]);
+  }
+  // A reaches 5 friends.
+  for (const id of others) await befriend(db, A, id);
+  // A is the redeemer, then the creator: refused both ways, with the hint.
+  const [{ code }] = await as(db, B, "select code from public.create_invite()");
+  await assert.rejects(as(db, A, "select * from public.redeem_invite($1)", [code]), /friend limit reached/);
+  const [{ code: mine }] = await as(db, A, "select code from public.create_invite()");
+  await assert.rejects(as(db, B, "select * from public.redeem_invite($1)", [mine]), /friend limit reached/);
+  await assert.rejects(as(db, B, "select * from public.redeem_invite_v2($1)", [mine]), /friend limit reached/);
+  try {
+    await as(db, B, "select * from public.redeem_invite_v2($1)", [mine]);
+  } catch (e) {
+    assert.equal(e.hint, "friend_limit");
+  }
+  // Nothing was created, and the refused code was not used up.
+  assert.equal((await as(db, A, "select * from public.friends_presence()")).length, 5);
+  assert.equal((await admin(db, "select * from public.friend_invites where redeemed_by is not null and created_by = $1", [A])).length, 5);
+  // Others still make friends among themselves.
+  const [{ code: bc }] = await as(db, B, "select code from public.create_invite()");
+  assert.equal((await as(db, C, "select * from public.redeem_invite_v2($1)", [bc])).length, 1);
 });

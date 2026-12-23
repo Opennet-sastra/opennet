@@ -36,17 +36,6 @@ pub fn subtitle(course: &CourseView) -> String {
     }
 }
 
-/// First letter of the title (or code) for the row's circle.
-pub fn initial(course: &CourseView) -> String {
-    course
-        .course_title
-        .as_deref()
-        .unwrap_or(&course.course_code)
-        .chars()
-        .find(|c| c.is_alphanumeric())
-        .map_or_default(|c| c.to_uppercase().to_string())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -76,11 +65,5 @@ mod tests {
             "CS301 · 1 credit"
         );
         assert_eq!(subtitle(&course("CS301", None, None)), "CS301");
-    }
-
-    #[test]
-    fn initial_prefers_title() {
-        assert_eq!(initial(&course("CS301", Some("dbms"), None)), "D");
-        assert_eq!(initial(&course("CS301", None, None)), "C");
     }
 }

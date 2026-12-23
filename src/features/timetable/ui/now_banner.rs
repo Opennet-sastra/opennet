@@ -4,8 +4,8 @@
 use dioxus::prelude::*;
 
 use crate::features::timetable::logic::{format_hm, format_minutes};
-use crate::features::timetable::model::{NowStatus, ResolvedSlot, SlotKind, UpcomingClass};
-use crate::ui::{Card, CardVariant, Stack, Text, TextVariant};
+use crate::features::timetable::model::{NowStatus, ResolvedSlot, SlotKind};
+use crate::ui::{Card, CardVariant, Space, Stack, Text, TextVariant};
 
 fn name_of(slot: &ResolvedSlot) -> String {
     match &slot.kind {
@@ -15,40 +15,53 @@ fn name_of(slot: &ResolvedSlot) -> String {
     }
 }
 
-/// "Next: OS at 9:45 (LTC-101)".
-fn next_line(slot: &ResolvedSlot) -> String {
-    let mut s = format!(
-        "Next: {} at {}",
-        name_of(slot),
-        format_hm(slot.period.start)
-    );
-    if let SlotKind::Class(c) = &slot.kind {
-        if let Some(room) = &c.room {
-            s.push_str(&format!(" ({room})"));
-        }
+fn room_of(slot: &ResolvedSlot) -> Option<&str> {
+    match &slot.kind {
+        SlotKind::Class(c) => c.room.as_deref(),
+        _ => None,
     }
-    s
 }
 
-/// Title and optional second line, or `None` when the card should be hidden.
-pub fn banner_lines(status: &NowStatus) -> Option<(String, Option<String>)> {
+/// "Next: OS at 9:45 (LTC-101)".
+fn next_line(slot: &ResolvedSlot) -> String {
+    let room = room_of(slot).map_or_else(String::new, |r| format!(" ({r})"));
+    format!(
+        "Next: {} at {}{room}",
+        name_of(slot),
+        format_hm(slot.period.start)
+    )
+}
+
+/// What the card says: when, which class, and where.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NowText {
+    /// "Now · ends in 22 min", "Next class · in 25 min".
+    pub when: Option<String>,
+    pub title: String,
+    pub details: Vec<String>,
+}
+
+/// The card's text, or `None` when there is nothing to say about today.
+pub fn now_text(status: &NowStatus) -> Option<NowText> {
     match status {
         NowStatus::NoClassesToday(_) | NowStatus::UnknownDay => None,
         NowStatus::InSlot {
             current,
             ends_in_min,
             next,
-        } => Some((
-            format!(
-                "In {} · ends in {}",
-                name_of(current),
-                format_minutes(*ends_in_min)
-            ),
-            Some(
+        } => {
+            let mut details: Vec<String> =
+                room_of(current).map(str::to_string).into_iter().collect();
+            details.push(
                 next.as_ref()
                     .map_or_else(|| "Last class of the day".to_string(), next_line),
-            ),
-        )),
+            );
+            Some(NowText {
+                when: Some(format!("Now · ends in {}", format_minutes(*ends_in_min))),
+                title: name_of(current),
+                details,
+            })
+        }
         NowStatus::BeforeFirst {
             next,
             starts_in_min,
@@ -56,27 +69,56 @@ pub fn banner_lines(status: &NowStatus) -> Option<(String, Option<String>)> {
         | NowStatus::Break {
             next,
             starts_in_min,
-        } => Some((
-            format!("{} in {}", name_of(next), format_minutes(*starts_in_min)),
-            Some(next_line(next)),
-        )),
-        NowStatus::DoneForDay => Some(("Done for today".into(), None)),
+        } => {
+            let mut line = format_hm(next.period.start);
+            if let Some(room) = room_of(next) {
+                line = format!("{line} · {room}");
+            }
+            Some(NowText {
+                when: Some(format!(
+                    "Next class · in {}",
+                    format_minutes(*starts_in_min)
+                )),
+                title: name_of(next),
+                details: vec![line],
+            })
+        }
+        NowStatus::DoneForDay => Some(NowText {
+            when: None,
+            title: "Done for today".into(),
+            details: Vec::new(),
+        }),
     }
 }
 
-/// Compact status card. `upcoming` (a later day's class) is accepted for
-/// when today is over; not wired yet.
+/// The current or next class on the Timetable tab.
 #[component]
-pub fn NowBanner(status: NowStatus, upcoming: Option<UpcomingClass>) -> Element {
-    let Some((title, subtitle)) = banner_lines(&status) else {
-        return rsx! {};
+pub fn NowBanner(status: NowStatus) -> Element {
+    match now_text(&status) {
+        Some(text) => rsx! { NowCard { text } },
+        None => rsx! {},
+    }
+}
+
+/// `text` as the screen's main card. Without a `when` there is nothing to
+/// lead with (classes are over), so it is an ordinary card.
+#[component]
+pub fn NowCard(text: NowText, onclick: Option<EventHandler<MouseEvent>>) -> Element {
+    let Some(when) = text.when else {
+        return rsx! {
+            Card { onclick,
+                Text { variant: TextVariant::Heading, "{text.title}" }
+            }
+        };
     };
     rsx! {
-        Card { variant: CardVariant::Tinted,
-            Stack {
-                Text { variant: TextVariant::Heading, "{title}" }
-                if let Some(s) = subtitle {
-                    Text { variant: TextVariant::Caption, "{s}" }
+        Card { variant: CardVariant::Main, onclick,
+            Stack { gap: Space::Xs,
+                Text { variant: TextVariant::Caption, "{when}" }
+                // Course names are long: a step below the screen's own title.
+                span { class: "ui-text ui-text--title", style: "font-size:var(--fs-title)", "{text.title}" }
+                for line in text.details {
+                    Text { key: "{line}", variant: TextVariant::Body, "{line}" }
                 }
             }
         }
@@ -113,20 +155,41 @@ mod tests {
     }
 
     #[test]
-    fn in_class_matches_the_mockup() {
-        let status = NowStatus::InSlot {
-            current: slot("DBMS", None, 525),
+    fn a_running_class_leads_with_its_name() {
+        let mut status = NowStatus::InSlot {
+            current: slot("DBMS", Some("LTC-204"), 525),
             ends_in_min: 22,
             next: Some(slot("OS", Some("LTC-101"), 9 * 60 + 45)),
         };
-        let (title, sub) = banner_lines(&status).unwrap();
-        assert_eq!(title, "In DBMS · ends in 22 min");
-        assert_eq!(sub.unwrap(), "Next: OS at 9:45 (LTC-101)");
+        let text = now_text(&status).unwrap();
+        assert_eq!(text.when.as_deref(), Some("Now · ends in 22 min"));
+        assert_eq!(text.title, "DBMS");
+        assert_eq!(text.details, ["LTC-204", "Next: OS at 9:45 (LTC-101)"]);
+        if let NowStatus::InSlot { next, .. } = &mut status {
+            *next = None;
+        }
+        assert_eq!(
+            now_text(&status).unwrap().details,
+            ["LTC-204", "Last class of the day"]
+        );
+    }
+
+    #[test]
+    fn the_next_class_is_named_once() {
+        let text = now_text(&NowStatus::Break {
+            next: slot("OS", Some("LTC-101"), 9 * 60 + 45),
+            starts_in_min: 25,
+        })
+        .unwrap();
+        assert_eq!(text.when.as_deref(), Some("Next class · in 25 min"));
+        assert_eq!(text.title, "OS");
+        assert_eq!(text.details, ["9:45 · LTC-101"]);
     }
 
     #[test]
     fn hidden_without_classes() {
-        assert!(banner_lines(&NowStatus::UnknownDay).is_none());
-        assert!(banner_lines(&NowStatus::DoneForDay).is_some());
+        assert!(now_text(&NowStatus::UnknownDay).is_none());
+        let done = now_text(&NowStatus::DoneForDay).unwrap();
+        assert_eq!((done.when, done.title.as_str()), (None, "Done for today"));
     }
 }

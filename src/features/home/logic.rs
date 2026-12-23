@@ -3,8 +3,14 @@
 
 use sastrakit::{FeesView, MealView, SemesterResultView};
 
-use crate::features::timetable::logic::{format_clock, weekday_short};
-use crate::features::timetable::model::{ClockTime, DayOrder, NoClassReason, Weekday};
+use crate::features::timetable::logic::{
+    add_days, format_hm, short_date_label, weekday_of, weekday_short,
+};
+use crate::features::timetable::model::{
+    DayOrder, LocalDate, NoClassReason, NowStatus, SlotKind, UpcomingClass, Weekday,
+};
+use crate::features::timetable::ui::day_note::weekday_name;
+use crate::features::timetable::ui::now_banner::{now_text, NowText};
 
 /// First word of the portal name, title-cased ("PUNITH KUMAR" -> "Punith").
 pub fn first_name(full: &str) -> Option<String> {
@@ -124,39 +130,76 @@ pub fn today_tile(order: &DayOrder, weekday: Weekday, classes: usize) -> (String
     }
 }
 
-/// One class of today: start, end, course name. A lab block spanning two
-/// periods is one class.
-pub type TodayClass = (ClockTime, ClockTime, String);
-
-/// Joins back-to-back periods of the same course (a 2-hour lab) into one class.
-pub fn merge_blocks(periods: &[TodayClass]) -> Vec<TodayClass> {
-    let mut out: Vec<TodayClass> = Vec::new();
-    for (start, end, name) in periods {
-        match out.last_mut() {
-            // Same course right after (breaks between periods are short).
-            Some(last) if last.2 == *name && start.0.saturating_sub(last.1 .0) <= 15 => {
-                last.1 = *end;
-            }
-            _ => out.push((*start, *end, name.clone())),
-        }
-    }
-    out
+/// "Tomorrow: Physics at 8:45", "Monday: …", or a date a week or more away.
+pub fn upcoming_line(next: &UpcomingClass, today: LocalDate) -> Option<String> {
+    let SlotKind::Class(class) = &next.slot.kind else {
+        return None;
+    };
+    let day = (1..7)
+        .find(|n| add_days(today, *n) == next.date)
+        .map_or_else(
+            || short_date_label(next.date),
+            |n| match n {
+                1 => "Tomorrow".to_string(),
+                _ => weekday_name(weekday_of(next.date)).to_string(),
+            },
+        );
+    Some(format!(
+        "{day}: {} at {}",
+        class.course.name,
+        format_hm(next.slot.period.start)
+    ))
 }
 
-/// Second line of the Today tile on a class day: "Now: Physics · until
-/// 11:40 AM", "Next: Physics · 11:00 AM", or "Done for today". `None`
-/// when there are no classes.
-pub fn next_class_line(classes: &[TodayClass], now: ClockTime) -> Option<String> {
-    if classes.is_empty() {
-        return None;
+/// Home's first card: the class running now or coming next, or what kind of
+/// day it is. `classes` is `None` before the timetable was ever loaded;
+/// `upcoming` is the line for the next teaching day, when it is known.
+pub fn now_card(
+    status: Option<&NowStatus>,
+    order: &DayOrder,
+    weekday: Weekday,
+    classes: Option<usize>,
+    upcoming: Option<String>,
+) -> NowText {
+    let teaching = matches!(order, DayOrder::Follows(_) | DayOrder::Unknown);
+    let today = |title: String, details: Vec<String>| NowText {
+        when: Some("Today".to_string()),
+        title,
+        details,
+    };
+    // A teaching day before the first load: don't say "No classes".
+    if teaching && classes.is_none() {
+        return today(
+            "Class day".into(),
+            vec!["Open Timetable to see your classes".into()],
+        );
     }
-    if let Some((_, end, name)) = classes.iter().find(|(s, e, _)| *s <= now && now < *e) {
-        return Some(format!("Now: {name} · until {}", format_clock(*end)));
+    let (value, hint) = today_tile(order, weekday, classes.unwrap_or(0));
+    // "Follows Mon's order" -> "5 classes today · Mon's order" on a swapped day.
+    let swapped = hint
+        .as_deref()
+        .and_then(|h| h.strip_prefix("Follows "))
+        .map_or_else(String::new, |o| format!(" · {o}"));
+    if teaching && classes.is_some_and(|n| n > 0) {
+        match status {
+            Some(NowStatus::DoneForDay) => {
+                // "Mon's order" still explains a swapped day once it is over.
+                let order = swapped.strip_prefix(" · ").map(str::to_string);
+                return today(
+                    "Done for today".into(),
+                    order.into_iter().chain(upcoming).collect(),
+                );
+            }
+            Some(live) => {
+                if let Some(mut text) = now_text(live) {
+                    text.details.push(format!("{value} today{swapped}"));
+                    return text;
+                }
+            }
+            None => {}
+        }
     }
-    Some(match classes.iter().find(|(s, _, _)| now < *s) {
-        Some((start, _, name)) => format!("Next: {name} · {}", format_clock(*start)),
-        None => "Done for today".into(),
-    })
+    today(value, hint.into_iter().chain(upcoming).collect())
 }
 
 /// Why there are no classes, for the empty state message.
@@ -217,38 +260,111 @@ mod tests {
     }
 
     use super::*;
+    use crate::features::timetable::model::{
+        ClassInfo, ClockTime, Course, PeriodNo, PeriodSlot, ResolvedSlot, SlotSource,
+    };
     use sastrakit::FeeDueView;
 
+    fn class(name: &str, start: u16) -> ResolvedSlot {
+        ResolvedSlot {
+            period: PeriodSlot {
+                no: PeriodNo(1),
+                start: ClockTime(start),
+                end: ClockTime(start + 50),
+            },
+            kind: SlotKind::Class(ClassInfo {
+                course: Course {
+                    name: name.into(),
+                    ..Course::default()
+                },
+                room: None,
+                faculty: None,
+                is_lab: false,
+                note: None,
+                color_index: 0,
+                source: SlotSource::Portal,
+            }),
+        }
+    }
+
     #[test]
-    fn next_class_line_says_now_next_or_done() {
-        let t = |h: u16, m: u16| ClockTime(h * 60 + m);
-        let periods = vec![
-            (t(8, 45), t(9, 35), "Maths".to_string()),
-            (t(10, 0), t(10, 50), "Physics Lab".to_string()),
-            (t(10, 50), t(11, 40), "Physics Lab".to_string()),
-            (t(13, 30), t(14, 20), "Chemistry".to_string()),
-        ];
-        let classes = merge_blocks(&periods);
-        assert_eq!(classes.len(), 3);
-        assert_eq!(
-            next_class_line(&classes, t(8, 0)).as_deref(),
-            Some("Next: Maths · 8:45 AM")
+    fn now_card_leads_with_the_class() {
+        let status = NowStatus::Break {
+            next: class("Physics", 660),
+            starts_in_min: 25,
+        };
+        let text = now_card(
+            Some(&status),
+            &DayOrder::Follows(Weekday::Mon),
+            Weekday::Sat,
+            Some(5),
+            None,
         );
-        // Inside the lab block: until its last period ends.
+        assert_eq!(text.when.as_deref(), Some("Next class · in 25 min"));
+        assert_eq!(text.title, "Physics");
+        assert_eq!(text.details, ["11:00", "5 classes today · Mon's order"]);
+    }
+
+    #[test]
+    fn now_card_is_true_on_days_without_a_class_to_name() {
+        let monday = DayOrder::Follows(Weekday::Mon);
+        let later = || Some("Tomorrow: Physics at 8:45".to_string());
+        let card = |status: Option<&NowStatus>, order: &DayOrder, classes, upcoming| {
+            let text = now_card(status, order, Weekday::Mon, classes, upcoming);
+            assert_eq!(text.when.as_deref(), Some("Today"));
+            (text.title, text.details)
+        };
+        let done = NowStatus::DoneForDay;
         assert_eq!(
-            next_class_line(&classes, t(10, 55)).as_deref(),
-            Some("Now: Physics Lab · until 11:40 AM")
+            card(Some(&done), &monday, Some(5), later()),
+            ("Done for today".into(), vec![later().unwrap()])
         );
-        // In a break: the next class.
+        let friday = DayOrder::Follows(Weekday::Fri);
         assert_eq!(
-            next_class_line(&classes, t(12, 0)).as_deref(),
-            Some("Next: Chemistry · 1:30 PM")
+            card(Some(&done), &friday, Some(5), None),
+            ("Done for today".into(), vec!["Fri's order".into()])
+        );
+        // No classes at all is not "done".
+        assert_eq!(
+            card(Some(&done), &monday, Some(0), None),
+            ("No classes".into(), vec![])
         );
         assert_eq!(
-            next_class_line(&classes, t(14, 20)).as_deref(),
-            Some("Done for today")
+            card(None, &monday, None, None),
+            (
+                "Class day".into(),
+                vec!["Open Timetable to see your classes".into()]
+            )
         );
-        assert_eq!(next_class_line(&[], t(9, 0)), None);
+        let pongal = DayOrder::NoClasses(NoClassReason::Holiday("Pongal".into()));
+        assert_eq!(
+            card(None, &pongal, None, None),
+            ("Holiday".into(), vec!["Pongal".into()])
+        );
+        let sunday = DayOrder::NoClasses(NoClassReason::Sunday);
+        assert_eq!(
+            card(None, &sunday, Some(0), later()),
+            ("Sunday".into(), vec![later().unwrap()])
+        );
+    }
+
+    #[test]
+    fn upcoming_line_names_the_day() {
+        let today = LocalDate {
+            year: 2026,
+            month: 9,
+            day: 4, // a Friday
+        };
+        let on = |days| {
+            let next = UpcomingClass {
+                date: add_days(today, days),
+                slot: class("Physics", 525),
+            };
+            upcoming_line(&next, today).unwrap()
+        };
+        assert_eq!(on(1), "Tomorrow: Physics at 8:45");
+        assert_eq!(on(3), "Monday: Physics at 8:45");
+        assert_eq!(on(10), "Mon, 14 Sep: Physics at 8:45");
     }
 
     #[test]

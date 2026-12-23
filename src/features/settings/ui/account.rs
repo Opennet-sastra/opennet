@@ -1,47 +1,74 @@
 use dioxus::prelude::*;
 
-use super::super::model::{NavTarget, RowKind, SectionSpec};
-use super::super::state::SettingsState;
-use super::row::SettingRow;
 use crate::features::account::ui::GoogleAccountRow;
+use crate::features::auth::ui::{
+    account_subtitle, ordered_accounts, start_add_account, switch_account,
+};
 use crate::features::auth::use_auth;
-use crate::features::student_details::ui::DetailsRow;
-use crate::ui::layout::Route;
-use crate::ui::primitives::{Card, ListRow, Section};
+use crate::features::student_details::ProfileBody;
+use crate::ui::layout::use_toast;
+use crate::ui::primitives::{Card, Icon, IconName, ListRow, Section};
+use crate::ui::theme::Tone;
 
-/// Account: profile summary (name, reg no) → Profile, your details (hostel,
-/// gender, date of birth), and the Google account used for friends.
+/// The profile, as on the Profile screen (details and virtual ID card).
 #[component]
-pub fn AccountSection(spec: SectionSpec, state: SettingsState) -> Element {
+pub fn ProfileSection() -> Element {
+    rsx! { ProfileBody {} }
+}
+
+/// Signed-in portal accounts: the active one is checked, tapping another
+/// switches to it, and "Add account" signs in one more. Same actions as the
+/// profile button's sheet.
+#[component]
+pub fn PortalAccountsSection() -> Element {
     let auth = use_auth();
-    let summary = auth
-        .kit()
-        .and_then(|k| k.profile().ok().flatten())
-        .map(|s| {
-            let name = s.name.unwrap_or_else(|| "Student".to_owned());
-            format!("{name} · {}", s.reg_number)
-        });
+    let toast = use_toast();
+    let active = auth.active_id();
+    let accounts = ordered_accounts(auth);
+
     rsx! {
-        Section { title: spec.title,
+        Section { title: "Portal accounts",
             Card { padded: false,
-                for row in spec.rows.iter().copied() {
-                    if row.kind == RowKind::Nav(NavTarget::Profile) {
-                        ListRow {
-                            key: "{row.title}",
-                            title: row.title,
-                            subtitle: summary.clone().or_else(|| row.subtitle.map(str::to_owned)),
-                            leading: row.icon,
-                            onclick: move |_| {
-                                navigator().push(Route::Profile {});
-                            },
+                for account in accounts {
+                    {
+                        let current = account.id == active;
+                        let id = account.id.clone();
+                        rsx! {
+                            ListRow {
+                                key: "{account.id}",
+                                title: account.label(),
+                                subtitle: account_subtitle(&account),
+                                initial: account.initial(),
+                                trailing: current.then(|| rsx! {
+                                    Icon { name: IconName::Check, tone: Tone::Success, label: "Current account" }
+                                }),
+                                chevron: false,
+                                onclick: move |_| {
+                                    if !current {
+                                        switch_account(auth, toast, &id);
+                                    }
+                                },
+                            }
                         }
-                    } else {
-                        SettingRow { key: "{row.title}", spec: row, state }
                     }
                 }
-                DetailsRow {}
-                GoogleAccountRow {}
+                ListRow {
+                    title: "Add account",
+                    subtitle: "Sign in with another register number",
+                    leading: IconName::Plus,
+                    onclick: move |_| start_add_account(auth, toast),
+                }
             }
+        }
+    }
+}
+
+/// The Google account used for friends.
+#[component]
+pub fn GoogleSection() -> Element {
+    rsx! {
+        Section { title: "Google account",
+            Card { padded: false, GoogleAccountRow {} }
         }
     }
 }

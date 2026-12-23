@@ -10,7 +10,7 @@ use crate::features::internal_marks::logic::totals::{
 };
 use crate::features::internal_marks::logic::what_if::{missing_mids, predict};
 use crate::features::internal_marks::model::{ComponentKind, CourseMarks, MarkValue, WhatIf};
-use crate::ui::{Badge, Space, Stack, Stepper, Text, TextVariant, Tone};
+use crate::ui::{Axis, Badge, Space, Stack, Stepper, Text, TextVariant, Tone};
 
 #[component]
 pub fn WhatIfSection(
@@ -20,6 +20,9 @@ pub fn WhatIfSection(
 ) -> Element {
     let missing = missing_mids(&course);
     let predicted = predict(&course, &inputs);
+    // Until a mark is entered these would only repeat the card's own targets.
+    let entered =
+        inputs.missing_papers.iter().any(|m| *m > 0) || inputs.assignment.is_some_and(|a| a > 0.0);
     let written = MIDS_PER_COURSE.saturating_sub(missing);
 
     let a_max = assignment_max(mid_max(&course.components));
@@ -75,12 +78,14 @@ pub fn WhatIfSection(
                     }
                 }
             }
-            Badge {
-                label: format!("Predicted internal {} / {}", rounded(predicted), format_mark(predicted.max)),
-                tone: Tone::Info,
+            Stack { axis: Axis::Horizontal,
+                Badge {
+                    label: format!("Predicted internal {} / {}", rounded(predicted), format_mark(predicted.max)),
+                    tone: Tone::Info,
+                }
             }
-            if predicted.max == 50.0 {
-                GradeTargets { internal: predicted.scored }
+            if entered && predicted.max == 50.0 {
+                GradeTargets { internal: predicted.scored, title: "Grade targets with this mark" }
             }
         }
     }

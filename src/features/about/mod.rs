@@ -173,7 +173,7 @@ pub fn AboutScreen() -> Element {
     rsx! {
         Screen {
             header: rsx! { TopBar { title: "About opennet", back: true } },
-            Stack { gap: Space::Lg,
+            Stack { gap: Space::Md,
                 Card {
                     Stack { gap: Space::Sm,
                         Text { variant: TextVariant::Title, "opennet" }

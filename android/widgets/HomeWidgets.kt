@@ -15,7 +15,6 @@ import android.view.View
 import android.widget.RemoteViews
 import android.widget.RemoteViewsService
 import io.github.opennet_sastra.opennet.R
-import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.Executors
 
@@ -120,6 +119,36 @@ abstract class HomeWidget : AppWidgetProvider() {
     /** Collection cards reload their rows here. */
     protected open fun afterPublish(manager: AppWidgetManager, ids: IntArray) {}
 
+    /** Card height in portrait, where the launcher reports it as MAX_HEIGHT. */
+    protected fun height(options: Bundle): Int =
+        options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0).takeIf { it > 0 }
+            ?: options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0).takeIf { it > 0 }
+            ?: Int.MAX_VALUE
+
+    /** The look every card with a header shares. */
+    protected fun RemoteViews.header(colors: WidgetColors, title: String) {
+        setInt(R.id.widget_bg, "setColorFilter", colors.surface)
+        setInt(R.id.widget_logo, "setColorFilter", colors.primary)
+        setInt(R.id.widget_divider, "setBackgroundColor", colors.border)
+        setTextColor(R.id.widget_title, colors.emphasis)
+        setTextViewText(R.id.widget_title, title)
+    }
+
+    /** Less padding above and below, for a card too short for its content. */
+    protected fun RemoteViews.tighten(context: Context) {
+        val dp = context.resources.displayMetrics.density
+        setViewPadding(R.id.widget_content, (14 * dp).toInt(), (8 * dp).toInt(), (14 * dp).toInt(), (8 * dp).toInt())
+    }
+
+    /** Fill a scrolling list from [service]. The data URI keeps the launcher
+     * from sharing one adapter between two cards. */
+    protected fun RemoteViews.rows(context: Context, id: Int, list: Int, service: Class<*>, tap: String) {
+        val intent = Intent(context, service).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+        intent.data = Uri.parse(intent.toUri(Intent.URI_INTENT_SCHEME))
+        setRemoteAdapter(list, intent)
+        setPendingIntentTemplate(list, open(context, tap))
+    }
+
     protected fun open(context: Context, destination: String): PendingIntent {
         val intent = Intent(context, MainActivity::class.java)
             .setAction("dev.dioxus.main.OPEN.$destination")
@@ -141,42 +170,49 @@ class WidgetColors(private val context: Context, private val colors: JSONObject?
     val emphasis = if (colors?.optString("emphasis").isNullOrEmpty()) primary else color("emphasis", R.color.widget_primary)
     val text = color("text", R.color.widget_text)
     val muted = color("muted", R.color.widget_text_muted)
-    val secondary = color("secondary", R.color.widget_primary)
+    val secondary = color("secondary", R.color.widget_text_muted)
     val border = color("border", R.color.widget_border)
 }
 
 class AttendanceWidget : HomeWidget() {
+    private companion object {
+        /** Below this height (dp, at normal text size) the figure shrinks to fit. */
+        const val FULL_HEIGHT = 172
+    }
+
     override fun render(context: Context, id: Int, options: Bundle, data: JSONObject?): RemoteViews {
         val small = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 180) < 180
-        val layout = if (small) R.layout.widget_attendance_small else R.layout.widget_attendance
+        val room = height(options) / maxOf(1f, context.resources.configuration.fontScale)
+        val layout = when {
+            small -> R.layout.widget_attendance_small
+            room < FULL_HEIGHT -> R.layout.widget_attendance_short
+            else -> R.layout.widget_attendance
+        }
         val colors = WidgetColors(context, data?.optJSONObject("colors"))
         val card = data?.optJSONObject("attendance")
         val signedIn = data?.optBoolean("signed_in") == true
         return RemoteViews(context.packageName, layout).apply {
             setOnClickPendingIntent(R.id.widget_root, open(context, "attendance"))
-            setInt(R.id.widget_bg, "setColorFilter", colors.surface)
-            setTextColor(R.id.widget_title, if (small) colors.secondary else colors.emphasis)
-            setTextColor(R.id.widget_percent, if (small) colors.emphasis else colors.text)
-            setTextColor(R.id.widget_updated, colors.muted)
+            setTextColor(R.id.widget_updated, colors.secondary)
             setTextViewText(R.id.widget_percent, card?.getString("percent") ?: "—")
             setTextViewText(R.id.widget_updated, when {
-                !signedIn -> "Tap to sign in"
+                !signedIn -> "Tap to open app"
                 card == null -> "Tap to sync"
                 else -> card.getString("updated")
             })
-            if (!small) {
-                if (options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT) < 130) {
-                    val dp = context.resources.displayMetrics.density
-                    val x = (10 * dp).toInt()
-                    val y = (5 * dp).toInt()
-                    setViewPadding(R.id.widget_content, x, y, x, y)
-                }
+            if (small) {
+                setInt(R.id.widget_bg, "setColorFilter", colors.surface)
+                setTextColor(R.id.widget_title, colors.secondary)
+                setTextColor(R.id.widget_percent, colors.emphasis)
+            } else {
+                header(colors, "ATTENDANCE")
+                if (room < 130) tighten(context)
+                setViewVisibility(R.id.widget_updated, if (room < 110) View.GONE else View.VISIBLE)
                 setInt(R.id.widget_icon, "setColorFilter", colors.primary)
-                setInt(R.id.widget_logo, "setColorFilter", colors.primary)
-                setInt(R.id.widget_divider, "setBackgroundColor", colors.border)
+                setTextColor(R.id.widget_percent, colors.text)
                 setTextColor(R.id.widget_absent, colors.secondary)
                 setTextViewText(R.id.widget_absent, when (val absent = card?.getInt("absent")) {
-                    null -> if (signedIn) "No attendance yet" else "Sign in required"
+                    null -> if (signedIn) "Open app to sync" else "Login required"
                     1 -> "1 hour absent"
                     else -> "$absent hours absent"
                 })
@@ -186,33 +222,41 @@ class AttendanceWidget : HomeWidget() {
 }
 
 class ClassWidget : HomeWidget() {
+    private fun RemoteViews.show(view: Int, visible: Boolean) =
+        setViewVisibility(view, if (visible) View.VISIBLE else View.GONE)
+
     override fun render(context: Context, id: Int, options: Bundle, data: JSONObject?): RemoteViews {
         val colors = WidgetColors(context, data?.optJSONObject("colors"))
         val card = data?.optJSONObject("timetable")
         val signedIn = data?.optBoolean("signed_in") == true
-        val (label, title, detail, next) = when {
-            card != null -> listOf(
-                card.getString("label"), card.getString("title"),
-                card.getString("detail"), card.getString("next"),
-            )
-            !signedIn -> listOf("TIMETABLE", "Sign in to OpenNet", "Tap to open", "")
-            else -> listOf("TIMETABLE", "No timetable yet", "Open OpenNet to load it", "")
-        }
+        val venue = card?.getString("venue").orEmpty()
+        val next = card?.getString("next").orEmpty()
+        // Everything fits from 170 dp. A shorter card gives up, in order: the
+        // title's second line, some padding, the next class, the divider, the room.
+        val room = height(options) / maxOf(1f, context.resources.configuration.fontScale)
         return RemoteViews(context.packageName, R.layout.widget_class).apply {
             setOnClickPendingIntent(R.id.widget_root, open(context, "timetable"))
-            setInt(R.id.widget_bg, "setColorFilter", colors.surface)
+            header(colors, card?.getString("header") ?: "TIMETABLE")
             setInt(R.id.widget_icon, "setColorFilter", colors.primary)
-            setInt(R.id.widget_logo, "setColorFilter", colors.primary)
-            setInt(R.id.widget_divider, "setBackgroundColor", colors.border)
-            setTextColor(R.id.widget_title, colors.emphasis)
-            setTextColor(R.id.widget_class, colors.text)
-            setTextColor(R.id.widget_detail, colors.secondary)
-            setTextColor(R.id.widget_next, colors.muted)
-            setTextViewText(R.id.widget_title, label)
-            setTextViewText(R.id.widget_class, title)
-            setTextViewText(R.id.widget_detail, detail)
+            setInt(R.id.widget_time_icon, "setColorFilter", colors.primary)
+            setInt(R.id.widget_venue_icon, "setColorFilter", colors.primary)
+            setTextColor(R.id.widget_class, when (card?.getString("tone")) {
+                "accent" -> colors.emphasis
+                "quiet" -> colors.secondary
+                else -> colors.text
+            })
+            for (line in intArrayOf(R.id.widget_time, R.id.widget_venue, R.id.widget_next)) {
+                setTextColor(line, colors.secondary)
+            }
+            setTextViewText(R.id.widget_class, card?.getString("title") ?: if (signedIn) "No Data" else "Login Required")
+            setTextViewText(R.id.widget_time, card?.getString("time") ?: if (signedIn) "Open app to sync" else "Open app to sign in")
+            setTextViewText(R.id.widget_venue, venue)
             setTextViewText(R.id.widget_next, next)
-            setViewVisibility(R.id.widget_next, if (next.isEmpty()) View.GONE else View.VISIBLE)
+            setInt(R.id.widget_class, "setMaxLines", if (room >= 170) 2 else 1)
+            if (room < 150) tighten(context)
+            show(R.id.widget_next, next.isNotEmpty() && room >= 134)
+            show(R.id.widget_divider, room >= 119)
+            show(R.id.widget_venue_row, venue.isNotEmpty() && room >= 98)
         }
     }
 }
@@ -236,26 +280,23 @@ class ListWidget : HomeWidget() {
         val colors = WidgetColors(context, data?.optJSONObject("colors"))
         val card = data?.optJSONObject("list")
         val signedIn = data?.optBoolean("signed_in") == true
-        val rows = Intent(context, ListService::class.java)
-            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
-        rows.data = Uri.parse(rows.toUri(Intent.URI_INTENT_SCHEME))
+        val (emoji, title, subtitle) = when {
+            card != null -> card.optJSONObject("empty").let {
+                listOf(it?.getString("emoji").orEmpty(), it?.getString("title").orEmpty(), it?.getString("subtitle").orEmpty())
+            }
+            !signedIn -> listOf("\uD83D\uDD12", "Not logged in", "Open app to sign in")
+            else -> listOf("\uD83D\uDCC5", "No timetable yet", "Open app to sync")
+        }
         return RemoteViews(context.packageName, R.layout.widget_list).apply {
-            setOnClickPendingIntent(R.id.widget_header, open(context, "timetable"))
-            setPendingIntentTemplate(R.id.widget_list, open(context, "timetable"))
-            setRemoteAdapter(R.id.widget_list, rows)
+            setOnClickPendingIntent(R.id.widget_root, open(context, "timetable"))
+            header(colors, card?.getString("header") ?: if (signedIn) "TIMETABLE" else "Login Required")
+            rows(context, id, R.id.widget_list, ListService::class.java, "timetable")
             setEmptyView(R.id.widget_list, R.id.widget_empty)
-            setInt(R.id.widget_bg, "setColorFilter", colors.surface)
-            setInt(R.id.widget_icon, "setColorFilter", colors.primary)
-            setInt(R.id.widget_logo, "setColorFilter", colors.primary)
-            setInt(R.id.widget_divider, "setBackgroundColor", colors.border)
-            setTextColor(R.id.widget_title, colors.emphasis)
-            setTextColor(R.id.widget_empty, colors.muted)
-            setTextViewText(R.id.widget_title, card?.getString("header") ?: "TIMETABLE")
-            setTextViewText(R.id.widget_empty, when {
-                card != null -> card.getString("empty")
-                !signedIn -> "Sign in to OpenNet"
-                else -> "No timetable yet"
-            })
+            setTextColor(R.id.widget_empty_title, colors.text)
+            setTextColor(R.id.widget_empty_subtitle, colors.secondary)
+            setTextViewText(R.id.widget_empty_emoji, emoji)
+            setTextViewText(R.id.widget_empty_title, title)
+            setTextViewText(R.id.widget_empty_subtitle, subtitle)
         }
     }
 
@@ -264,48 +305,55 @@ class ListWidget : HomeWidget() {
     }
 }
 
+/** The meal being served, from the campus clock, as a scrolling list of
+ * dishes. From 280 dp wide they run in two columns. */
+class MessWidget : HomeWidget() {
+    override fun render(context: Context, id: Int, options: Bundle, data: JSONObject?): RemoteViews {
+        val colors = WidgetColors(context, data?.optJSONObject("colors"))
+        val card = data?.optJSONObject("mess")
+        val signedIn = data?.optBoolean("signed_in") == true
+        val wide = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 180) >= 280
+        val tap = card?.getString("tap") ?: "home"
+        return RemoteViews(context.packageName, if (wide) R.layout.widget_mess_wide else R.layout.widget_mess).apply {
+            setOnClickPendingIntent(R.id.widget_root, open(context, tap))
+            header(colors, card?.getString("title")?.uppercase() ?: if (signedIn) "MESS MENU" else "Login Required")
+            setInt(R.id.widget_icon, "setColorFilter", colors.primary)
+            rows(context, id, R.id.widget_items, MessService::class.java, tap)
+        }
+    }
+
+    override fun afterPublish(manager: AppWidgetManager, ids: IntArray) {
+        manager.notifyAppWidgetViewDataChanged(ids, R.id.widget_items)
+    }
+}
+
 class ListService : RemoteViewsService() {
     override fun onGetViewFactory(intent: Intent): RemoteViewsFactory = ListRows(applicationContext)
 }
 
-private class ListRows(private val context: Context) : RemoteViewsService.RemoteViewsFactory {
-    private var rows = JSONArray()
+class MessService : RemoteViewsService() {
+    override fun onGetViewFactory(intent: Intent): RemoteViewsFactory = MessRows(applicationContext)
+}
+
+/** Rows and colors of a scrolling card, always from one snapshot. */
+private abstract class Rows<T>(protected val context: Context) : RemoteViewsService.RemoteViewsFactory {
+    private var rows = emptyList<T>()
     private var colors = WidgetColors(context, null)
+
+    protected abstract fun read(data: JSONObject?): List<T>
+    protected abstract fun view(row: T, colors: WidgetColors): RemoteViews
 
     override fun onCreate() {}
 
-    // Runs off the main thread. Rows and colors come from one snapshot.
+    // Runs off the main thread.
     override fun onDataSetChanged() {
         val data = HomeSnapshot.load(context)
-        rows = data?.optJSONObject("list")?.optJSONArray("rows") ?: JSONArray()
+        rows = read(data)
         colors = WidgetColors(context, data?.optJSONObject("colors"))
     }
 
-    override fun getCount() = rows.length()
-
-    override fun getViewAt(position: Int): RemoteViews {
-        val row = rows.getJSONObject(position)
-        val accent = when (row.getString("kind")) {
-            "class" -> colors.primary
-            "lunch" -> colors.secondary
-            else -> colors.border
-        }
-        val detail = row.getString("detail")
-        return RemoteViews(context.packageName, R.layout.widget_list_row).apply {
-            setInt(R.id.row_accent, "setBackgroundColor", accent)
-            setTextViewText(R.id.row_start, row.getString("start"))
-            setTextViewText(R.id.row_end, row.getString("end"))
-            setTextViewText(R.id.row_title, row.getString("title"))
-            setTextViewText(R.id.row_detail, detail)
-            setViewVisibility(R.id.row_detail, if (detail.isEmpty()) View.GONE else View.VISIBLE)
-            setTextColor(R.id.row_start, colors.text)
-            setTextColor(R.id.row_end, colors.muted)
-            setTextColor(R.id.row_title, colors.text)
-            setTextColor(R.id.row_detail, colors.muted)
-            setOnClickFillInIntent(R.id.row_root, Intent())
-        }
-    }
-
+    override fun getCount() = rows.size
+    override fun getViewAt(position: Int): RemoteViews? = rows.getOrNull(position)?.let { view(it, colors) }
     override fun getLoadingView(): RemoteViews? = null
     override fun getViewTypeCount() = 1
     override fun getItemId(position: Int) = position.toLong()
@@ -313,72 +361,45 @@ private class ListRows(private val context: Context) : RemoteViewsService.Remote
     override fun onDestroy() {}
 }
 
-/** The meal being served, from the campus clock. A narrow card lists the
- * dishes in one column; from 280 dp wide it uses two. Each column holds as
- * many lines as the card's height fits, and when dishes are still left over
- * the last visible line says how many more there are. */
-class MessWidget : HomeWidget() {
-    override fun render(context: Context, id: Int, options: Bundle, data: JSONObject?): RemoteViews {
-        val colors = WidgetColors(context, data?.optJSONObject("colors"))
+private class ListRows(context: Context) : Rows<JSONObject>(context) {
+    override fun read(data: JSONObject?): List<JSONObject> {
+        val rows = data?.optJSONObject("list")?.optJSONArray("rows") ?: return emptyList()
+        return List(rows.length()) { rows.getJSONObject(it) }
+    }
+
+    override fun view(row: JSONObject, colors: WidgetColors) =
+        RemoteViews(context.packageName, R.layout.widget_list_row).apply {
+            setInt(R.id.row_accent, "setColorFilter", colors.primary)
+            setTextViewText(R.id.row_start, row.getString("start"))
+            setTextViewText(R.id.row_end, row.getString("end"))
+            setTextViewText(R.id.row_title, row.getString("title"))
+            setTextViewText(R.id.row_detail, row.getString("detail"))
+            setTextColor(R.id.row_start, colors.text)
+            setTextColor(R.id.row_end, colors.secondary)
+            setTextColor(R.id.row_title, colors.text)
+            setTextColor(R.id.row_detail, colors.secondary)
+            setOnClickFillInIntent(R.id.row_root, Intent())
+        }
+}
+
+/** One dish per row, then the day's special. A card without a menu says why
+ * in a single row. */
+private class MessRows(context: Context) : Rows<String>(context) {
+    override fun read(data: JSONObject?): List<String> {
         val card = data?.optJSONObject("mess")
-        val signedIn = data?.optBoolean("signed_in") == true
-        val wide = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250) >= 280
-        val special = card?.optString("special").orEmpty()
-        val lines = itemLines(context, options, special.isNotEmpty())
-        val items = card?.optJSONArray("items")?.let { list -> List(list.length()) { list.getString(it) } }.orEmpty()
-        val message = when {
-            card == null && !signedIn -> "Sign in to OpenNet"
-            card == null -> "Open OpenNet to load the menu"
-            else -> card.getString("message")
-        }
-        val (first, second) = columns(items, lines, if (wide) 2 else 1)
-        val tap = card?.getString("tap") ?: "home"
-        return RemoteViews(context.packageName, R.layout.widget_mess).apply {
-            setOnClickPendingIntent(R.id.widget_root, open(context, tap))
-            setInt(R.id.widget_bg, "setColorFilter", colors.surface)
-            setInt(R.id.widget_icon, "setColorFilter", colors.primary)
-            setInt(R.id.widget_logo, "setColorFilter", colors.primary)
-            setInt(R.id.widget_divider, "setBackgroundColor", colors.border)
-            setTextColor(R.id.widget_title, colors.emphasis)
-            setTextColor(R.id.widget_subtitle, colors.muted)
-            setTextColor(R.id.widget_special, colors.secondary)
-            setTextColor(R.id.widget_items, colors.text)
-            setTextColor(R.id.widget_items_more, colors.text)
-            setTextViewText(R.id.widget_title, card?.getString("title")?.uppercase() ?: "MESS MENU")
-            setTextViewText(R.id.widget_subtitle, card?.getString("subtitle").orEmpty())
-            setViewVisibility(R.id.widget_subtitle, if (card?.getString("subtitle").isNullOrEmpty()) View.GONE else View.VISIBLE)
-            setTextViewText(R.id.widget_special, special)
-            setViewVisibility(R.id.widget_special, if (special.isEmpty()) View.GONE else View.VISIBLE)
-            setTextViewText(R.id.widget_items, if (items.isEmpty()) message else first)
-            setInt(R.id.widget_items, "setMaxLines", if (items.isEmpty()) 3 else lines)
-            setTextViewText(R.id.widget_items_more, second)
-            setInt(R.id.widget_items_more, "setMaxLines", lines)
-            setViewVisibility(R.id.widget_items_more, if (second.isEmpty()) View.GONE else View.VISIBLE)
-        }
+            ?: return listOf(if (data?.optBoolean("signed_in") == true) "Open app to load the menu" else "Open app to sign in")
+        val items = card.getJSONArray("items")
+        if (items.length() == 0) return listOf(card.getString("message"))
+        val special = card.getString("special")
+        return List(items.length()) { items.getString(it) } + listOf(special).filter { it.isNotEmpty() }
     }
 
-    /** Dish lines that fit one column. In portrait the card is MIN_WIDTH wide
-     * and MAX_HEIGHT tall; the fixed parts of widget_mess.xml (padding, header,
-     * subtitle, divider and the optional special line) come off first. */
-    private fun itemLines(context: Context, options: Bundle, hasSpecial: Boolean): Int {
-        val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
-            .takeIf { it > 0 } ?: options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 110)
-        val scale = context.resources.configuration.fontScale
-        val chrome = 24f + 18f + (2f + 13f + 9f) * scale + (if (hasSpecial) 16f * scale else 0f)
-        // 13sp text plus 2dp line spacing (widget_items).
-        val line = 15.5f * scale + 2f
-        return ((height - chrome) / line).toInt().coerceIn(1, 20)
-    }
-
-    /** Fills [count] columns of [lines] dishes each. When dishes are left over,
-     * the final visible line becomes "+N more". */
-    private fun columns(items: List<String>, lines: Int, count: Int): Pair<String, String> {
-        val room = lines * count
-        val rows = if (items.size <= room) {
-            items.map { "\u2022 $it" }
-        } else {
-            items.take(room - 1).map { "\u2022 $it" } + "+${items.size - room + 1} more"
+    override fun view(row: String, colors: WidgetColors) =
+        RemoteViews(context.packageName, R.layout.widget_mess_row).apply {
+            // The accent at 40% opacity.
+            setInt(R.id.row_accent, "setColorFilter", (colors.primary and 0x00FFFFFF) or 0x66000000)
+            setTextViewText(R.id.row_title, row)
+            setTextColor(R.id.row_title, colors.text)
+            setOnClickFillInIntent(R.id.row_root, Intent())
         }
-        return rows.take(lines).joinToString("\n") to rows.drop(lines).joinToString("\n")
-    }
 }

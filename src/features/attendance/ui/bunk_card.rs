@@ -18,7 +18,16 @@ fn hours(n: u32) -> String {
     }
 }
 
-/// Bunk planner. With the academic calendar and timetable it shows the
+/// The planner's answer in one line, for the row that opens it.
+pub fn plan_line(plan: Option<&OverallBunkPlan>) -> String {
+    match plan {
+        Some(p) if p.over_by > 0 => format!("{} over this semester's budget", hours(p.over_by)),
+        Some(p) => format!("{} left to miss this semester", hours(p.remaining)),
+        None => "Plan the hours you can miss".to_string(),
+    }
+}
+
+/// Bunk planner, under the row that opens it. With the academic calendar and timetable it shows the
 /// semester budget (`plan`); without them, the skip count from attendance so
 /// far, and the buttons stay disabled (nothing to adjust yet).
 #[component]
@@ -36,7 +45,10 @@ pub fn BunkCard(
             let (figure, caption, tone) = if p.over_by > 0 {
                 (
                     p.over_by.to_string(),
-                    format!("{} over this semester's budget", hours(p.over_by)),
+                    format!(
+                        "{} over this semester's budget",
+                        if p.over_by == 1 { "hour" } else { "hours" }
+                    ),
                     Tone::Danger,
                 )
             } else {
@@ -72,7 +84,7 @@ pub fn BunkCard(
             rsx! {
                 Stack { axis: Axis::Horizontal, gap: Space::Md, align: Align::Center,
                     span {
-                        style: "font-size:var(--fs-xl);font-weight:700;line-height:1;color:{tone.text_var()};font-variant-numeric:tabular-nums",
+                        style: "font-size:var(--fs-figure);font-weight:700;line-height:1;color:{tone.text_var()};font-variant-numeric:tabular-nums",
                         "{figure}"
                     }
                     Text { variant: TextVariant::Body, "{caption}" }
@@ -83,7 +95,9 @@ pub fn BunkCard(
                 }
                 Stack { gap: Space::Xs,
                     Text { variant: TextVariant::Caption, "Attend every class from now: {attend_all}" }
-                    Text { variant: TextVariant::Caption, "Miss all {p.remaining} you're allowed: {use_all}" }
+                    if p.remaining > 0 {
+                        Text { variant: TextVariant::Caption, "Miss all {p.remaining} you're allowed: {use_all}" }
+                    }
                 }
             }
         }
@@ -107,7 +121,6 @@ pub fn BunkCard(
     rsx! {
         Card { variant: CardVariant::Tinted,
             Stack { gap: Space::Md,
-                Text { variant: TextVariant::Heading, "Bunk planner" }
                 {body}
                 Stack { axis: Axis::Horizontal, gap: Space::Md, align: Align::Stretch,
                     Button {
@@ -127,5 +140,31 @@ pub fn BunkCard(
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn plan_line_gives_the_answer() {
+        let mut plan = OverallBunkPlan {
+            semester_hours: 400,
+            max_bunkable: 100,
+            used: 88,
+            remaining: 12,
+            over_by: 0,
+            projected_if_attend_all: None,
+            projected_if_use_all: None,
+        };
+        assert_eq!(
+            plan_line(Some(&plan)),
+            "12 hours left to miss this semester"
+        );
+        plan.remaining = 0;
+        plan.over_by = 1;
+        assert_eq!(plan_line(Some(&plan)), "1 hour over this semester's budget");
+        assert_eq!(plan_line(None), "Plan the hours you can miss");
     }
 }

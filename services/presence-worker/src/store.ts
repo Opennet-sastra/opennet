@@ -19,7 +19,7 @@ import { MongoClient, MongoServerError, UUID, type Collection, type Db } from "m
 export const FRESH_S = 30 * 60;
 /** Open requests one student may have sent at once. */
 export const MAX_OUTGOING = 50;
-export const MAX_FRIENDS = 500;
+export const MAX_FRIENDS = 5;
 
 export interface UserDoc {
   _id: UUID;

@@ -30,21 +30,20 @@
                 android:text="@string/widget_attendance_title"
                 android:textColor="@color/widget_primary" android:textSize="14sp" android:textStyle="bold"
                 android:fontFamily="sans-serif-medium" android:letterSpacing="0.05"
-                android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="14sp"
                 android:maxLines="1" android:ellipsize="end" />
 
             <ImageView
                 android:id="@+id/widget_logo"
                 android:layout_width="18dp" android:layout_height="18dp"
-                android:src="@drawable/ic_launcher_foreground" android:tint="@color/widget_primary"
-                android:scaleType="centerCrop" android:importantForAccessibility="no" />
+                android:src="@drawable/widget_logo"
+                android:scaleType="fitCenter" android:importantForAccessibility="no" />
         </LinearLayout>
 
         <ImageView
             android:id="@+id/widget_divider"
             android:layout_width="match_parent" android:layout_height="1dp"
             android:background="@color/widget_border"
-            android:layout_marginTop="3dp" android:layout_marginBottom="3dp"
+            android:layout_marginTop="10dp" android:layout_marginBottom="10dp"
             android:importantForAccessibility="no" />
 
         <TextView
@@ -53,17 +52,18 @@
 
         <TextView
             android:id="@+id/widget_percent"
-            android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="8"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:autoSizeMinTextSize="24sp"
             android:gravity="center" android:text="—" android:textColor="@color/widget_text"
-            android:textSize="26sp" android:textStyle="bold" android:maxLines="1"
-            android:includeFontPadding="false" android:autoSizeTextType="uniform"
-            android:autoSizeMinTextSize="12sp" android:autoSizeMaxTextSize="48sp" />
+            android:textSize="48sp" android:textStyle="bold" android:maxLines="1"
+            android:autoSizeTextType="uniform" android:autoSizeMaxTextSize="48sp" />
 
         <TextView
             android:id="@+id/widget_absent"
             android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:gravity="center" android:textColor="@color/widget_primary" android:textSize="13sp"
-            android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" />
+            android:textColor="@color/widget_text_muted" android:textSize="13sp"
+            android:gravity="center" android:layout_marginTop="4dp"
+            android:maxLines="1" android:ellipsize="end" />
 
         <TextView
             android:layout_width="match_parent" android:layout_height="0dp"
@@ -72,7 +72,8 @@
         <TextView
             android:id="@+id/widget_updated"
             android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:text="@string/widget_open" android:textColor="@color/widget_text_muted" android:textSize="11sp"
-            android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" />
+            android:text="@string/widget_open"
+            android:textColor="@color/widget_text_muted" android:textSize="11sp"
+            android:maxLines="1" android:ellipsize="end" />
     </LinearLayout>
 </FrameLayout>

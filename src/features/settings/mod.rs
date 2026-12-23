@@ -1,5 +1,5 @@
-//! Settings: data-driven list of sections and rows (theme, account, prefs,
-//! storage, about).
+//! Settings: data-driven sections and rows, shown on the Account, Themes,
+//! Notifications and Developer tools screens.
 
 pub mod model;
 pub mod service;
@@ -7,4 +7,4 @@ pub mod state;
 pub mod theme_draft;
 pub mod ui;
 
-pub use ui::SettingsScreen;
+pub use ui::{AccountScreen, DevToolsScreen, NotificationsScreen, ThemesScreen};

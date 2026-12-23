@@ -109,6 +109,49 @@ impl Draft {
     }
 }
 
+/// The scheme the gallery browses for `mode`: fixed modes show their own
+/// scheme, Auto follows the system.
+pub const fn scheme_for(mode: ThemeMode, system_dark: bool) -> Scheme {
+    match mode {
+        ThemeMode::Light => Scheme::Light,
+        ThemeMode::Dark => Scheme::Dark,
+        ThemeMode::Auto => {
+            if system_dark {
+                Scheme::Dark
+            } else {
+                Scheme::Light
+            }
+        }
+    }
+}
+
+/// Every gallery theme of `scheme` in one row, in group order.
+pub fn rail(scheme: Scheme) -> Vec<&'static ThemeEntry> {
+    groups(scheme)
+        .into_iter()
+        .flat_map(|(_, entries)| entries)
+        .collect()
+}
+
+/// The theme `delta` places from `id` in `rail(scheme)`, stopping at either
+/// end. `None` when `id` is not in the rail or the move would not change it.
+pub fn step(scheme: Scheme, id: &str, delta: isize) -> Option<&'static str> {
+    let row = rail(scheme);
+    let at = row.iter().position(|e| e.id == id)?;
+    let to = at.saturating_add_signed(delta).min(row.len() - 1);
+    (to != at).then(|| row[to].id)
+}
+
+/// The typeface actually drawn: the person's choice, or the theme's own when
+/// the choice is Auto.
+pub fn effective_font(entry: &ThemeEntry, chosen: Font) -> Font {
+    if chosen == Font::Auto {
+        entry.font
+    } else {
+        chosen
+    }
+}
+
 /// Theme swatches the Appearance section shows for `appearance`: the theme in
 /// force for a fixed mode, both slots (light then dark) in Auto, as the
 /// system decides which applies.
@@ -328,5 +371,51 @@ mod tests {
             ..coral
         };
         assert_eq!(theme_summary(&sage), "Sage");
+    }
+
+    #[test]
+    fn mode_picks_the_browsed_scheme() {
+        assert_eq!(scheme_for(ThemeMode::Light, true), Scheme::Light);
+        assert_eq!(scheme_for(ThemeMode::Dark, false), Scheme::Dark);
+        assert_eq!(scheme_for(ThemeMode::Auto, true), Scheme::Dark);
+        assert_eq!(scheme_for(ThemeMode::Auto, false), Scheme::Light);
+    }
+
+    #[test]
+    fn rail_holds_each_theme_once_in_group_order() {
+        for scheme in [Scheme::Light, Scheme::Dark] {
+            let row = rail(scheme);
+            let total: usize = groups(scheme).iter().map(|(_, e)| e.len()).sum();
+            assert_eq!(row.len(), total);
+            assert!(row.iter().all(|e| e.scheme == scheme));
+        }
+    }
+
+    #[test]
+    fn step_moves_by_one_and_stops_at_the_ends() {
+        let row = rail(Scheme::Dark);
+        let (first, second, last) = (row[0].id, row[1].id, row[row.len() - 1].id);
+        assert_eq!(step(Scheme::Dark, first, 1), Some(second));
+        assert_eq!(step(Scheme::Dark, second, -1), Some(first));
+        assert_eq!(step(Scheme::Dark, first, -1), None);
+        assert_eq!(step(Scheme::Dark, last, 1), None);
+        assert_eq!(step(Scheme::Dark, "swiss-light", 1), None);
+    }
+
+    #[test]
+    fn effective_font_prefers_the_choice() {
+        let entry = palette::find("midas-dark").unwrap();
+        assert_eq!(effective_font(entry, Font::Auto), entry.font);
+        assert_eq!(effective_font(entry, Font::Geist), Font::Geist);
+    }
+
+    #[test]
+    fn every_gallery_theme_has_a_short_mood() {
+        for scheme in [Scheme::Light, Scheme::Dark] {
+            for e in rail(scheme) {
+                let words = e.mood.split_whitespace().count();
+                assert!((3..=6).contains(&words), "{}: {:?}", e.id, e.mood);
+            }
+        }
     }
 }

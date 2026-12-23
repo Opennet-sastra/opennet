@@ -9,6 +9,7 @@
 use dioxus::prelude::*;
 
 use crate::features::auth::use_auth;
+use crate::features::timetable::logic::title_case;
 use crate::ui::layout::{use_toast, Screen, TopBar};
 use crate::ui::primitives::{
     Button, ButtonSize, ButtonVariant, Card, EmptyState, IconName, ListRow, Stack, TabItem, Tabs,
@@ -121,20 +122,14 @@ pub fn CurriculumScreen() -> Element {
                     Card { padded: false,
                         for c in rows {
                             {
-                                let title = c.course_title.clone().unwrap_or_else(|| c.course_code.clone());
+                                let title = c.course_title.as_deref().map_or_else(|| c.course_code.clone(), title_case);
                                 let url = c.pdf_url.clone().filter(|u| !u.is_empty());
-                                let initial = title
-                                    .chars()
-                                    .find(|ch| ch.is_alphanumeric())
-                                    .map(|ch| ch.to_uppercase().to_string())
-                                    .unwrap_or_default();
                                 let open_url = url.clone();
                                 rsx! {
                                     ListRow {
                                         key: "{c.course_code}",
                                         title,
                                         subtitle: if url.is_some() { "Syllabus PDF" } else { "No syllabus PDF" },
-                                        initial,
                                         disabled: url.is_none(),
                                         trailing: rsx! {
                                             Button {

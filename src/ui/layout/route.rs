@@ -66,6 +66,16 @@ pub enum Route {
         TimetableFriends {},
         #[route("/settings")]
         Settings {},
+        #[route("/account")]
+        Account {},
+        #[route("/themes")]
+        Themes {},
+        #[route("/notifications")]
+        Notifications {},
+        #[route("/developer-tools")]
+        DevTools {},
+        #[route("/support")]
+        Fundraiser {},
         #[route("/about")]
         About {},
         #[route("/share")]
@@ -114,6 +124,11 @@ impl Route {
             | Self::Calendar {}
             | Self::Friends {}
             | Self::Settings {}
+            | Self::Account {}
+            | Self::Themes {}
+            | Self::Notifications {}
+            | Self::DevTools {}
+            | Self::Fundraiser {}
             | Self::About {}
             | Self::Share {}
             | Self::Feedback {}
@@ -141,6 +156,16 @@ mod tests {
         assert!(!Route::Marks {}.is_tab_root());
         assert_eq!(Route::Marks {}.tab(), Some(AppTab::More));
         assert!(!Route::Login {}.requires_session());
-        assert!(Route::Settings {}.requires_session());
+        for route in [
+            Route::Settings {},
+            Route::Account {},
+            Route::Themes {},
+            Route::Notifications {},
+            Route::DevTools {},
+            Route::Fundraiser {},
+        ] {
+            assert!(route.requires_session(), "{route:?}");
+            assert_eq!(route.tab(), Some(AppTab::More), "{route:?}");
+        }
     }
 }

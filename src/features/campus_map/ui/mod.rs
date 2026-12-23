@@ -1,6 +1,7 @@
 //! Campus map screen.
 
-mod building_card;
+pub(crate) mod building_card;
+pub(crate) mod map_controls;
 mod map_view;
 mod places;
 pub mod sim_sheet;

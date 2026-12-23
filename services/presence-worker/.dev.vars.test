@@ -3,3 +3,5 @@ MONGODB_URI=mongodb://127.0.0.1:27017
 PRESENCE_DB=presence_worker_test
 SUPABASE_URL=http://127.0.0.1:54321
 SUPABASE_JWT_SECRET=test-secret-at-least-32-bytes-long!!
+DAILY_LIMIT=30
+QUIET_HOURS=off

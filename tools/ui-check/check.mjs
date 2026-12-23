@@ -3,7 +3,11 @@
 // leaves its box, boxes that leave their card or the screen, and text that
 // overlaps other text. Exit code 1 when anything is found.
 //
-//   node tools/ui-check/check.mjs [--shots DIR] [--only SPEC]
+//   node tools/ui-check/check.mjs [--shots DIR] [--only SPEC] [--themes LIST]
+//       [--skip-signin]
+//
+// LIST holds `dark` and `light` (the default theme of each) or theme ids such
+// as `swiss-light`. CHROMIUM names the browser to use.
 //
 // Android's font size setting reaches the WebView as textZoom, which scales
 // every font size but no box: emulated here by multiplying each element's
@@ -24,6 +28,9 @@ const widths = (opt('--widths') ?? '280,320,360,393,412,600,900').split(',').map
 const scales = (opt('--scales') ?? '0.85,1,1.3,1.5').split(',').map(Number);
 const themes = (opt('--themes') ?? 'dark').split(',');
 
+// `light` -> `carbon-coral-light`, the same default the app starts with.
+const theme_id = (theme) => (theme === 'dark' || theme === 'light' ? `carbon-coral-${theme}` : theme);
+
 const browser = await puppeteer.launch({
   executablePath: process.env.CHROMIUM ?? '/usr/bin/chromium',
   headless: true,
@@ -35,10 +42,21 @@ for (const theme of themes) for (const width of widths) for (const scale of scal
   await page.setViewport({ width, height: 800, deviceScaleFactor: 2 });
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
   await page.goto(page_url);
-  await page.evaluate(async (theme) => {
-    document.querySelector('.gal').setAttribute('data-theme', theme);
+  const loaded = await page.evaluate(async (id) => {
+    const mode = id.endsWith('-light') ? 'light' : 'dark';
+    const gal = document.querySelector('.gal');
+    gal.setAttribute('data-theme', mode);
+    gal.setAttribute(`data-${mode}`, id);
     await document.fonts.ready;
-  }, theme);
+    // Without a rule for this id the root (dark) colours would be measured.
+    return [...document.styleSheets].some((sheet) => [...sheet.cssRules].some((rule) =>
+      rule.selectorText?.includes(`[data-${mode}="${id}"]`)));
+  }, theme_id(theme));
+  if (!loaded) {
+    console.error(`Unknown theme "${theme}": the gallery has no colours for it.`);
+    await browser.close();
+    process.exit(2);
+  }
   const found = await page.evaluate(async (scale, only) => {
     // 1. textZoom emulation: read every size first, then write.
     if (scale !== 1) {
@@ -54,6 +72,11 @@ for (const theme of themes) for (const width of widths) for (const scale of scal
     }
     window.dispatchEvent(new Event('resize'));
     await new Promise((r) => setTimeout(r, 150));
+    // The first page of a run can take longer than that to start the text
+    // fitter: wait until every line that needs shrinking has been fitted.
+    const unfitted = () => [...document.querySelectorAll('.gal .ui-fit')].some((el) =>
+      el.scrollWidth > el.clientWidth + 1 && !(parseFloat(el.style.getPropertyValue('--fit')) < 1));
+    for (let i = 0; i < 30 && unfitted(); i++) await new Promise((r) => setTimeout(r, 100));
     const out = [];
     const tol = 1.5;
     const label = (el) => {
@@ -133,7 +156,7 @@ for (const theme of themes) for (const width of widths) for (const scale of scal
 // Sign-in screen, full window: plain, then with the keyboard open (the
 // window shrinks to ~55%) and the register-number field focused.
 const signin_url = page_url.replace('index.html', 'signin.html');
-if (!only || only === 'signin') for (const width of widths.filter((w) => w <= 600)) for (const scale of scales) {
+if (!args.includes('--skip-signin') && (!only || only === 'signin')) for (const width of widths.filter((w) => w <= 600)) for (const scale of scales) {
   for (const [label, height, focus] of [['open', 760, false], ['keyboard', 420, true], ['keyboard-small', 330, true]]) {
     const page = await browser.newPage();
     await page.setViewport({ width, height: 760, deviceScaleFactor: 2 });

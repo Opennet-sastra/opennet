@@ -1,5 +1,7 @@
 //! Cache-first reads of the announcements feed, plus small pure helpers.
 
+use std::collections::HashSet;
+
 use chrono::{Datelike, NaiveDate};
 use sastrakit::{AnnouncementView, Freshness, Resource, Sastrakit, SyncOptions};
 
@@ -91,12 +93,70 @@ pub fn date_label(date: Option<NaiveDate>, today: NaiveDate) -> String {
     }
 }
 
-/// First letter of a title for the row circle.
-pub fn initial(title: &str) -> String {
-    title
-        .chars()
-        .find(|c| c.is_alphanumeric())
-        .map_or_default(|c| c.to_uppercase().to_string())
+/// Links of the announcements already seen, one per line.
+const SEEN_FILE: &str = "updates-seen";
+
+/// Links in a saved seen file (blank lines ignored).
+fn parse_seen(text: &str) -> HashSet<String> {
+    text.lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .map(String::from)
+        .collect()
+}
+
+/// How many of `all` are not in `seen` (pure).
+pub fn unseen(all: &[AnnouncementView], seen: &HashSet<String>) -> usize {
+    all.iter().filter(|a| !seen.contains(&a.url)).count()
+}
+
+/// Saved seen links; `None` before the first baseline was written.
+fn load_seen() -> Option<HashSet<String>> {
+    let dir = crate::ui::theme::prefs::data_dir()?;
+    let text = std::fs::read_to_string(dir.join(SEEN_FILE)).ok()?;
+    Some(parse_seen(&text))
+}
+
+/// Replaces the seen set with the links of `all` (temp file + rename).
+fn save_seen(all: &[AnnouncementView]) {
+    let Some(dir) = crate::ui::theme::prefs::data_dir() else {
+        return;
+    };
+    let path = dir.join(SEEN_FILE);
+    let tmp = path.with_extension("tmp");
+    let text = all
+        .iter()
+        .map(|a| a.url.as_str())
+        .collect::<Vec<_>>()
+        .join("\n");
+    let result = std::fs::create_dir_all(&dir)
+        .and_then(|()| std::fs::write(&tmp, text))
+        .and_then(|()| std::fs::rename(&tmp, &path));
+    if let Err(e) = result {
+        log::warn!("updates: could not save seen updates: {e}");
+    }
+}
+
+/// Unread count for the Home bell. The first time there are stored items,
+/// they all become the baseline, so a new install starts at 0.
+pub fn unread_count(kit: &Sastrakit) -> u32 {
+    let Ok(all) = read(kit) else { return 0 };
+    if let Some(seen) = load_seen() {
+        u32::try_from(unseen(&all, &seen)).unwrap_or(u32::MAX)
+    } else {
+        if !all.is_empty() {
+            save_seen(&all);
+        }
+        0
+    }
+}
+
+/// Marks every stored item as seen (the Updates screen is open). An empty
+/// list never overwrites the saved set.
+pub fn mark_seen(all: &[AnnouncementView]) {
+    if !all.is_empty() {
+        save_seen(all);
+    }
 }
 
 #[cfg(test)]
@@ -140,5 +200,29 @@ mod tests {
             .collect();
         assert_eq!(titles, ["new", "old", "undated"]);
         assert_eq!(for_feed(&all, Feed::News).len(), 1);
+    }
+
+    #[test]
+    fn seen_file_round_trips_and_skips_blanks() {
+        let seen = parse_seen("https://x/a\n\n  https://x/b  \n");
+        assert_eq!(seen.len(), 2);
+        assert!(seen.contains("https://x/a") && seen.contains("https://x/b"));
+        assert!(parse_seen("").is_empty());
+    }
+
+    #[test]
+    fn unseen_counts_new_links_only() {
+        let all = vec![
+            item("academic_update", "a", None),
+            item("news_event", "b", Some(d(2026, 5, 1))),
+            item("academic_update", "c", Some(d(2026, 6, 1))),
+        ];
+        let seen = parse_seen("https://x/a\nhttps://x/gone");
+        assert_eq!(unseen(&all, &seen), 2);
+        assert_eq!(
+            unseen(&all, &parse_seen("https://x/a\nhttps://x/b\nhttps://x/c")),
+            0
+        );
+        assert_eq!(unseen(&[], &seen), 0);
     }
 }

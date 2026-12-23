@@ -5,6 +5,7 @@ mod add_sheet;
 mod cloud_hub;
 mod detail;
 mod hub;
+mod limit_card;
 mod list;
 mod my_qr;
 mod person;

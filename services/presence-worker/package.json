@@ -8,6 +8,7 @@
     "deploy": "wrangler deploy",
     "check": "tsc --noEmit",
     "test:e2e": "node --test test/api.test.mjs",
+    "test:unit": "node --experimental-strip-types --test test/quiet.test.mjs",
     "dev:test": "wrangler dev --env-file .dev.vars.test --port 8787"
   },
   "dependencies": {

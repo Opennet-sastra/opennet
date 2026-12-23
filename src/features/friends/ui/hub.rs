@@ -6,6 +6,7 @@
 use dioxus::prelude::*;
 
 use super::add_sheet::AddFriendSheet;
+use super::limit_card::LimitCard;
 use super::my_qr::{refresh_remote, MyQrSheet};
 use super::person::{spot_line, PersonSheet};
 use super::setup::{SetupSheet, WhoAmI};
@@ -16,6 +17,7 @@ use crate::features::campus_map::presence;
 use crate::features::friends::card::Card as MyCard;
 use crate::features::friends::flow::{self, Added};
 use crate::features::friends::identity::{Identity, MeInFriends, Missing, IDENTITY};
+use crate::features::friends::limit;
 use crate::features::friends::qr;
 use crate::features::friends::remote;
 use crate::features::friends::scan::{scan, ScanResult};
@@ -121,6 +123,9 @@ fn SupabaseFriendsScreen() -> Element {
                     Ok(q) if flow::is_mine(&q, &my_regs) => {
                         toast.show("That's your own QR. Scan your friend's.", Tone::Info);
                     }
+                    Ok(q) if flow::blocked(store, &q.reg_no) => {
+                        toast.show(limit::LIMIT_MESSAGE, Tone::Warning);
+                    }
                     Ok(q) => {
                         let added = flow::add_from_qr(account, store, q, mine).await;
                         if account.signed_in() {
@@ -175,6 +180,7 @@ fn SupabaseFriendsScreen() -> Element {
     let several = Identity::can_choose(&auth.accounts());
 
     let people = store.people();
+    let at_limit = limit::reached(people.len());
     let now = chrono::Utc::now().timestamp();
     let signed_in = account.signed_in();
     let sharing = account.profile().is_none_or(|p| p.sharing);
@@ -246,56 +252,47 @@ fn SupabaseFriendsScreen() -> Element {
 
     rsx! {
         Screen {
-            header: rsx! {
-                TopBar {
-                    title: "Friends",
-                    back: true,
-                    actions: rsx! {
-                        Button {
-                            icon: IconName::Qr,
-                            aria_label: "My QR",
-                            variant: ButtonVariant::Ghost,
-                            onclick: {
-                                let mut go = go.clone();
-                                move |_| go(Then::MyQr)
-                            },
-                        }
-                    },
-                }
-            },
+            header: rsx! { TopBar { title: "Friends", back: true } },
             Stack { gap: Space::Lg,
-                Card {
-                    Stack { gap: Space::Md,
-                        Text { variant: TextVariant::Body,
-                            "Scan each other's QR once: you'll see each other on the campus map and in timetables."
-                        }
-                        div { style: "display:flex;gap:var(--space-sm)",
-                            div { style: "flex:1",
-                                Button {
-                                    label: if scanning() { "Adding…" } else { "Scan QR" },
-                                    icon: IconName::Qr,
-                                    full_width: true,
-                                    loading: scanning(),
-                                    onclick: {
-                                let mut go = go.clone();
-                                move |_| go(Then::Scan)
-                            },
+                if at_limit {
+                    LimitCard {}
+                    WhoAmI {
+                        on_change: move |()| open.set(Some(Open::Setup { then: Then::Nothing, choose: true })),
+                    }
+                } else {
+                    Card {
+                        Stack { gap: Space::Md,
+                            Text { variant: TextVariant::Body,
+                                "Scan each other's QR once: you'll see each other on the campus map and in timetables."
+                            }
+                            div { style: "display:flex;gap:var(--space-sm)",
+                                div { style: "flex:1",
+                                    Button {
+                                        label: if scanning() { "Adding…" } else { "Scan QR" },
+                                        icon: IconName::Qr,
+                                        full_width: true,
+                                        loading: scanning(),
+                                        onclick: {
+                                    let mut go = go.clone();
+                                    move |_| go(Then::Scan)
+                                },
+                                    }
+                                }
+                                div { style: "flex:1",
+                                    Button {
+                                        label: "My QR",
+                                        variant: ButtonVariant::Secondary,
+                                        full_width: true,
+                                        onclick: {
+                                    let mut go = go.clone();
+                                    move |_| go(Then::MyQr)
+                                },
+                                    }
                                 }
                             }
-                            div { style: "flex:1",
-                                Button {
-                                    label: "My QR",
-                                    variant: ButtonVariant::Secondary,
-                                    full_width: true,
-                                    onclick: {
-                                let mut go = go.clone();
-                                move |_| go(Then::MyQr)
-                            },
-                                }
+                            WhoAmI {
+                                on_change: move |()| open.set(Some(Open::Setup { then: Then::Nothing, choose: true })),
                             }
-                        }
-                        WhoAmI {
-                            on_change: move |()| open.set(Some(Open::Setup { then: Then::Nothing, choose: true })),
                         }
                     }
                 }
@@ -304,8 +301,8 @@ fn SupabaseFriendsScreen() -> Element {
                     Banner {
                         tone: Tone::Info,
                         message: "Sign in with Google to see friends on the map. Timetable friends work without it.",
-                        action_label: "Settings",
-                        on_action: move |()| { navigator().push(Route::Settings {}); },
+                        action_label: "Account",
+                        on_action: move |()| { navigator().push(Route::Account {}); },
                     }
                 }
                 if let Some(e) = store.remote_error.read().clone() {
@@ -315,7 +312,49 @@ fn SupabaseFriendsScreen() -> Element {
                     Banner { tone: Tone::Danger, message: e }
                 }
 
-                Section { title: if people.is_empty() { "Friends".to_owned() } else { format!("Friends ({})", people.len()) },
+                Section { title: "Other ways to add",
+                    Card { padded: false,
+                        if signed_in {
+                            ListRow {
+                                title: "Enter a friend's code",
+                                subtitle: "For friends who aren't nearby (map only)",
+                                leading: IconName::Pencil,
+                                disabled: at_limit,
+                                onclick: move |_| open.set(Some(Open::Code)),
+                            }
+                        }
+                        ListRow {
+                            title: "Reg no and date of birth",
+                            subtitle: "Their timetable only, no account needed",
+                            leading: IconName::Clock,
+                            disabled: at_limit,
+                            onclick: move |_| open.set(Some(Open::RegDob)),
+                        }
+                    }
+                }
+
+                if signed_in {
+                    Card { padded: false,
+                        ListRow {
+                            title: "Share my spot on campus",
+                            subtitle: if sharing {
+                                "Friends see the 30 m square you're in. Turn off for ghost mode.".to_owned()
+                            } else {
+                                "Ghost mode: nobody sees you. You still see friends who share.".to_owned()
+                            },
+                            trailing: rsx! {
+                                Switch {
+                                    checked: sharing,
+                                    label: "Share my spot on campus",
+                                    disabled: ghost_busy(),
+                                    onchange: set_ghost,
+                                }
+                            },
+                        }
+                    }
+                }
+
+                Section { title: limit::section_title(people.len()),
                     if people.is_empty() {
                         Text { variant: TextVariant::Caption, muted: true,
                             "No friends yet. Scan a friend's QR, or show them yours."
@@ -342,46 +381,6 @@ fn SupabaseFriendsScreen() -> Element {
                                     }
                                 }
                             }
-                        }
-                    }
-                }
-
-                Section { title: "Other ways to add",
-                    Card { padded: false,
-                        if signed_in {
-                            ListRow {
-                                title: "Enter a friend's code",
-                                subtitle: "For friends who aren't nearby (map only)",
-                                leading: IconName::Pencil,
-                                onclick: move |_| open.set(Some(Open::Code)),
-                            }
-                        }
-                        ListRow {
-                            title: "Reg no and date of birth",
-                            subtitle: "Their timetable only, no account needed",
-                            leading: IconName::Clock,
-                            onclick: move |_| open.set(Some(Open::RegDob)),
-                        }
-                    }
-                }
-
-                if signed_in {
-                    Card { padded: false,
-                        ListRow {
-                            title: "Share my spot on campus",
-                            subtitle: if sharing {
-                                "Friends see the 30 m square you're in. Turn off for ghost mode.".to_owned()
-                            } else {
-                                "Ghost mode: nobody sees you. You still see friends who share.".to_owned()
-                            },
-                            trailing: rsx! {
-                                Switch {
-                                    checked: sharing,
-                                    label: "Share my spot on campus",
-                                    disabled: ghost_busy(),
-                                    onchange: set_ghost,
-                                }
-                            },
                         }
                     }
                 }

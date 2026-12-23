@@ -4,6 +4,8 @@
 use dioxus::prelude::*;
 
 use super::{now_unix, FriendsStore};
+use crate::features::friends::flow;
+use crate::features::friends::limit;
 use crate::features::friends::logic::normalize_reg;
 use crate::features::friends::model::Friend;
 use crate::features::friends::service::fetch_timetable;
@@ -36,6 +38,10 @@ pub fn AddFriendSheet(store: FriendsStore, on_close: EventHandler<()>) -> Elemen
         };
         if reg.is_empty() {
             error.set(Some("Enter their register number.".into()));
+            return;
+        }
+        if flow::blocked(store, &reg) {
+            error.set(Some(limit::LIMIT_MESSAGE.into()));
             return;
         }
         let name = if name.is_empty() { reg.clone() } else { name };

@@ -2,14 +2,12 @@
 // eval channel. MapLibre is loaded beforehand from the bundled UMD build.
 //
 // JS -> Rust:  {kind: "ready"} | {kind: "fix", lat, lon, accuracy, simulated} | {kind: "error", message}
-//              | {kind: "select", id, name, class, levels, height, about}   (tap on a zone, or a tour stop; all null
+//              | {kind: "select", id, name, class, levels, height, about}   (tap on a zone, or showPlace; all null
 //                for empty map; class/levels/height/about from the map data or null; not while source is "sim")
-//              | {kind: "tour", state: "available", total}   (once, after "ready": the map has `total` landmark stops)
-//              | {kind: "tour", state: "step", index, total} | {kind: "tour", state: "end"}
-// Rust -> JS:  window.opennetMap.highlight(zoneId) / .flyToZone(zoneId) / .setFriends([{name, zone, ago?}])
+// Rust -> JS:  window.opennetMap.highlight(zoneId) / .flyToZone(zoneId) / .showPlace(id) / .setFriends([{name, zone, ago?}])
 //               .recenter() / .resetView() / .stop() / .setTheme()
-//               .tourStops() -> [{id, name}] / .tourStart() / .tourNext() / .tourPrev() / .tourStop()
 //               .setSource("gps" | "sim") / .simFix(lat, lon, accuracy, move)
+// Opening view: tilted (55°) on the SOC / LTC block; the first on-campus fix flies to the user once.
 // Colours come from the app's --c-* CSS variables (read from .ui-theme); the
 // cartographic accents (trees, water, pitches) live here in a light and a dark set.
 window.opennetMap = (() => {
@@ -23,18 +21,23 @@ window.opennetMap = (() => {
   let friendMarkers = [];
   let centroids = {};
   let zoneInfo = {}; // id -> {name, bbox}
+  let pins = {}; // id -> {name, at: [lon, lat]}, named points that are not zones
   let zoneProps = {}; // id -> {class, levels, height, about}, what the info card needs
-  let tourList = []; // landmark stops: [{id, name, at: [lon, lat]}] in walking order
-  let tour = null; // {i} while the guided tour runs
   let campusBounds = null;
   let me = null;
+  let campusRing = null; // boundary (else campus) outline, for the "is the user on campus" test
+  let mapReady = false;
+  let flewToMe = false; // the one-off fly to the first on-campus fix; reset when the map starts
   let source = "gps"; // "gps": real geolocation watch; "sim": fixes come from simFix()
   let theme = null;
+  let scenery = { trees: [], goals: [] }; // what three.js draws besides buildings
   let cleanup = [];
   let lastFriends = [];
 
   const reduced = () => !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   const dur = (ms) => (reduced() ? 0 : ms);
+  // Default tilts: the opening / recenter view, and the whole-campus fit.
+  const OPEN_PITCH = 55, OPEN_ZOOM = 17.5, OPEN_BEARING = -15, HOME_PITCH = 50;
 
   // Average of the outer ring's vertices; good enough to anchor a friend marker.
   function centroid(geom) {
@@ -87,6 +90,21 @@ window.opennetMap = (() => {
       properties: { acc_px: metresAtZ22(acc, lat) },
       geometry: { type: "Point", coordinates: [lon, lat] },
     });
+    flyToMeOnce();
+  }
+
+  function onCampus(pt) {
+    if (campusRing) return insideRing(pt[0], pt[1], campusRing);
+    const [[x0, y0], [x1, y1]] = campusBounds;
+    return pt[0] >= x0 && pt[0] <= x1 && pt[1] >= y0 && pt[1] <= y1;
+  }
+
+  // The first fix on campus after the map opened flies there once; later fixes never move the
+  // camera (the user may be panning), and off-campus fixes never trigger it.
+  function flyToMeOnce() {
+    if (!map || !mapReady || flewToMe || !me || !campusBounds || !onCampus(me)) return;
+    flewToMe = true;
+    map.flyTo({ ...meCamera(), duration: dur(1800) });
   }
 
   // ---- Theme -------------------------------------------------------------
@@ -104,25 +122,30 @@ window.opennetMap = (() => {
   // the day one (nightOf), with lit windows.
   // tree: one entry per tree variant, [shadow, dark, mid, light] (top view).
   const ACCENT = {
-    lawn: "#94a05c", lawnPatch: "#7fa04a", lawnDry: "#b0a86e", lawnFleck: "#c8b48a",
-    park: "#7fa04a", parkPatch: "#6d9440", parkDry: "#93a85a",
+    lawn: "#86ad4c", lawnPatch: "#769f41", lawnDry: "#9ab75c", lawnFleck: "#b3c77c",
+    park: "#7cab45", parkPatch: "#6b9a3b", parkDry: "#90b556",
+    // Decorative surroundings beyond the mapped land: verge, field plots, bunds.
+    verge: "#9cba68", fields: ["#97b763", "#a2be6c", "#90b15e", "#a9bd70"], bund: "#8bab5a",
     canopy: "#2f5b2a", crown1: "#244a20", crown2: "#3e6e33", crown3: "#5c8a3f",
-    pitch: "#4e7a35", pitchStripe: "#47702f", pitchLine: "rgba(255,255,255,0.8)",
+    pitch: "#4c9238", pitchStripe: "#438531", pitchLine: "rgba(255,255,255,0.9)",
     water: "#2e3b33", waterMark: "#3d4b41", waterEdge: "#5b6b3a",
-    path: "#c9c5bc", pathEdge: "#aaa69d", asph: "#4a4a4a", asphEdge: "#3a3a3a",
-    paved: "#c9c5bc", pavedEdge: "#b1ada4",
+    path: "#c9c5bc", pathEdge: "#aaa69d", asph: "#4f5052", asphEdge: "#d3cbb9",
+    paved: "#d6cbb6", pavedEdge: "#bdb29d",
     laterite: "#b5653a", lateriteDry: "#c08a5a", lateriteRut: "#9c5530",
     farm: "#8f9a55", farmMark: "#7c8848", bare: "#c8b48a", bareMark: "#a99470", shrub: "#5d6e3a",
-    court: "#5f7f6a", courtAlt: "#b5653a", track: "#c4553a", trackLine: "rgba(255,255,255,0.7)",
+    court: "#4b8267", courtAlt: "#c0623a", track: "#c4553a", trackLine: "rgba(255,255,255,0.7)",
     hedge: "#3f6e33", bloom: "#d8b24a",
     constr: "#a08c6a", treeShadow: "#1a2a12", treeShadowOp: 0.35,
-    wall: "#e3dfd5", wallLine: "#cdc8bd", window: "#5d6a70", windowLit: "#5d6a70", sill: "#f2efe8",
+    wall: "#efe3cb", wallLine: "#d8cbb1", window: "#33566b", windowLit: "#33566b", sill: "#fbf6ea",
+    fin: "#d0662f", band: "#a8452c",
+    // Wall tints, multiplied over the wall texture: by class, else one of `any`.
+    tint: { hostel: "#ffe6d2", food: "#fff0cf", shop: "#fff0cf", worship: "#ffffff", any: ["#ffffff", "#fff6e8", "#f4f6f8"] },
     stone: "#cfc8b8", stage: "#9a6b4e", column: "#bdb5a3", edge: "#5c5a55", fence: "#8d877c",
     bridge: "#3d7fd1", bridgeEdge: "#2c5f9e",
     // Roof materials (key = `roof` in the map data, lower-cased in pattern ids).
     roof: {
-      CONC: "#a9a7a0", SKY: "#e9e8e3", TILE: "#a4502f", TILEAGED: "#8a5a44", MAROON: "#6e3b2e",
-      BLUE: "#3d7fd1", LBLUE: "#8db6e0", WMETAL: "#dadad6", SOLAR: "#1f2a44", TAN: "#c9b48e",
+      CONC: "#d2c9b8", SKY: "#e9e8e3", TILE: "#b4583a", TILEAGED: "#a06a50", MAROON: "#84463a",
+      BLUE: "#2f74cf", LBLUE: "#8db6e0", WMETAL: "#dadad6", SOLAR: "#1f2a44", TAN: "#c9b48e",
       WHITE: "#e6e5e0", GREYBLUE: "#7d8ea0", RED: "#9b3b2f", BLUEWHITE: "#3d7fd1",
     },
     stain: "#6e6c66", tank: "#2b2b2a", stairHead: "#c4c2bb", solarLine: "#3a4a6a",
@@ -139,7 +162,8 @@ window.opennetMap = (() => {
   // Night: every day colour pulled towards a deep blue-black; windows lit.
   const NIGHT = "#08131c";
   const NIGHT_OVERRIDES = { windowLit: "#ffcc6a", pitchLine: "rgba(220,230,210,0.35)", trackLine: "rgba(230,230,230,0.3)",
-                            treeShadow: "#000000", treeShadowOp: 0.45 };
+                            treeShadow: "#000000", treeShadowOp: 0.45,
+                            tint: ACCENT.tint }; // tints multiply a wall that is already dark
   let nightCache = null;
   function nightOf(v) {
     if (typeof v === "string") {
@@ -210,7 +234,7 @@ window.opennetMap = (() => {
     const dark = luminance(v.bg) < 0.4;
     const a = accent(dark);
     const t = { ...v, dark, a };
-    t.land = v.bg;
+    t.land = a.verge;
     t.campus = mix(v.bg, v.surface_alt, dark ? 0.55 : 0.4);
     t.areaOther = mix(a.lawn, a.paved, 0.45);
     t.paved = a.paved;
@@ -255,17 +279,31 @@ window.opennetMap = (() => {
     } });
     const flat = (base, seed) => ({ bg: base, size: 64, draw: (g) => {    // painted / RCC flat roof
       const r = rng(seed);
-      for (let i = 0; i < 5; i++) stain(g, r, r() * 64, r() * 64, 8 + r() * 10, alpha(a.stain, 0.08));
+      for (let i = 0; i < 5; i++) stain(g, r, r() * 64, r() * 64, 8 + r() * 10, alpha(a.stain, 0.025));
       g.fillStyle = alpha(a.edge, 0.15); g.fillRect(0, 31.5, 64, 0.8); g.fillRect(31.5, 0, 0.8, 64);
     } });
+    // Two floors by two 3.5 m bays: a wide three-pane window in each bay (lit at
+    // night on some) and a ledge at every floor. "fins" adds orange uprights
+    // between bays, "band" a rust course under each floor.
+    const wall = (look) => ({ bg: a.wall, draw: (g) => {
+      const box = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+      for (const [f, y] of [[0, 0], [1, 16]]) {
+        for (const [b, x] of [[0, 2.5], [1, 18.5]]) {
+          const lit = t.dark && (f * 2 + b) % 3 !== 1;
+          box(a.sill, x - 0.6, y + 3.4, 12.2, 8.9);
+          box(lit ? a.windowLit : a.window, x, y + 4, 11, 7.5);
+          if (!lit) box(alpha("#ffffff", t.dark ? 0.04 : 0.16), x, y + 8.6, 11, 2.9);
+          box(alpha("#000000", 0.32), x, y + 4, 11, 1);
+          for (const m of [3.5, 7.1]) box(a.sill, x + m, y + 4, 0.45, 7.5);
+          if (look === "fins") box(a.fin, x - 2.5, y + 0.5, 1.7, 13.5);
+        }
+        box(look === "band" ? a.band : a.sill, 0, y + 14, 32, 1.4);
+        box(alpha("#000000", 0.22), 0, y + 15.4, 32, 0.6);
+      }
+    } });
     const roofs = {
-      // Weathered RCC: rain stains, a water tank and a stair head per tile.
-      conc: { bg: a.roof.CONC, size: 64, draw: (g) => {
-        const r = rng(3);
-        for (let i = 0; i < 6; i++) stain(g, r, r() * 64, r() * 64, 8 + r() * 10, alpha(a.stain, 0.1));
-        g.fillStyle = a.tank; g.beginPath(); g.arc(14, 48, 1.8, 0, 7); g.fill(); g.beginPath(); g.arc(18.5, 48, 1.8, 0, 7); g.fill();
-        g.fillStyle = a.stairHead; g.fillRect(42, 10, 9, 7); g.fillStyle = alpha(a.edge, 0.5); g.fillRect(42, 16, 9, 1);
-      } },
+      // Clean RCC: faint weathering and slab joints. Tanks and stair heads are 3D.
+      conc: flat(a.roof.CONC, 3),
       sky: { bg: a.roof.SKY, draw: (g) => { g.fillStyle = alpha(a.edge, 0.15); for (let x = 0; x < 32; x += 8) g.fillRect(x, 0, 0.8, 32); } },
       tile: tiles(a.roof.TILE), tileaged: tiles(a.roof.TILEAGED), maroon: tiles(a.roof.MAROON),
       blue: sheet(a.roof.BLUE), lblue: sheet(a.roof.LBLUE), wmetal: sheet(a.roof.WMETAL, 0.25),
@@ -286,14 +324,11 @@ window.opennetMap = (() => {
     const out = {
       "p-lawn": patchy(a.lawn, a.lawnPatch, a.lawnDry, a.lawnFleck, 64, 11),
       "p-grass": patchy(a.park, a.parkPatch, a.parkDry, null, 48, 13),
-      // Walls: windows in two rows (lit at night on some), a pale sill under each.
-      "p-wall": { bg: a.wall, draw: (g) => {
-        g.fillStyle = a.wallLine; g.fillRect(0, 31, 32, 1);
-        for (const [x, y, k] of [[6, 7, 0], [21, 7, 1], [6, 20, 2], [21, 20, 3]]) {
-          g.fillStyle = t.dark && k % 3 !== 1 ? a.windowLit : a.window;
-          g.fillRect(x, y, 5, 6);
-          g.fillStyle = a.sill; g.fillRect(x - 1, y + 6, 7, 1.2);
-        } } },
+      "p-wall": wall(), "p-wall-fins": wall("fins"), "p-wall-band": wall("band"),
+      // One tilted array of solar modules (three.js roofs).
+      "p-panel": { bg: a.roof.SOLAR, draw: (g) => { g.fillStyle = a.solarLine;
+        for (let x = 0; x < 32; x += 5.33) g.fillRect(x, 0, 0.6, 32);
+        g.fillRect(0, 15.7, 32, 0.6); g.fillStyle = "#aab4c4"; g.fillRect(0, 0, 32, 0.8); g.fillRect(0, 31.2, 32, 0.8); } },
       // Canopy seen from above: overlapping crowns, shaded bottom-right, lit top-left.
       "p-trees": { bg: a.canopy, draw: (g) => {
         for (const [x, y, r] of [[7, 7, 7], [23, 5, 6], [16, 18, 7.5], [3, 25, 6], [28, 24, 6.5], [-4, 7, 7], [16, -3, 5], [16, 34, 5]]) {
@@ -332,12 +367,12 @@ window.opennetMap = (() => {
     return out;
   }
 
-  function patternCanvas(p) {
-    const s = p.size || 32; // css px, drawn at pixelRatio 2
+  function patternCanvas(p, ratio = 2) {
+    const s = p.size || 32; // css px; MapLibre images are drawn at pixelRatio 2
     const c = document.createElement("canvas");
-    c.width = c.height = s * 2;
+    c.width = c.height = s * ratio;
     const g = c.getContext("2d");
-    g.scale(2, 2);
+    g.scale(ratio, ratio);
     g.fillStyle = p.bg; g.fillRect(0, 0, s, s);
     p.draw(g);
     return c;
@@ -355,18 +390,20 @@ window.opennetMap = (() => {
   }
 
   // Tree crowns seen from above, one image per variant (ACCENT tree[i]),
-  // placed by the "trees" layer as "tree-<i>". Each casts a shadow down-right
-  // (sun in the north-west, like the buildings). Shapes: 0 round (rain tree),
+  // placed by the "trees" layer as "tree-<i>". Each casts a shadow up-right
+  // (sun in the south-west, like the buildings). Shapes: 0 round (rain tree),
   // 1 clustered (neem), 2 small round, 3 broad (gulmohar in flower), 4 palm.
   const TREE_VARIANTS = 5;
+  // While three.js draws the crowns, the flat ones are reduced to their shadow.
   function treeImage(t, i) {
-    const [sh, c1, c2, c3] = t.a.tree[i];
+    const none = "rgba(0,0,0,0)";
+    const [sh, c1, c2, c3] = buildings3d ? [t.a.tree[i][0], none, none, none] : t.a.tree[i];
     const c = document.createElement("canvas"); c.width = c.height = 96;
     const g = c.getContext("2d");
     const disc = (x, y, r, col) => { g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
     const crown = (parts) => {
       // shadow first (offset), then dark rim, mid body, lit top-left
-      for (const [x, y, r] of parts) { g.fillStyle = sh; g.beginPath(); g.ellipse(x + 9, y + 11, r * 1.02, r * 0.9, 0, 0, 7); g.fill(); }
+      for (const [x, y, r] of parts) { g.fillStyle = sh; g.beginPath(); g.ellipse(x + 6, y - 11, r * 1.02, r * 0.9, 0, 0, 7); g.fill(); }
       for (const [x, y, r] of parts) disc(x, y, r, c1);
       for (const [x, y, r] of parts) disc(x - r * 0.12, y - r * 0.12, r * 0.82, c2);
       for (const [x, y, r] of parts) disc(x - r * 0.35, y - r * 0.38, r * 0.36, c3);
@@ -376,7 +413,7 @@ window.opennetMap = (() => {
     else if (i === 3) crown([[36, 42, 16], [54, 40, 17], [45, 55, 16], [46, 32, 13]]);
     else if (i === 4) {
       // palm: a shadow, then fronds radiating from the centre
-      g.fillStyle = sh; g.beginPath(); g.arc(53, 55, 24, 0, 7); g.fill();
+      g.fillStyle = sh; g.beginPath(); g.arc(50, 33, 24, 0, 7); g.fill();
       for (let k = 0; k < 9; k++) {
         const ang = (k / 9) * Math.PI * 2, x = 44 + Math.cos(ang) * 22, y = 44 + Math.sin(ang) * 22;
         g.strokeStyle = k % 2 ? c1 : c2; g.lineWidth = 8; g.lineCap = "round";
@@ -605,6 +642,142 @@ window.opennetMap = (() => {
     return { type: "FeatureCollection", features: out };
   }
 
+  // ---- Decorative surroundings and pitch markings (drawn, not surveyed) --------
+  const KX = 111320 * Math.cos((10.73 * Math.PI) / 180), KY = 110574;
+  const LAND_M = 900; // how far the drawn land reaches past the map
+  const hash = (a, b) => { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return v - Math.floor(v); };
+  const line = (coordinates, properties = {}) => ({ type: "Feature", properties, geometry: { type: "LineString", coordinates } });
+  function toLine([x, y], [ax, ay], [bx, by]) { // metres from a point to a segment
+    const dx = (bx - ax) * KX, dy = (by - ay) * KY, px = (x - ax) * KX, py = (y - ay) * KY;
+    const t = Math.max(0, Math.min(1, (px * dx + py * dy) / (dx * dx + dy * dy || 1)));
+    return Math.hypot(px - t * dx, py - t * dy);
+  }
+
+  // Field plots, a few trees and the highway carried on past the edge, so the
+  // campus sits in land instead of on a blank sheet. Nothing here is a real place.
+  function surroundings(geo) {
+    const edge = geo.features.find((f) => f.properties.kind === "boundary") || geo.features.find((f) => f.properties.kind === "campus");
+    if (!edge) return { land: EMPTY, trees: [] };
+    const ring = edge.geometry.coordinates[0], out = [], trees = [], roads = [];
+    for (const f of geo.features) {
+      if (f.properties.kind !== "road" || f.properties.class !== "major" || f.geometry.type !== "LineString") continue;
+      for (const c of [f.geometry.coordinates, f.geometry.coordinates.slice().reverse()]) {
+        const end = c[c.length - 1];
+        const near = ring.some((p, i) => i && toLine(end, ring[i - 1], p) < 25);
+        if (c.length < 2 || (insideRing(end[0], end[1], ring) && !near)) continue;
+        let i = c.length - 1;
+        while (i > 0 && !insideRing(c[i][0], c[i][1], ring)) i--;
+        // Heading over the last ~60 m, not the last (maybe tiny) segment.
+        let j = c.length - 2;
+        while (j > 0 && Math.hypot((end[0] - c[j][0]) * KX, (end[1] - c[j][1]) * KY) < 60) j--;
+        const dx = (end[0] - c[j][0]) * KX, dy = (end[1] - c[j][1]) * KY, len = Math.hypot(dx, dy) || 1;
+        const on = (m) => [end[0] + ((dx / len) * m) / KX, end[1] + ((dy / len) * m) / KY];
+        // Only a road that really leaves the map: the way ahead must stay outside it.
+        if ([40, 80, 160, 320, 640].some((m) => { const q = on(m); return insideRing(q[0], q[1], ring); })) continue;
+        roads.push({ path: c.slice(i), end, dir: [dx / len, dy / len] });
+      }
+    }
+    // Carriageways leaving on the same side run on in parallel.
+    const heading = (r) => {
+      const same = roads.filter((q) => q.dir[0] * r.dir[0] + q.dir[1] * r.dir[1] > 0.5);
+      const x = same.reduce((s, q) => s + q.dir[0], 0), y = same.reduce((s, q) => s + q.dir[1], 0), n = Math.hypot(x, y) || 1;
+      return [x / n, y / n];
+    };
+    const ways = roads.map((r) => { const [x, y] = heading(r);
+      return [...r.path, [r.end[0] + (x * LAND_M * 2) / KX, r.end[1] + (y * LAND_M * 2) / KY]]; });
+    const nearRoad = (p, m) => ways.some((r) => r.some((q, i) => i && toLine(p, r[i - 1], q) < m));
+    const [[x0, y0], [x1, y1]] = bounds(geo), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    const cos = Math.cos(0.12), sin = Math.sin(0.12);
+    const RX = ((x1 - x0) * KX) / 2 + LAND_M, RY = ((y1 - y0) * KY) / 2 + LAND_M;
+    const ll = (x, y) => [cx + (x * cos - y * sin) / KX, cy + (x * sin + y * cos) / KY];
+    // Strips of uneven depth, each cut into plots of uneven width.
+    for (let j = 0, Y = -RY, H; Y < RY; Y += H, j++) for (let i = (H = 42 + hash(j, 3) * 44, 0), X = -RX - hash(j, 9) * 120, W; X < RX; X += W, i++) {
+      W = 64 + hash(i, j * 5) * 110;
+      const g = 1;
+      const plot = [ll(X + g, Y + g), ll(X + W - g, Y + g), ll(X + W - g, Y + H - g), ll(X + g, Y + H - g)];
+      const probe = [...plot, ll(X + W / 2, Y + H / 2), ll(X + W / 2, Y), ll(X + W / 2, Y + H), ll(X, Y + H / 2), ll(X + W, Y + H / 2)];
+      if (probe.some((p) => insideRing(p[0], p[1], ring)) || ring.some((p) => insideRing(p[0], p[1], [...plot, plot[0]])) ||
+          probe.some((p) => nearRoad(p, 26))) continue;
+      out.push({ type: "Feature", properties: { kind: "field", tone: Math.floor(hash(i, j) * 4) },
+                 geometry: { type: "Polygon", coordinates: [[...plot, plot[0]]] } });
+      // Trees along some bunds.
+      if (hash(i + 5, j) < 0.3) for (let k = 0; k < 4; k++) {
+        const r = hash(i * 7 + k, j), at = ll(X + r * W, Y + hash(k, i + j) * 3);
+        trees.push({ type: "Feature", properties: { s: 0.7 + r * 0.5, v: r < 0.35 ? 4 : k % 3 }, geometry: { type: "Point", coordinates: at } });
+      }
+    }
+    for (const r of ways) out.push(line(r, { kind: "road", class: "major" }));
+    return { land: { type: "FeatureCollection", features: out }, trees };
+  }
+
+  // Standard court sizes in metres [length, width].
+  const COURT_M = { soccer: [100, 64], basketball: [28, 15], volleyball: [18, 9], tennis: [23.8, 11], handball: [40, 20] };
+  // Lines on pitches and courts, fitted inside the surveyed outline: turned to
+  // its longest side, repeated when several courts fit, shrunk when one does not.
+  // Also returns where the football goals stand (three.js draws them).
+  function pitchMarks(geo) {
+    const features = [], goals = [];
+    for (const f of geo.features) {
+      const p = f.properties;
+      if (p.kind !== "area" || p.class !== "pitch" || f.geometry.type !== "Polygon") continue;
+      const sport = p.sport || (/handball/i.test(p.name || "") ? "handball" : "");
+      const std = COURT_M[sport];
+      if (!std) continue;
+      const ring = f.geometry.coordinates[0], o = ring[0];
+      const pts = ring.map((c) => [(c[0] - o[0]) * KX, (c[1] - o[1]) * KY]);
+      let ang = 0, best = 0;
+      for (let i = 1; i < pts.length; i++) {
+        const d = [pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]], n = Math.hypot(...d);
+        if (n > best) { best = n; ang = Math.atan2(d[1], d[0]); }
+      }
+      const c = Math.cos(ang), s = Math.sin(ang);
+      const uv = pts.map(([x, y]) => [x * c + y * s, -x * s + y * c]);
+      let u0 = Math.min(...uv.map((q) => q[0])), u1 = Math.max(...uv.map((q) => q[0]));
+      let v0 = Math.min(...uv.map((q) => q[1])), v1 = Math.max(...uv.map((q) => q[1]));
+      let L = u1 - u0, B = v1 - v0;
+      // One court lies along the long side; a row of courts lies across it.
+      const across = std[0] <= B * 1.02 && Math.floor(L / (std[1] + 3)) >= 2;
+      const [len, wid] = across ? [B, L] : [L, B];
+      const n = across ? Math.floor(L / (std[1] + 3)) : 1;
+      const k = Math.min(1, (len * 0.94) / std[0], ((wid / n) * 0.92) / std[1]);
+      const hl = (std[0] * k) / 2, hw = (std[1] * k) / 2;
+      for (let q = 0; q < n; q++) {
+        const mu = across ? u0 + (L * (q + 0.5)) / n : (u0 + u1) / 2, mv = (v0 + v1) / 2;
+        const ll = ([a, b]) => { // court metres (a along, b across) to lon/lat
+          const u = mu + (across ? -b : a), v = mv + (across ? a : b);
+          return [o[0] + (u * c - v * s) / KX, o[1] + (u * s + v * c) / KY];
+        };
+        const add = (list) => { const co = list.map(ll);
+          if (co.every((z) => insideRing(z[0], z[1], ring))) features.push(line(co)); };
+        const rect = (a0, b0, a1, b1) => add([[a0, b0], [a1, b0], [a1, b1], [a0, b1], [a0, b0]]);
+        const arc = (a, b, r, from, to) => { const l = [];
+          for (let i = 0; i <= 24; i++) { const t = from + ((to - from) * i) / 24; l.push([a + r * Math.cos(t), b + r * Math.sin(t)]); } add(l); };
+        const PI = Math.PI;
+        rect(-hl, -hw, hl, hw);
+        if (sport !== "tennis") add([[0, -hw], [0, hw]]);
+        for (const e of [-1, 1]) {
+          const at = (d) => e * (hl - d * k);
+          if (sport === "soccer") {
+            rect(at(0), -20.15 * k, at(16.5), 20.15 * k); rect(at(0), -9.16 * k, at(5.5), 9.16 * k);
+            const mid = e > 0 ? PI : 0; arc(at(11), 0, 9.15 * k, mid - 0.925, mid + 0.925);
+            goals.push([ll([at(0), -3.66 * k]), ll([at(0), 3.66 * k])]);
+          } else if (sport === "basketball") {
+            rect(at(0), -2.45 * k, at(5.8), 2.45 * k);
+            const mid = e > 0 ? PI : 0; arc(at(1.6), 0, 6.75 * k, mid - PI / 2, mid + PI / 2);
+          } else if (sport === "volleyball") add([[e * 3 * k, -hw], [e * 3 * k, hw]]);
+          else if (sport === "handball") { const mid = e > 0 ? PI : 0; arc(at(0), 0, 6 * k, mid - PI / 2, mid + PI / 2); }
+          else if (sport === "tennis") {
+            add([[-hl, e * 4.1 * k], [hl, e * 4.1 * k]]); add([[e * 6.4 * k, -4.1 * k], [e * 6.4 * k, 4.1 * k]]);
+          }
+        }
+        if (sport === "tennis") { add([[-6.4 * k, 0], [6.4 * k, 0]]); add([[0, -hw], [0, hw]]); }
+        if (sport === "soccer") arc(0, 0, 9.15 * k, 0, 2 * PI);
+        if (sport === "basketball") arc(0, 0, 1.8 * k, 0, 2 * PI);
+      }
+    }
+    return { lines: { type: "FeatureCollection", features }, goals };
+  }
+
   // Everything outside the map boundary is painted over with the background:
   // a world-sized polygon with the boundary as its hole.
   function outsideMask(geo) {
@@ -641,7 +814,7 @@ window.opennetMap = (() => {
       "area-other": { "fill-color": t.areaOther, "fill-outline-color": t.border },
       // Zoomed out, canopy areas are a crown texture with a soft shadow; closer
       // in it fades away and the individual trees (layer "trees") take over.
-      "area-trees-shadow": { "fill-color": a.treeShadow, "fill-translate": [2, 3],
+      "area-trees-shadow": { "fill-color": a.treeShadow, "fill-translate": [2, -3],
                              "fill-opacity": ["interpolate", ["linear"], ["zoom"], 15.8, a.treeShadowOp, 16.6, 0] },
       "area-trees": { "fill-pattern": "p-trees", "fill-opacity": ["interpolate", ["linear"], ["zoom"], 15.8, 1, 16.6, 0] },
       "area-water-edge": { "line-color": a.waterEdge, "line-width": zw(1, 2.5) },
@@ -659,7 +832,15 @@ window.opennetMap = (() => {
       "bridge-case": { "line-color": a.bridgeEdge, "line-width": metresBy(1.6, 2.5) },
       bridge: { "line-color": a.bridge, "line-width": metresBy(0, 1.5) },
       outside: { "fill-color": t.land },
-      "outside-edge": { "line-color": t.border, "line-width": 1.5 },
+      "land-fields": { "fill-color": ["match", ["get", "tone"], 0, a.fields[0], 1, a.fields[1], 2, a.fields[2], a.fields[3]],
+                       "fill-outline-color": a.bund },
+      "land-road-case": { "line-color": t.roadMajorCase, "line-width": metresBy(1.2, 1.4) },
+      "land-road": { "line-color": t.roadMajor, "line-width": metresBy(0, 0.8) },
+      // Paving round the buildings people use, a narrow plinth round the rest.
+      apron: { "line-color": t.paved, "line-width": ["interpolate", ["exponential", 2], ["zoom"],
+        15, ["match", ["get", "class"], ["academic", "food"], px(9, 15, 0), px(3, 15, 0)],
+        22, ["match", ["get", "class"], ["academic", "food"], px(9, 22, 0), px(3, 22, 0)]] },
+      "pitch-marks": { "line-color": a.pitchLine, "line-width": ["interpolate", ["exponential", 2], ["zoom"], 15, 0.4, 22, px(0.16, 22, 0.4)] },
       trees: { "icon-opacity": ["interpolate", ["linear"], ["zoom"], 15.8, 0, 16.4, 1] },
       // Buildings: cream walls with windows (pattern), capped by a terracotta
       // roof slab. `height` (metres) overrides levels for low structures.
@@ -682,12 +863,12 @@ window.opennetMap = (() => {
       "roof-ribs": { "fill-extrusion-color": t.dark ? mix(t.surface, t.text, 0.5) : mix(t.border, t.text, 0.25),
                      "fill-extrusion-base": ["coalesce", ["get", "base"], 6], "fill-extrusion-height": ["coalesce", ["get", "height"], 6.5],
                      "fill-extrusion-opacity": 0.95 },
-      // Ground shadows, sun in the north-west: a near, darker one and a far,
+      // Ground shadows, sun in the south-west: a near, darker one and a far,
       // fainter one so the edge looks soft. Offsets are metres on the ground.
       "building-shadow-far": { "fill-color": t.dark ? "#000000" : "#1c2414",
-                               "fill-opacity": t.dark ? 0.25 : 0.14, "fill-translate": shadowBy(3, 4), "fill-antialias": false },
+                               "fill-opacity": t.dark ? 0.25 : 0.2, "fill-translate": shadowBy(3.5, -6.5), "fill-antialias": false },
       "building-shadow": { "fill-color": t.dark ? "#000000" : "#1c2414",
-                           "fill-opacity": t.dark ? 0.32 : 0.24, "fill-translate": shadowBy(1.2, 1.6), "fill-antialias": false },
+                           "fill-opacity": t.dark ? 0.32 : 0.24, "fill-translate": shadowBy(1, -1.8), "fill-antialias": false },
       "building-outline": { "line-color": a.edge, "line-width": 0.8, "line-opacity": t.dark ? 0.8 : 0.6 },
       "highlight-fill": { "fill-color": t.primary, "fill-opacity": 0.28 },
       highlight: { "fill-extrusion-color": mix(t.surface_alt, t.primary, 0.7),
@@ -699,7 +880,7 @@ window.opennetMap = (() => {
                   "circle-pitch-alignment": "map" },
       me: { "circle-color": t.primary, "circle-radius": 7.5, "circle-stroke-color": t.dark ? t.on_primary : t.surface,
             "circle-stroke-width": 2.5 },
-      "road-labels": { "text-color": t.text_muted, "text-halo-color": t.halo, "text-halo-width": 1.2 },
+      "road-labels": { "text-color": "#f4f1ea", "text-halo-color": t.roadMajor, "text-halo-width": 1 },
       "labels-major": { "text-color": ["match", ["get", "kind"], "building", t.text, t.text_secondary],
                         "text-halo-color": t.halo, "text-halo-width": 1.6 },
       labels: { "text-color": ["match", ["get", "kind"], "building", t.text, t.text_secondary],
@@ -707,14 +888,17 @@ window.opennetMap = (() => {
     };
   }
 
-  // Sun in the north-west; cooler and dimmer at night.
-  const sun = (t) => ({ anchor: "map", position: [1.15, 315, 40], intensity: t.dark ? 0.3 : 0.45,
+  // Sun in the south-west, so the walls you see from the default view are lit; cooler and dimmer at night.
+  const sun = (t) => ({ anchor: "map", position: [1.15, 205, 40], intensity: t.dark ? 0.3 : 0.45,
                         color: t.dark ? "#c8d4ff" : "#fff6e6" });
 
   function style(geo, t) {
     t = t || readTheme();
     markLongWalls(geo);
     const P = paints(t);
+    const around = surroundings(geo), trees = treePoints(geo), marks = pitchMarks(geo);
+    trees.features.push(...around.trees);
+    scenery = { trees: trees.features, goals: marks.goals };
     const area = (cls) => ["all", ["==", ["get", "kind"], "area"], ["==", ["get", "class"], cls]];
     const court = ["all", area("pitch"), ["in", ["get", "sport"], ["literal", COURT]]];
     const isBuilding = ["==", ["get", "kind"], "building"];
@@ -735,14 +919,16 @@ window.opennetMap = (() => {
     };
     return {
       version: 8,
-      // Sun in the north-west, fixed to the map like the ground shadows, so
+      // Sun in the south-west, fixed to the map like the ground shadows, so
       // the lit walls and the shadows agree as the map turns.
       light: sun(t),
       glyphs: "onm://fonts/{fontstack}/{range}.pbf",
       sources: {
         campus: { type: "geojson", data: geo, attribution: geo.attribution },
         me: { type: "geojson", data: EMPTY },
-        trees: { type: "geojson", data: treePoints(geo) },
+        trees: { type: "geojson", data: trees },
+        land: { type: "geojson", data: around.land },
+        marks: { type: "geojson", data: marks.lines },
         labels: { type: "geojson", data: labelPoints(geo) },
         roofx: { type: "geojson", data: roofExtras(geo) },
         outside: { type: "geojson", data: outsideMask(geo) },
@@ -755,7 +941,7 @@ window.opennetMap = (() => {
           filter: ["all", ["==", ["get", "kind"], "area"], ["!", ["in", ["get", "class"],
             ["literal", ["park", "trees", "pitch", "water", "farm", "parking", "bare", "construction", "paved", "laterite", "garden", "track"]]]]],
           paint: P["area-other"] },
-        // Canopy casts a soft shadow down-right, so tree cover reads as raised.
+        // Canopy casts a soft shadow up-right, so tree cover reads as raised.
         { id: "area-trees-shadow", type: "fill", source: "campus", filter: area("trees"), paint: P["area-trees-shadow"] },
         { id: "area-trees", type: "fill", source: "campus", filter: area("trees"), paint: P["area-trees"] },
         ...[["park", "p-grass"], ["farm", "p-farm"], ["parking", "p-parking"],
@@ -773,8 +959,11 @@ window.opennetMap = (() => {
           paint: { "fill-pattern": "p-pitch" } },
         { id: "area-court", type: "fill", source: "campus", filter: court, paint: P["area-court"] },
         { id: "area-pitch-edge", type: "line", source: "campus", filter: area("pitch"), paint: P["area-pitch-edge"] },
+        { id: "pitch-marks", type: "line", source: "marks", minzoom: 16, paint: P["pitch-marks"] },
         { id: "area-sports-edge", type: "line", source: "campus", filter: area("sports"), paint: P["area-sports-edge"] },
         { id: "highlight-fill", type: "fill", source: "campus", filter: ["==", ["get", "id"], ""], paint: P["highlight-fill"] },
+        { id: "apron", type: "line", source: "campus", filter: ["all", isBuilding, WALLED],
+          layout: { "line-join": "round" }, paint: P.apron },
         // Roads and paths at their real width (ROAD_M): a casing under a clean fill.
         { id: "walkway-glow", type: "line", source: "campus", filter: ["==", ["get", "walkway"], true],
           layout: { "line-cap": "round", "line-join": "round" }, paint: P["walkway-glow"] },
@@ -793,7 +982,9 @@ window.opennetMap = (() => {
           layout: { "line-join": "round" }, paint: P["campus-edge"] },
         // Blank out everything beyond the map boundary (areas and roads that cross it).
         { id: "outside", type: "fill", source: "outside", paint: P.outside },
-        { id: "outside-edge", type: "line", source: "outside", paint: P["outside-edge"] },
+        { id: "land-fields", type: "fill", source: "land", filter: ["==", ["get", "kind"], "field"], paint: P["land-fields"] },
+        { id: "land-road-case", type: "line", source: "land", filter: ["==", ["get", "kind"], "road"], paint: P["land-road-case"] },
+        { id: "land-road", type: "line", source: "land", filter: ["==", ["get", "kind"], "road"], paint: P["land-road"] },
         // Individual trees inside canopy areas, from zoom 15.8 (~7 m crown,
         // shape, colour and size varied per tree; image "tree-<v>").
         { id: "trees", type: "symbol", source: "trees", minzoom: 15.8,
@@ -805,11 +996,16 @@ window.opennetMap = (() => {
               15.8, ["*", ["get", "s"], 0.21], 20, ["*", ["get", "s"], 3.9]],
           },
           paint: P.trees },
-        { id: "building-shadow-far", type: "fill", source: "campus", filter: isBuilding,
+        { id: "building-shadow-far", type: "fill", source: "campus", filter: ["all", isBuilding, [">=", BUILDING_H, 9]],
           paint: P["building-shadow-far"] },
         { id: "building-shadow", type: "fill", source: "campus", filter: isBuilding,
           paint: P["building-shadow"] },
         { id: "building-outline", type: "line", source: "campus", filter: isBuilding, paint: P["building-outline"] },
+        // Painted on the road: buildings and trees stand in front of it.
+        { id: "road-labels", type: "symbol", source: "campus", minzoom: 16.5,
+          filter: ["all", ["==", ["get", "kind"], "road"], ["!=", ["get", "name"], ""]],
+          layout: { "symbol-placement": "line", "text-field": ["get", "name"], "text-font": [FONT], "text-size": 11 },
+          paint: P["road-labels"] },
         { id: "buildings", type: "fill-extrusion", source: "campus",
           filter: ["all", isBuilding, WALLED, ["!", ["to-boolean", ["get", "long_wall"]]]], paint: P.buildings },
         { id: "buildings-long", type: "fill-extrusion", source: "campus",
@@ -830,10 +1026,6 @@ window.opennetMap = (() => {
         { id: "me-acc", type: "circle", source: "me", paint: P["me-acc"] },
         { id: "me", type: "circle", source: "me", paint: P.me },
         { id: "gate-bar", type: "line", source: "campus", filter: roadIs("gatebar"), layout: { "line-cap": "round" }, paint: P["gate-bar"] },
-        { id: "road-labels", type: "symbol", source: "campus", minzoom: 16.5,
-          filter: ["all", ["==", ["get", "kind"], "road"], ["!=", ["get", "name"], ""]],
-          layout: { "symbol-placement": "line", "text-field": ["get", "name"], "text-font": [FONT], "text-size": 11 },
-          paint: P["road-labels"] },
         // GPU-rendered labels with collision detection. Zoomed out only the
         // landmarks show (important places, food, lecture halls); everything
         // else appears from zoom 17.
@@ -849,6 +1041,12 @@ window.opennetMap = (() => {
   // Keep MapLibre footprints queryable even at zooms where three.js draws them.
   function buildingOpacity(id, opacity) {
     return buildings3d && buildingLayers.includes(id) ? ["step", ["zoom"], opacity, buildings3d.minzoom, 0] : opacity;
+  }
+
+  function redrawTrees() {
+    for (let i = 0; i < TREE_VARIANTS; i++) {
+      if (map.hasImage(`tree-${i}`)) map.updateImage(`tree-${i}`, treeImage(theme, i));
+    }
   }
 
   async function installBuildings(owner, geo) {
@@ -872,9 +1070,10 @@ window.opennetMap = (() => {
       buildings3d = null;
       if (owner.getLayer(id)) owner.removeLayer(id);
       updateOpacity();
+      redrawTrees();
     };
     try {
-      buildings3d = window.opennetBuildings3d(geo, owner.getCenter(), theme, fallback, { buildingTop, plainClasses: PLAIN, patterns, patternCanvas });
+      buildings3d = window.opennetBuildings3d(geo, owner.getCenter(), theme, fallback, { buildingTop, plainClasses: PLAIN, patterns, patternCanvas, scenery });
       if (!buildings3d) return;
       owner.addLayer(buildings3d, "roof-extras");
       buildings3d.highlight(selectedId);
@@ -884,6 +1083,7 @@ window.opennetMap = (() => {
       canvas.addEventListener("webglcontextlost", fallback, { capture: true, once: true });
       cleanup.push(() => canvas.removeEventListener("webglcontextlost", fallback, true));
       updateOpacity();
+      redrawTrees();
     } catch {
       fallback();
     }
@@ -907,9 +1107,7 @@ window.opennetMap = (() => {
     for (const [id, p] of Object.entries(patterns(t))) {
       if (map.hasImage(id)) map.updateImage(id, drawPattern(p));
     }
-    for (let i = 0; i < TREE_VARIANTS; i++) {
-      if (map.hasImage(`tree-${i}`)) map.updateImage(`tree-${i}`, treeImage(t, i));
-    }
+    redrawTrees();
     renderFriends();
   }
 
@@ -947,7 +1145,6 @@ window.opennetMap = (() => {
   // Tapping a zone selects it; empty map clears. Placement (simulated source) owns taps.
   function selectAt(point) {
     if (source === "sim") return;
-    endTour();
     const layers = ["buildings", "buildings-long", "building-roofs", "buildings-plain", "area-laterite", "area-garden", "area-track", "area-other", "area-pitch", "area-court", "area-park", "area-farm", "area-parking",
       "area-construction", "area-bare", "area-paved"].filter((l) => map.getLayer(l));
     const hit = map.queryRenderedFeatures(point, { layers })
@@ -978,6 +1175,7 @@ window.opennetMap = (() => {
     centroids = {};
     zoneInfo = {};
     zoneProps = {};
+    pins = {};
     const anchors = {};
     for (const f of labelPoints(geo).features) anchors[f.properties.id] = f.geometry.coordinates;
     for (const f of geo.features) {
@@ -986,11 +1184,16 @@ window.opennetMap = (() => {
         zoneInfo[f.properties.id] = { name: f.properties.name, bbox: ringBox(f.geometry) };
         const p = f.properties;
         zoneProps[p.id] = { class: p.class, levels: p.levels, height: p.height, about: p.about };
+      } else if (f.properties.kind === "poi" && f.properties.name && f.geometry.type === "Point") {
+        pins[f.properties.id] = { name: f.properties.name, at: f.geometry.coordinates };
+        zoneProps[f.properties.id] = { class: f.properties.class, about: f.properties.about };
       }
     }
-    tour = null;
-    tourList = buildTour(geo);
     campusBounds = bounds(geo);
+    const edge = geo.features.find((f) => f.properties.kind === (geo.features.some((g) => g.properties.kind === "boundary") ? "boundary" : "campus"));
+    campusRing = edge ? edge.geometry.coordinates[0] : null;
+    mapReady = false;
+    flewToMe = false;
     const b = campusBounds;
     const container = document.getElementById("campus-map");
     theme = readTheme();
@@ -1004,7 +1207,8 @@ window.opennetMap = (() => {
       maxBounds: b,
       minZoom: 14.5,
       maxZoom: 20.5,
-      pitch: 35,
+      pitch: OPEN_PITCH,
+      bearing: OPEN_BEARING,
       maxPitch: 60,
       // Phones report DPR 3+; rendering at 2x looks the same and is far cheaper.
       pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
@@ -1016,10 +1220,15 @@ window.opennetMap = (() => {
     // in About opennet → Map data, and in the README.
     map.on("error", (e) => send({ kind: "error", message: String(e.error && e.error.message) }));
     map.on("load", () => {
-      map.jumpTo(homeCamera());
+      mapReady = true;
+      if (me && onCampus(me)) {
+        flewToMe = true;
+        map.jumpTo(meCamera());
+      } else {
+        map.jumpTo(openCamera());
+      }
       if (opts.buildings3d !== false) void installBuildings(map, geo);
       send({ kind: "ready" });
-      if (tourList.length) send({ kind: "tour", state: "available", total: tourList.length });
       if (source === "gps") startGps();
     });
     map.on("click", (e) => selectAt(e.point));
@@ -1127,6 +1336,19 @@ window.opennetMap = (() => {
     else map.easeTo({ center: centroids[id], zoom: 18.5, duration: dur(800) });
   }
 
+  // A place picked from the search: fly there, clear of the search box and the
+  // card, and report it like a tap so the card opens.
+  function showPlace(id) {
+    const z = zoneInfo[id], pin = pins[id];
+    if (!map || !(z || pin)) return;
+    highlight(z ? id : null);
+    send(selectMsg(id, (z || pin).name));
+    const room = map.getContainer().clientHeight >= 420 ? { top: 80, bottom: 190, left: 40, right: 40 } : 40;
+    const cam = z && map.cameraForBounds(z.bbox, { padding: room, maxZoom: 18.8, bearing: map.getBearing(), pitch: map.getPitch() });
+    if (cam) map.flyTo({ center: cam.center, zoom: cam.zoom, duration: dur(1200) });
+    else map.flyTo({ center: z ? centroids[id] : pin.at, zoom: 18.5, duration: dur(1200) });
+  }
+
   // A friend's shared spot (a 10 m grid spot): ease the camera there.
   function flyToPoint(lat, lon) {
     if (!map || !Number.isFinite(lat) || !Number.isFinite(lon)) return;
@@ -1134,12 +1356,28 @@ window.opennetMap = (() => {
     map.easeTo({ center: [lon, lat], zoom: Math.max(map.getZoom(), 18.5), duration: dur(800) });
   }
 
+  // The opening camera: close in and tilted for a 3D feel, on the SOC / LTC block (the midpoint of
+  // the two buildings' centroids, from campus.geojson ids w1434566693 "SOC" and w1426423760 "LTC").
+  // Both are long east-west blocks, so a slight bearing reads best.
+  function openCamera() {
+    const ids = ["w1434566693", "w1426423760"].filter((id) => centroids[id]);
+    const [lon, lat] = ids.length
+      ? [ids.reduce((a, id) => a + centroids[id][0], 0) / ids.length, ids.reduce((a, id) => a + centroids[id][1], 0) / ids.length]
+      : [(campusBounds[0][0] + campusBounds[1][0]) / 2, (campusBounds[0][1] + campusBounds[1][1]) / 2];
+    return { center: [lon, lat], zoom: OPEN_ZOOM, pitch: OPEN_PITCH, bearing: OPEN_BEARING };
+  }
+
+  // Centred on the user, tilted; keeps the current bearing.
+  function meCamera() {
+    return { center: me, zoom: Math.max(map.getZoom(), 18), pitch: OPEN_PITCH, bearing: map.getBearing() };
+  }
+
   // Campus camera: the boundary centred in the card, 16 px padding, tilt included.
   // It is measured by projecting the boundary corners (the tilt and perspective make a
   // plain cameraForBounds leave empty bands). On a card narrower than the campus is
   // wide it fits the height and crops the sides (at most 1.3 zoom levels past "contain").
   function homeCamera() {
-    const pad = 16, pitch = 35;
+    const pad = 16, pitch = HOME_PITCH;
     const el = map.getContainer();
     const cw = el.clientWidth, ch = el.clientHeight;
     const [[x0, y0], [x1, y1]] = campusBounds;
@@ -1169,7 +1407,7 @@ window.opennetMap = (() => {
   }
 
   function recenter() {
-    if (map && me) map.easeTo({ center: me, zoom: Math.max(map.getZoom(), 17.5), duration: dur(600) });
+    if (map && me) map.easeTo({ ...meCamera(), duration: dur(600) });
   }
 
   function resetView() {
@@ -1249,7 +1487,6 @@ window.opennetMap = (() => {
         if (source === "sim") return;
         ev.stopPropagation();
         if (zone) {
-          endTour();
           highlight(zone);
           send(selectMsg(zone, place));
         } else {
@@ -1260,81 +1497,7 @@ window.opennetMap = (() => {
     });
   }
 
-  // ---- Guided tour -------------------------------------------------------------
-  const TOUR_MAX = 10;
-  const metresBetween = (a, b) => Math.hypot((a[0] - b[0]) * 111320 * Math.cos((a[1] * Math.PI) / 180), (a[1] - b[1]) * 110574);
-
-  // Landmarks: named zone buildings that are important, have a dome or roof detail, or are academic.
-  // At most TOUR_MAX (important first, then domes/details, then academic; one per name), walked
-  // in nearest-neighbour order starting at the main gate (or the first landmark when there is none).
-  function buildTour(geo) {
-    const rank = (p) => (p.important ? 3 : p.dome || p.roof_detail ? 2 : p.class === "academic" ? 1 : 0);
-    const seen = new Set();
-    const picks = geo.features
-      .filter((f) => { const p = f.properties; return p.kind === "building" && p.zone && p.id && p.name && centroids[p.id] && rank(p) > 0; })
-      .sort((a, b) => rank(b.properties) - rank(a.properties) || String(a.properties.name).localeCompare(String(b.properties.name)))
-      .filter((f) => { const k = String(f.properties.name).toLowerCase(); return seen.has(k) ? false : (seen.add(k), true); })
-      .slice(0, TOUR_MAX)
-      .map((f) => ({ id: f.properties.id, name: f.properties.name, at: centroids[f.properties.id] }));
-    const gate = geo.features.find((f) => f.properties.main_gate && f.geometry.type === "Point");
-    let here = gate ? gate.geometry.coordinates : null;
-    const left = picks.slice();
-    const order = [];
-    while (left.length) {
-      let best = 0;
-      if (here) for (let i = 1; i < left.length; i++) if (metresBetween(here, left[i].at) < metresBetween(here, left[best].at)) best = i;
-      const [next] = left.splice(best, 1);
-      order.push(next);
-      here = next.at;
-    }
-    return order;
-  }
-
-  function tourStops() {
-    return tourList.map(({ id, name }) => ({ id, name }));
-  }
-
-  function tourGo(i) {
-    if (!map || !tourList.length) return;
-    tour = { i: Math.max(0, Math.min(tourList.length - 1, i)) };
-    const stop = tourList[tour.i];
-    highlight(stop.id);
-    send(selectMsg(stop.id, stop.name));
-    send({ kind: "tour", state: "step", index: tour.i, total: tourList.length });
-    const z = zoneInfo[stop.id];
-    // Leave room at the top for the card.
-    const view = { pitch: 50, bearing: map.getBearing() };
-    const cam = z && map.cameraForBounds(z.bbox, { ...view, padding: { top: 150, bottom: 50, left: 40, right: 40 }, maxZoom: 19 });
-    map.flyTo({ ...view, center: cam ? cam.center : stop.at, zoom: cam ? cam.zoom : 18.5, duration: dur(2200) });
-  }
-
-  function tourStart() {
-    if (source === "sim" || !tourList.length) return;
-    tourGo(0);
-  }
-  function tourNext() { if (tour) tourGo(tour.i + 1); }
-  function tourPrev() { if (tour) tourGo(tour.i - 1); }
-
-  // The tour is over (done, stopped, or the user tapped something else): tell Rust.
-  function endTour() {
-    if (!tour) return;
-    tour = null;
-    // A flight started by the last Next must not carry on to the old stop.
-    if (map) map.stop();
-    send({ kind: "tour", state: "end" });
-  }
-
-  // Stop the tour and clear the card.
-  function tourStop() {
-    if (!tour) return;
-    endTour();
-    highlight(null);
-    send({ kind: "select", id: null, name: null, class: null, levels: null, height: null, about: null });
-  }
-
   function stop() {
-    tour = null;
-    tourList = [];
     if (watchId !== null) navigator.geolocation.clearWatch(watchId);
     watchId = null;
     for (const c of cleanup) c();
@@ -1349,17 +1512,5 @@ window.opennetMap = (() => {
     send = () => {};
   }
 
-  // Rust-side callers (GPS zone changes, the places list, the card's close
-  // button) must not repaint over a running tour: a non-empty highlight or a
-  // fly-to from outside ends the tour first, an empty highlight ends it too.
-  function highlightFromApp(id) {
-    if (tour) endTour();
-    highlight(id);
-  }
-  function flyToZoneFromApp(id) {
-    if (tour) endTour();
-    flyToZone(id);
-  }
-  return { start, highlight: highlightFromApp, flyToZone: flyToZoneFromApp, flyToPoint, setFriends, recenter, resetView, stop, setSource, simFix, setTheme,
-           tourStops, tourStart, tourNext, tourPrev, tourStop };
+  return { start, highlight, flyToZone, showPlace, flyToPoint, setFriends, recenter, resetView, stop, setSource, simFix, setTheme };
 })();

@@ -58,3 +58,8 @@ Files: assets/map/map.js, src/features/campus_map/ui/map_view.rs, ui/mod.rs, a n
 Risky: no
 Scope: Tapping a building opens a card with its name, what it is, floors and distance, plus a "Tour" button that flies the camera through the main places one by one. In code: extend the existing `select` message and `.cm-pill` into a card; Rust computes the distance from the last fix to the zone's representative point with `haversine_m`, plus a tested walk-time and area helper; the tour is a camera sequence over the landmark stops.
 Done when: tapping any building opens the right card, the tour visits every important stop and can be stopped, and `just check` is green with new unit tests for the distance and walk-time helper.
+
+## Phase 3 — New look, search and full screen
+Status: committed on feat/map-look
+Scope: cream walls with wide windows, solar blocks, roof tanks, 3D trees, paving, court markings and drawn land beyond the map, matched by eye to the reference guide (no code or geometry from it). Search by name or alias, full screen, the info card at the bottom. The guided tour from phase 2 is removed at the user's request; walking routes and walk mode are dropped.
+Verified: just check on InstaBox, with the real and the sample map; the desktop app driven through search, card and full screen. About 98k triangles and 20 draw calls. Not verified: a real phone (frame rate, Android back leaving full screen).

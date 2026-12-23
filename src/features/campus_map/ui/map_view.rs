@@ -11,18 +11,20 @@ use dioxus::prelude::*;
 use serde::Deserialize;
 
 use super::building_card::{self, PlaceInfo};
+use super::map_controls::{MapButtons, PlaceCard, PlaceSearch, CSS};
 use super::places::{fmt_km, Whereabouts};
 use super::sim_sheet::{SimSheet, PLACE_TIP};
 use crate::features::account::use_account;
 use crate::features::campus_map::grid::{GridTracker, GridUpdate, SharedPlace, Spot};
 use crate::features::campus_map::presence::{self, FriendPresence, PresenceError};
+use crate::features::campus_map::search::PlaceIndex;
 use crate::features::campus_map::sim::{self, Replay, ROUTES, SPEEDS, TICK_S};
 use crate::features::campus_map::tracker::{Fix, TrackerConfig, Update, ZoneTracker};
 use crate::features::campus_map::zones::{Match, ZoneIndex};
 use crate::ui::layout::{Route, Screen, TopBar};
 use crate::ui::primitives::{
-    Badge, Button, ButtonSize, ButtonVariant, Card, IconName, ListRow, Section, Stack, Text,
-    TextVariant,
+    Badge, Button, ButtonVariant, Card, ConfirmDialog, IconName, ListRow, OverlayRegistration,
+    Section, Stack, Text, TextVariant,
 };
 use crate::ui::theme::{Space, Tone};
 
@@ -43,27 +45,6 @@ const LABEL_GLYPHS: &[u8] =
 /// map, so placing yourself is a long-press there instead.
 const SIMULATE_TAPS: bool = !cfg!(any(target_os = "android", target_os = "ios"));
 
-/// Screen-local styles. Colours come from the theme variables only.
-const CSS: &str = "\
-.cm-card{position:relative;height:min(58vh,560px);min-height:320px;border-radius:var(--radius-md);overflow:hidden;background:var(--c-surface);isolation:isolate}\
-#campus-map{position:absolute;inset:0;touch-action:none}\
-.cm-fabs{position:absolute;right:var(--space-md);bottom:var(--space-md);display:flex;flex-direction:column;gap:var(--space-sm);z-index:2}\
-.cm-fab{width:48px;height:48px;border-radius:var(--radius-full);background:var(--c-surface);color:var(--c-text);display:flex;align-items:center;justify-content:center;box-shadow:var(--shadow-low)}\
-.cm-fab--on{background:var(--c-primary);color:var(--c-on-primary)}\
-.cm-fab svg,.cm-pill__close svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}\
-.cm-pill{position:absolute;left:var(--space-md);right:var(--space-md);top:var(--space-md);z-index:2;display:flex;flex-wrap:wrap;align-items:flex-start;gap:var(--space-xs) var(--space-sm);min-height:52px;padding:var(--space-sm) var(--space-xs) var(--space-sm) var(--space-lg);border-radius:var(--radius-lg);background:var(--c-surface);box-shadow:var(--shadow-low)}\
-.cm-pill__text{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}\
-.cm-pill__name{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\
-.cm-pill__sub{font-size:var(--fs-sm);color:var(--c-text-secondary)}\
-.cm-pill__about{margin-top:var(--space-xs);font-size:var(--fs-sm);color:var(--c-text);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}\
-.cm-tour{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-xs);padding-right:var(--space-md)}\
-.cm-tour__count{flex:1;min-width:48px;font-size:var(--fs-sm);font-weight:700;color:var(--c-text-secondary)}\
-.cm-pill__close{width:44px;height:44px;flex:none;border-radius:var(--radius-full);display:flex;align-items:center;justify-content:center;color:var(--c-text-secondary)}\
-.cm-sim-badge{position:absolute;left:var(--space-md);bottom:var(--space-md);z-index:2}\
-.cm-status{padding:0 var(--space-xs)}\
-.cm-select{width:100%;height:48px;padding:0 var(--space-md);border-radius:var(--radius-md);border:1px solid var(--c-border);background:var(--c-surface);color:var(--c-text)}\
-.cm-sim-row{display:flex;gap:var(--space-sm)}";
-
 /// Fake friends so the friends UI can be tried without the backend:
 /// (name, zone name).
 const DEMO_FRIENDS: &[(&str, &str)] = &[
@@ -75,6 +56,31 @@ const DEMO_FRIENDS: &[(&str, &str)] = &[
 
 /// `MapLibre` is ~1 MB; evaluate it once per `WebView`, not on every tab switch.
 static MAPLIBRE_LOADED: AtomicBool = AtomicBool::new(false);
+/// The limit popup shows once per app run, not on every poll.
+static LIMIT_POPUP_SHOWN: AtomicBool = AtomicBool::new(false);
+
+/// Title and message of the popup for a daily-limit error, once per run.
+fn limit_popup_for(e: &PresenceError) -> Option<(&'static str, &'static str)> {
+    let PresenceError::Refused { hint, .. } = e else {
+        return None;
+    };
+    let words = match hint.as_str() {
+        "daily_limit" => (
+            "Today's friends updates are used up",
+            "Each student gets 100 friends updates a day, so opennet's free server lasts for \
+             everyone. Yours start again at 5:30 AM. Supporting opennet helps us afford a \
+             bigger server.",
+        ),
+        "service_limit" => (
+            "Friends' places are paused for today",
+            "opennet runs on a free server with a daily allowance, and today's is used up for \
+             everyone. Friends' places come back at 5:30 AM. Supporting opennet helps us afford \
+             a bigger server so this doesn't happen.",
+        ),
+        _ => return None,
+    };
+    (!LIMIT_POPUP_SHOWN.swap(true, Ordering::Relaxed)).then_some(words)
+}
 
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
@@ -96,28 +102,9 @@ enum JsMsg {
         height: Option<f64>,
         about: Option<String>,
     },
-    /// The guided tour: how many stops there are, which one is showing, or its end.
-    Tour {
-        state: TourState,
-        #[serde(default)]
-        index: usize,
-        #[serde(default)]
-        total: usize,
-    },
     Error {
         message: String,
     },
-}
-
-#[derive(Deserialize, Clone, Copy, PartialEq, Eq)]
-#[serde(rename_all = "lowercase")]
-enum TourState {
-    /// The map has landmarks to visit (`total` of them).
-    Available,
-    /// Showing stop `index` (0-based) of `total`.
-    Step,
-    /// The tour is over.
-    End,
 }
 
 /// Hand a simulated fix to the `WebView`: it draws the dot, moves the camera
@@ -159,6 +146,10 @@ pub fn CampusMap() -> Element {
         Rc::new(ZoneIndex::from_geojson(CAMPUS_GEOJSON).expect("bundled campus.geojson is valid"))
     });
 
+    let places = use_hook(|| {
+        Rc::new(PlaceIndex::from_geojson(CAMPUS_GEOJSON).expect("bundled campus.geojson is valid"))
+    });
+
     // Where you are.
     let mut whereabouts = use_signal(|| Whereabouts::Locating);
     let mut status = use_signal(|| "Loading map…".to_string());
@@ -173,15 +164,16 @@ pub fn CampusMap() -> Element {
     let mut grid = use_signal(GridTracker::default);
     // Last usable fix, so turning on "share simulated" can share it at once.
     let mut last_fix = use_signal(|| None::<(f64, f64, f64)>);
-    // Tapped place on the map (or the tour's current stop), for the info card.
+    // Tapped place on the map, for the info card.
     let mut selected = use_signal(|| None::<PlaceInfo>);
-    // Guided tour: how many landmark stops the map has, and the one showing.
-    let mut tour_total = use_signal(|| 0usize);
-    let mut tour_pos = use_signal(|| None::<usize>);
+    let mut query = use_signal(String::new);
+    let mut full = use_signal(|| false);
 
     // Friends.
     let mut friends = use_signal(Vec::<FriendPresence>::new);
     let mut friends_error = use_signal(|| None::<PresenceError>);
+    let mut limit_popup = use_signal(|| None::<(&'static str, &'static str)>);
+    let mut support_sheet = use_signal(|| false);
     let mut friends_loaded = use_signal(|| false);
     let mut demo_on = use_signal(|| false);
     let mut refreshing = use_signal(|| false);
@@ -199,15 +191,22 @@ pub fn CampusMap() -> Element {
         spawn(async move {
             match presence::set_my_zone(account, zone.as_deref()).await {
                 Ok(()) | Err(PresenceError::SignedOut | PresenceError::NotConfigured) => {}
-                Err(e) => log::warn!("map: could not share zone: {}", e.message()),
+                Err(e) => {
+                    if let Some(words) = limit_popup_for(&e) {
+                        limit_popup.set(Some(words));
+                    }
+                    log::warn!("map: could not share zone: {}", e.message());
+                }
             }
         });
     };
 
     // Map bridge: load MapLibre + our script, then handle its messages.
     let idx = index.clone();
+    let pins = places.clone();
     use_future(move || {
         let idx = idx.clone();
+        let pins = pins.clone();
         async move {
             // Evals run in order in the WebView, so this one need not be awaited
             // (awaiting it is racy: a fast script reports `EvalError::Finished`).
@@ -262,7 +261,9 @@ pub fn CampusMap() -> Element {
                             PlaceInfo {
                                 zone_kind: zone.map_or_else(String::new, |z| z.kind.clone()),
                                 area_m2: zone.map(|z| z.area_m2),
-                                at: zone.map(|z| sim::representative_point(&idx, z)),
+                                at: zone
+                                    .map(|z| sim::representative_point(&idx, z))
+                                    .or_else(|| pins.get(&id).and_then(|p| p.at)),
                                 name,
                                 class,
                                 levels,
@@ -272,18 +273,6 @@ pub fn CampusMap() -> Element {
                         });
                         selected.set(place);
                     }
-                    JsMsg::Tour {
-                        state,
-                        index,
-                        total,
-                    } => match state {
-                        TourState::Available => tour_total.set(total),
-                        TourState::Step => {
-                            tour_total.set(total);
-                            tour_pos.set(Some(index));
-                        }
-                        TourState::End => tour_pos.set(None),
-                    },
                     JsMsg::Fix {
                         lat,
                         lon,
@@ -369,7 +358,12 @@ pub fn CampusMap() -> Element {
                 friends.set(presence::sorted(list));
                 friends_error.set(None);
             }
-            Err(e) => friends_error.set(Some(e)),
+            Err(e) => {
+                if let Some(words) = limit_popup_for(&e) {
+                    limit_popup.set(Some(words));
+                }
+                friends_error.set(Some(e));
+            }
         }
         friends_loaded.set(true);
     };
@@ -463,7 +457,6 @@ pub fn CampusMap() -> Element {
         last_fix.set(None);
         let src = if on { "sim" } else { "gps" };
         map_call(&format!("setSource(\"{src}\")"));
-        map_call("tourStop()");
         map_call("highlight(\"\")");
         selected.set(None);
         status.set(if on {
@@ -554,6 +547,16 @@ pub fn CampusMap() -> Element {
         map_call(&format!("flyToZone({js_id})"));
     };
 
+    // A search pick: the map flies there and answers with a `select` message,
+    // which fills the card. Dropping the focus closes the phone's keyboard.
+    let pick = move |id: String| {
+        query.set(String::new());
+        document::eval("document.activeElement && document.activeElement.blur()");
+        let js_id = serde_json::to_string(&id).unwrap_or_default();
+        map_call(&format!("showPlace({js_id})"));
+    };
+    let hits = places.search(&query.read());
+
     // ── View ──────────────────────────────────────────────────────────────
     let here = whereabouts();
     // Under "You are in …": only when it says something (simulator, signed out).
@@ -581,8 +584,6 @@ pub fn CampusMap() -> Element {
     let in_selected = selected_zone
         .as_ref()
         .is_some_and(|p| matches!(&here, Whereabouts::In(n) if *n == p.name));
-    // (stop index, stop count) while the guided tour runs.
-    let tour_step = tour_pos().map(|i| (i, tour_total()));
     let now = now_secs();
     let progress = match replay.read().as_ref() {
         Some(r) if r.is_finished() => format!("Finished · {}", fmt_clock(r.total_s())),
@@ -663,93 +664,64 @@ pub fn CampusMap() -> Element {
         style { {MAPLIBRE_CSS} }
         style { {CSS} }
         Screen { header,
+            ConfirmDialog {
+                open: limit_popup.read().is_some(),
+                title: limit_popup().map_or_else(String::new, |(t, _)| t.to_owned()),
+                message: limit_popup().map_or_else(String::new, |(_, m)| m.to_owned()),
+                confirm_label: "Support opennet",
+                cancel_label: "Not now",
+                on_confirm: move |()| {
+                    limit_popup.set(None);
+                    support_sheet.set(true);
+                },
+                on_cancel: move |()| limit_popup.set(None),
+            }
+            crate::features::upi::SupportSheet {
+                open: support_sheet(),
+                on_close: move |()| support_sheet.set(false),
+            }
             Stack { gap: Space::Md,
-                div { class: "cm-card",
+                div { class: if full() { "cm-card cm-card--full" } else { "cm-card" },
                     div { id: "campus-map" }
-                    if let Some(lines) = card {
-                        div { class: "cm-pill",
-                            div { class: "cm-pill__text",
-                                span { class: "cm-pill__name", "{lines.title}" }
-                                span { class: "cm-pill__sub", "{lines.facts}" }
-                                span { class: "cm-pill__sub",
-                                    if in_selected {
-                                        "You are here"
-                                    } else {
-                                        "{lines.distance}"
-                                    }
-                                }
-                                if let Some(about) = &lines.about {
-                                    span { class: "cm-pill__about", "{about}" }
-                                }
-                            }
-                            button {
-                                class: "cm-pill__close ui-press",
-                                aria_label: if tour_step.is_some() { "Stop the tour" } else { "Clear selection" },
-                                onclick: move |_| {
-                                    selected.set(None);
-                                    map_call("tourStop()");
-                                    map_call("highlight(\"\")");
-                                },
-                                svg { view_box: "0 0 24 24", path { d: IconName::Close.path() } }
-                            }
-                            if let Some((i, n)) = tour_step {
-                                div { class: "cm-tour",
-                                    span { class: "cm-tour__count", "Stop {i + 1} of {n}" }
-                                    Button {
-                                        label: "Previous",
-                                        variant: ButtonVariant::Secondary,
-                                        size: ButtonSize::Sm,
-                                        disabled: i == 0,
-                                        onclick: move |_| map_call("tourPrev()"),
-                                    }
-                                    Button {
-                                        label: if i + 1 >= n { "Finish" } else { "Next" },
-                                        size: ButtonSize::Sm,
-                                        onclick: move |_| {
-                                            map_call(if i + 1 >= n { "tourStop()" } else { "tourNext()" });
-                                        },
-                                    }
-                                    Button {
-                                        label: "Stop",
-                                        variant: ButtonVariant::Ghost,
-                                        size: ButtonSize::Sm,
-                                        onclick: move |_| map_call("tourStop()"),
-                                    }
-                                }
+                    if full() {
+                        OverlayRegistration { on_close: move |()| full.set(false) }
+                    }
+                    if !places.is_empty() {
+                        div { class: "cm-top",
+                            PlaceSearch {
+                                query: query(),
+                                hits,
+                                on_query: move |q| query.set(q),
+                                on_pick: pick,
                             }
                         }
                     }
-                    if sim_on() {
-                        div { class: "cm-sim-badge",
-                            Badge {
-                                label: if share_sim() { "Sharing simulated" } else { "Simulated" },
-                                tone: Tone::Warning,
-                                solid: true,
+                    // The match list needs the room while something is typed.
+                    if query.read().trim().is_empty() {
+                        div { class: "cm-bottom",
+                            MapButtons {
+                                full: full(),
+                                on_full: move |on| full.set(on),
+                                on_home: move |()| map_call("resetView()"),
+                                on_me: move |()| map_call("recenter()"),
+                                if sim_on() {
+                                    Badge {
+                                        label: if share_sim() { "Sharing simulated" } else { "Simulated" },
+                                        tone: Tone::Warning,
+                                        solid: true,
+                                    }
+                                }
                             }
-                        }
-                    }
-                    div { class: "cm-fabs",
-                        if tour_total() > 0 && !sim_on() {
-                            button {
-                                class: if tour_step.is_some() { "cm-fab cm-fab--on ui-press" } else { "cm-fab ui-press" },
-                                aria_label: if tour_step.is_some() { "Stop the tour" } else { "Tour the campus" },
-                                onclick: move |_| {
-                                    map_call(if tour_pos.peek().is_some() { "tourStop()" } else { "tourStart()" });
-                                },
-                                svg { view_box: "0 0 24 24", path { d: IconName::Flag.path() } }
+                            if let Some(lines) = card {
+                                PlaceCard {
+                                    lines,
+                                    here: in_selected,
+                                    on_close: move |()| {
+                                        selected.set(None);
+                                        map_call("highlight(\"\")");
+                                    },
+                                }
                             }
-                        }
-                        button {
-                            class: "cm-fab ui-press",
-                            aria_label: "Whole campus",
-                            onclick: move |_| map_call("resetView()"),
-                            svg { view_box: "0 0 24 24", path { d: IconName::Map.path() } }
-                        }
-                        button {
-                            class: "cm-fab cm-fab--on ui-press",
-                            aria_label: "My location",
-                            onclick: move |_| map_call("recenter()"),
-                            svg { view_box: "0 0 24 24", path { d: IconName::Compass.path() } }
                         }
                     }
                 }
@@ -861,13 +833,13 @@ fn FriendsFooter(signed_in: bool, loaded: bool, empty: bool, error: Option<Strin
                 Stack { gap: Space::Sm,
                     Text { variant: TextVariant::Heading, "See friends on the map" }
                     Text { variant: TextVariant::Caption,
-                        "Sign in with Google in Settings, then add friends with an invite code."
+                        "Sign in with Google in Account, then add friends with an invite code."
                     }
                     Button {
-                        label: "Open settings",
+                        label: "Open account",
                         variant: ButtonVariant::Secondary,
                         full_width: true,
-                        onclick: move |_| { navigator().push(Route::Settings {}); },
+                        onclick: move |_| { navigator().push(Route::Account {}); },
                     }
                 }
             }

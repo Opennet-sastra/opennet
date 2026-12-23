@@ -1,5 +1,5 @@
-//! Home screen: greeting, mess, attendance, today, CGPA and fee-due tiles
-//! and quick links. Cache-first: everything is read synchronously from
+//! Home screen: greeting, the class now or next, attendance, mess, CGPA and
+//! fee-due tiles and quick links. Cache-first: everything is read synchronously from
 //! sastrakit's local store; nothing here waits on the network.
 
 use dioxus::prelude::*;
@@ -12,12 +12,16 @@ use crate::features::auth::use_auth;
 use crate::features::home::logic;
 use crate::features::mess::service::MessService;
 use crate::features::mess::use_mess_provider;
-use crate::features::timetable::logic::{day_order_for, today_schedule, weekday_of};
-use crate::features::timetable::model::{DayOrder, SlotKind};
+use crate::features::timetable::logic::{
+    build_week, day_order_for, next_class, now_status, today_schedule, weekday_of,
+};
+use crate::features::timetable::model::{BellSchedule, SlotKind};
 use crate::features::timetable::service::{local_now, TimetableService};
+use crate::features::timetable::state::use_now_ticker;
+use crate::features::timetable::ui::now_banner::NowCard;
 use crate::ui::layout::{Route, Screen, TopBar};
 use crate::ui::primitives::{
-    Align, Axis, Button, ButtonVariant, Card, CardVariant, Grid, IconName, ProgressBar,
+    Align, Axis, Button, ButtonVariant, Card, CardVariant, CountBadge, Grid, IconName, ProgressBar,
     SectionHeader, Stack, StatTile, Text, TextVariant,
 };
 use crate::ui::theme::Space;
@@ -67,17 +71,27 @@ fn HomeContent(refreshing: bool, on_refresh: EventHandler<()>) -> Element {
         .and_then(logic::first_name)
         .unwrap_or_else(|| "Student".to_string());
     let reg = student.as_ref().map(|s| s.reg_number.clone());
+    // Once per visit (Home remounts on return), so it clears after Updates.
+    let unread = use_hook({
+        let kit = kit.clone();
+        move || {
+            kit.as_ref()
+                .map_or(0, crate::features::updates::service::unread_count)
+        }
+    });
 
     let header = rsx! {
         TopBar {
             title: "Hello, {name}",
             subtitle: reg,
             actions: rsx! {
-                Button {
-                    icon: IconName::Bell,
-                    aria_label: "Updates",
-                    variant: ButtonVariant::Ghost,
-                    onclick: move |_| { navigator().push(Route::Updates {}); },
+                CountBadge { count: unread,
+                    Button {
+                        icon: IconName::Bell,
+                        aria_label: if unread > 0 { format!("Updates, {unread} new") } else { "Updates".to_string() },
+                        variant: ButtonVariant::Ghost,
+                        onclick: move |_| { navigator().push(Route::Updates {}); },
+                    }
                 }
                 crate::features::auth::ui::ProfileButton { on_open: move |()| accounts_open.set(true) }
             },
@@ -109,13 +123,13 @@ fn HomeContent(refreshing: bool, on_refresh: EventHandler<()>) -> Element {
                     message: "Your data isn't available yet. Sign in to see your dashboard.",
                 }
             }
+            TodayCard {}
+            AttendanceCard {}
             if !day_scholar {
                 MessCard {}
             }
-            AttendanceCard {}
-            TodayTile {}
             StatRow {}
-            SectionHeader { title: "Quick links", large: true }
+            SectionHeader { title: "Quick links" }
             LinkGrid {
                 tiles,
                 onselect: move |key: &'static str| {
@@ -247,11 +261,14 @@ fn AttendanceCard() -> Element {
             }
         };
     };
-    let tone = standing_tone(att_logic::standing(
+    let target = att_service::load_target();
+    let tone = standing_tone(att_logic::standing(summary.present, summary.total, target));
+    // Worked out as on the Attendance tab, so the two never disagree.
+    let advice = crate::features::attendance::ui::summary_card::advice(
         summary.present,
         summary.total,
-        att_service::load_target(),
-    ));
+        target,
+    );
     rsx! {
         {banner}
         Card { onclick: open,
@@ -261,6 +278,7 @@ fn AttendanceCard() -> Element {
                     Text { variant: TextVariant::Heading, tone, "{att_logic::percent_text(summary.percent)}" }
                 }
                 ProgressBar { value: pct, tone, label: "Overall attendance" }
+                Text { variant: TextVariant::Body, "{advice}" }
                 Text { variant: TextVariant::Caption,
                     "{summary.present} present · {summary.absent} absent · {summary.total} total"
                 }
@@ -269,70 +287,61 @@ fn AttendanceCard() -> Element {
     }
 }
 
-/// Today tile: "5 classes", "Holiday", "Exam day", "Sunday". Underneath:
-/// the next class ("Next: Physics · 11:00 AM"), or the holiday/exam name.
-/// A swapped day adds "Mon's order". Read once per visit from the saved
-/// calendar and timetable; tap opens the Timetable.
+/// The first card: the class now or next, "Done for today", a holiday, …
+/// The saved timetable and calendar are read once per visit; the clock moves
+/// on every minute. Tap opens the Timetable.
 #[component]
-fn TodayTile() -> Element {
+fn TodayCard() -> Element {
     let kit = use_auth().kit();
-    let tile = use_hook(move || {
-        let kit = kit?;
-        let service = TimetableService::new(kit);
-        let today = local_now().date;
-        let edits = service.load_edits();
-        let calendar = service.calendar_days();
-        let order = day_order_for(today, &edits.day_orders, &calendar);
-        let classes = service.cached().map(|tt| {
-            let periods: Vec<logic::TodayClass> =
-                today_schedule(&service.bell(), &tt, &edits, &calendar, today)
-                    .slots
-                    .iter()
-                    .filter_map(|s| match &s.kind {
-                        SlotKind::Class(c) => {
-                            Some((s.period.start, s.period.end, c.course.name.clone()))
-                        }
-                        _ => None,
-                    })
-                    .collect();
-            (periods.len(), logic::merge_blocks(&periods))
-        });
-        let next = classes
-            .as_ref()
-            .and_then(|(_, list)| logic::next_class_line(list, local_now().time));
-        let count = classes.as_ref().map(|(n, _)| *n);
-        Some(match (count, &order) {
-            // A teaching day before the timetable was ever loaded: don't say
-            // "No classes".
-            (None, DayOrder::Follows(_) | DayOrder::Unknown) => (
-                "Class day".to_string(),
-                Some("Open Timetable to see your classes".to_string()),
-            ),
-            (n, _) => {
-                let (value, day_hint) =
-                    logic::today_tile(&order, weekday_of(today), n.unwrap_or(0));
-                // "Follows Mon's order" -> "Mon's order · Next: ..." on a swapped day.
-                let hint = match (day_hint, next) {
-                    (Some(d), Some(n)) => {
-                        Some(format!("{} · {n}", d.trim_start_matches("Follows ")))
-                    }
-                    (d, n) => n.or(d),
-                };
-                (value, hint)
-            }
-        })
+    let saved = use_hook(move || {
+        let service = TimetableService::new(kit?);
+        Some((
+            service.cached(),
+            service.load_edits(),
+            service.calendar_days(),
+        ))
     });
-    let Some((value, hint)) = tile else {
+    let bell_kit = use_auth().kit();
+    let bell = use_signal(move || {
+        bell_kit.map_or_else(BellSchedule::standard, |k| TimetableService::new(k).bell())
+    });
+    let now = use_signal(local_now);
+    use_now_ticker(now, bell);
+    let Some((timetable, edits, calendar)) = saved else {
         return rsx! {};
     };
+    let now = now();
+    let order = day_order_for(now.date, &edits.day_orders, &calendar);
+    let day = timetable
+        .as_ref()
+        .map(|tt| today_schedule(&bell.read(), tt, &edits, &calendar, now.date));
+    let status = day.as_ref().map(|d| now_status(d, now));
+    let classes = day.as_ref().map(|d| {
+        d.slots
+            .iter()
+            .filter(|s| matches!(s.kind, SlotKind::Class(_)))
+            .count()
+    });
+    // Only for days the academic calendar covers: past its end every weekday
+    // would look like a class day.
+    let upcoming = timetable
+        .as_ref()
+        .and_then(|tt| {
+            next_class(now, 14, &|start| {
+                build_week(&bell.read(), tt, &edits, &calendar, start)
+            })
+        })
+        .filter(|next| calendar.iter().any(|d| d.date == next.date))
+        .and_then(|next| logic::upcoming_line(&next, now.date));
+    let text = logic::now_card(
+        status.as_ref(),
+        &order,
+        weekday_of(now.date),
+        classes,
+        upcoming,
+    );
     rsx! {
-        StatTile {
-            value,
-            label: "Today",
-            hint,
-            icon: IconName::Calendar,
-            onclick: move |_| { navigator().push(Route::Timetable {}); },
-        }
+        NowCard { text, onclick: move |_| { navigator().push(Route::Timetable {}); } }
     }
 }
 
@@ -340,11 +349,14 @@ fn TodayTile() -> Element {
 fn StatRow() -> Element {
     let kit = use_auth().kit();
     let dash = || "—".to_string();
-    let cgpa = kit
-        .as_ref()
-        .and_then(|k| k.semester_results().ok())
-        .and_then(|r| logic::latest_cgpa(&r))
-        .unwrap_or_else(dash);
+    // Read on every render: picks up toggles made on the Grades screen.
+    let cgpa = crate::features::cgpa::service::mask_if_hidden(
+        kit.as_ref()
+            .and_then(|k| k.semester_results().ok())
+            .and_then(|r| logic::latest_cgpa(&r))
+            .unwrap_or_else(dash),
+        crate::features::cgpa::service::load_hidden(),
+    );
     let fee = kit
         .as_ref()
         .and_then(|k| k.fees().ok())

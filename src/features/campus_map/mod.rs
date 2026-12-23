@@ -2,6 +2,7 @@
 //!
 //! - `zones`: campus zone polygons and point-in-zone lookup (pure).
 //! - `tracker`: smooths GPS fixes into zone enter/leave updates (pure).
+//! - `search`: finding places by name or alias (pure).
 //! - `sim`: location simulator (teleport, route replay, GPS noise) for testing off campus (pure).
 //! - `ui`: the map screen (`WebView` + `MapLibre` bridge).
 //!
@@ -11,6 +12,7 @@ pub mod grid;
 pub mod live;
 pub mod presence;
 pub mod presence_server;
+pub mod search;
 pub mod sim;
 pub mod tracker;
 pub mod ui;

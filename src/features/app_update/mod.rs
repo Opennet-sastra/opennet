@@ -1,5 +1,4 @@
-//! In-app update check: once a day (on by default, can be turned off in
-//! Settings) the app asks GitHub for the official repo's newest release and,
+//! In-app update check: once a day the app asks GitHub for the official repo's newest release and,
 //! when it is newer than this build, shows a banner on Home. "Update" opens the
 //! APK download; Android's installer replaces the app in place because every
 //! release is signed with the same key.
@@ -13,7 +12,7 @@ pub mod service;
 use dioxus::prelude::*;
 
 use crate::ui::layout::use_toast;
-use crate::ui::primitives::{Banner, IconName, ListRow, Switch};
+use crate::ui::primitives::{Banner, IconName, ListRow};
 use crate::ui::theme::Tone;
 use logic::{check_due, offer, UpdateInfo};
 use service::UpdatePrefs;
@@ -56,10 +55,6 @@ impl UpdateState {
         offer(prefs.latest.as_ref(), CURRENT, prefs.dismissed.as_deref()).cloned()
     }
 
-    pub fn enabled(&self) -> bool {
-        self.prefs.read().enabled
-    }
-
     pub fn checking(&self) -> bool {
         *self.checking.read()
     }
@@ -70,14 +65,21 @@ impl UpdateState {
         service::save(&prefs.peek());
     }
 
-    pub fn set_enabled(&self, on: bool) {
-        self.update(|p| p.enabled = on);
-    }
-
     /// Hides the banner for this version ("Later").
     pub fn dismiss(&self, version: &str) {
         let version = version.to_string();
         self.update(|p| p.dismissed = Some(version));
+    }
+
+    /// Shows the banner again for the offered version (manual check).
+    pub fn undismiss(&self) {
+        self.update(|p| p.dismissed = None);
+    }
+
+    /// The newest known release newer than this build, dismissed or not.
+    pub fn known_update(&self) -> Option<UpdateInfo> {
+        let prefs = self.prefs.read();
+        offer(prefs.latest.as_ref(), CURRENT, None).cloned()
     }
 
     /// Runs a check now. Returns the newest release seen, or an error message.
@@ -118,10 +120,7 @@ pub fn use_update_provider() -> UpdateState {
     });
     use_hook(move || {
         let prefs = state.prefs.peek().clone();
-        if releases_api().is_some()
-            && prefs.enabled
-            && check_due(prefs.last_check, service::now_unix())
-        {
+        if releases_api().is_some() && check_due(prefs.last_check, service::now_unix()) {
             spawn(async move {
                 if let Err(e) = state.check_now().await {
                     log::info!("update: daily check failed: {e}");
@@ -141,7 +140,7 @@ pub fn use_updates() -> UpdateState {
 pub fn UpdateBanner() -> Element {
     let state = use_updates();
     let toast = use_toast();
-    let Some(update) = state.available().filter(|_| state.enabled()) else {
+    let Some(update) = state.available() else {
         return rsx! {};
     };
     let url = update.download_url.clone();
@@ -161,69 +160,69 @@ pub fn UpdateBanner() -> Element {
     }
 }
 
-/// Settings → App rows: daily check switch, "Check now" (with this
-/// version), and the download when a newer version exists.
+/// Value text of the "Check for updates" row.
+fn row_value(checking: bool, update: Option<&str>, current: &str) -> String {
+    match (checking, update) {
+        (true, _) => "Checking…".to_string(),
+        (false, Some(v)) => format!("Update to v{v}"),
+        (false, None) => format!("v{current}"),
+    }
+}
+
+/// More → App row: "Check for updates" with this version on the right.
+/// When a newer release is known it reads "Update to vX" and downloads it.
 #[component]
-pub fn UpdatesRows() -> Element {
+pub fn CheckForUpdatesRow() -> Element {
     let state = use_updates();
     let toast = use_toast();
-    let available = {
-        let prefs = state.prefs.read();
-        offer(prefs.latest.as_ref(), CURRENT, None).cloned()
-    };
     let checking = state.checking();
+    let known = state.known_update();
     let suffix = crate::core::channel::version_suffix();
-    if releases_api().is_none() {
-        return rsx! {
-            ListRow {
-                title: "Updates",
-                subtitle: "Version {CURRENT}{suffix}. Dev builds don't check for updates: install new ones from the dev repo's releases.",
-                leading: IconName::Info,
-            }
-        };
-    }
+    let current = format!("{CURRENT}{suffix}");
+    let value = row_value(
+        checking,
+        known.as_ref().map(|u| u.version.as_str()),
+        &current,
+    );
     rsx! {
         ListRow {
-            title: "Check for updates every day",
-            subtitle: "A banner on Home when a new version is out (December, April, July and September)",
+            title: "Check for updates",
             leading: IconName::Refresh,
-            chevron: false,
-            trailing: rsx! {
-                Switch {
-                    checked: state.enabled(),
-                    label: "Check for updates every day",
-                    onchange: move |on: bool| state.set_enabled(on),
-                }
-            },
-        }
-        ListRow {
-            title: if checking { "Checking…" } else { "Check for updates now" },
-            subtitle: "You have version {CURRENT}{suffix}",
-            leading: IconName::Info,
+            value,
             disabled: checking,
             onclick: move |_| {
+                if state.checking() {
+                    return;
+                }
+                if let Some(u) = state.known_update() {
+                    if !open(&u.download_url) {
+                        toast.show("Couldn't open the download", Tone::Danger);
+                    }
+                    return;
+                }
                 spawn(async move {
                     match state.check_now().await {
                         Ok(Some(u)) if logic::is_newer(&u.version, CURRENT) => {
+                            state.undismiss();
                             toast.show(format!("Version {} is available", u.version), Tone::Info);
                         }
-                        Ok(_) => toast.show("You're on the latest version", Tone::Success),
+                        Ok(_) => toast.show("You're up to date", Tone::Success),
                         Err(e) => toast.show(e, Tone::Danger),
                     }
                 });
             },
         }
-        if let Some(u) = available {
-            ListRow {
-                title: "Download version {u.version}",
-                subtitle: "Installs over this one; your data stays",
-                leading: IconName::Plus,
-                onclick: move |_| {
-                    if !open(&u.download_url) {
-                        toast.show("Couldn't open the download", Tone::Danger);
-                    }
-                },
-            }
-        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::row_value;
+
+    #[test]
+    fn row_value_shows_checking_update_or_version() {
+        assert_eq!(row_value(true, Some("1.5.0"), "1.4.0"), "Checking…");
+        assert_eq!(row_value(false, Some("1.5.0"), "1.4.0"), "Update to v1.5.0");
+        assert_eq!(row_value(false, None, "1.4.0"), "v1.4.0");
     }
 }

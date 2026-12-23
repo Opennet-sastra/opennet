@@ -5,7 +5,7 @@ use super::model::{
     AbsentHourRecord, AttendanceRecord, CourseView, DayRecord, DayTotals, HourCell, HourOverride,
     HourStatus, LocalDate, PlannedSlot, Standing, Summary, Target,
 };
-use crate::features::timetable::logic::{format_range, weekday_of};
+use crate::features::timetable::logic::{format_range, title_case, weekday_of};
 use crate::features::timetable::model::{Course, DaySchedule, SlotKind, Weekday};
 
 /// Default minimum attendance (percent).
@@ -328,7 +328,7 @@ pub fn days_from_logs(rows: &[AbsentHourRecord]) -> Vec<DayRecord> {
                         effective: raw, // overrides come later (overrides feature)
                         override_kind: HourOverride::None,
                         course_code: row.and_then(|r| r.course_code.clone()),
-                        course_name: row.and_then(|r| r.course_title.clone()),
+                        course_name: row.and_then(|r| r.course_title.as_deref().map(title_case)),
                         time_label: None, // filled from the timetable by attach_courses
                         planned: PlannedSlot::Unknown,
                     }

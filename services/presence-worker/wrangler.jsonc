@@ -15,7 +15,11 @@
   "vars": {
     // Public: the project URL. Tokens are checked against its JWKS.
     "SUPABASE_URL": "https://bxvjxstnsjuizsieqeuu.supabase.co",
-    "PRESENCE_DB": "opennet"
+    "PRESENCE_DB": "opennet",
+    // Calls per student (Google account) per UTC day; resets 05:30 IST.
+    "DAILY_LIMIT": "100",
+    // Friends' places off at night, IST hours FROM-TO; "off" to turn off.
+    "QUIET_HOURS": "21-7"
   },
   // Secrets (wrangler secret put): MONGODB_URI (required),
   // SUPABASE_JWT_SECRET (optional: legacy HS256 tokens, and local tests).

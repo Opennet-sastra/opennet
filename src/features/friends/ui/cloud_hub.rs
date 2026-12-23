@@ -8,13 +8,16 @@
 
 use dioxus::prelude::*;
 
+use super::limit_card::LimitCard;
 use super::person::{spot_line, PersonSheet};
 use super::setup::DobForm;
 use super::FriendsStore;
 use crate::features::account::state::{use_account, AccountState};
 use crate::features::campus_map::presence;
 use crate::features::friends::cloud::{self, Requester, CLOUD};
+use crate::features::friends::flow;
 use crate::features::friends::identity::IDENTITY;
+use crate::features::friends::limit;
 use crate::features::friends::qr;
 use crate::features::friends::scan::{scan, ScanResult};
 use crate::features::friends::state::use_friends;
@@ -99,8 +102,8 @@ pub fn CloudFriendsScreen() -> Element {
                 Banner {
                     tone: Tone::Info,
                     message: "Sign in with your SASTRA student Google account (reg no @sastra.ac.in) to add friends.",
-                    action_label: "Settings",
-                    on_action: move |()| { navigator().push(Route::Settings {}); },
+                    action_label: "Account",
+                    on_action: move |()| { navigator().push(Route::Account {}); },
                 }
             }
         };
@@ -134,6 +137,10 @@ pub fn CloudFriendsScreen() -> Element {
                 reg_error.set(Some(
                     "A register number is digits only, like 128156078.".into(),
                 ));
+                return;
+            }
+            if flow::blocked(store, &reg) {
+                reg_error.set(Some(limit::LIMIT_MESSAGE.into()));
                 return;
             }
             sending.set(true);
@@ -226,6 +233,7 @@ pub fn CloudFriendsScreen() -> Element {
     };
 
     let people = store.people();
+    let at_limit = limit::reached(people.len());
     let now = chrono::Utc::now().timestamp();
     let display_name = if user.name.is_empty() {
         my_reg.clone()
@@ -265,7 +273,7 @@ pub fn CloudFriendsScreen() -> Element {
                                 label: "Accept",
                                 size: ButtonSize::Sm,
                                 loading: busy,
-                                disabled: busy_reg().is_some(),
+                                disabled: busy_reg().is_some() || at_limit,
                                 onclick: move |_| act(accept_reg.clone(), true),
                             }
                         }
@@ -284,23 +292,7 @@ pub fn CloudFriendsScreen() -> Element {
 
     rsx! {
         Screen {
-            header: rsx! {
-                TopBar {
-                    title: "Friends",
-                    back: true,
-                    actions: rsx! {
-                        Button {
-                            icon: IconName::Qr,
-                            aria_label: "My QR",
-                            variant: ButtonVariant::Ghost,
-                            onclick: {
-                                let reg = my_reg.clone();
-                                move |_| open.set(Some(Open::MyQr(reg.clone())))
-                            },
-                        }
-                    },
-                }
-            },
+            header: rsx! { TopBar { title: "Friends", back: true } },
             Stack { gap: Space::Lg,
                 // Me, and the ways to add.
                 Card {
@@ -310,55 +302,59 @@ pub fn CloudFriendsScreen() -> Element {
                             subtitle: format!("You · {my_reg}"),
                             initial: presence::initial(&display_name),
                         }
-                        div { style: "display:flex;gap:var(--space-sm)",
-                            div { style: "flex:1",
-                                Button {
-                                    label: if scanning() { "Scanning…" } else { "Scan QR" },
-                                    icon: IconName::Qr,
-                                    full_width: true,
-                                    loading: scanning(),
-                                    onclick: start_scan,
+                        if at_limit {
+                            LimitCard {}
+                        } else {
+                            div { style: "display:flex;gap:var(--space-sm)",
+                                div { style: "flex:1",
+                                    Button {
+                                        label: if scanning() { "Scanning…" } else { "Scan QR" },
+                                        icon: IconName::Qr,
+                                        full_width: true,
+                                        loading: scanning(),
+                                        onclick: start_scan,
+                                    }
+                                }
+                                div { style: "flex:1",
+                                    Button {
+                                        label: "My QR",
+                                        variant: ButtonVariant::Secondary,
+                                        full_width: true,
+                                        onclick: {
+                                            let reg = my_reg.clone();
+                                            move |_| open.set(Some(Open::MyQr(reg.clone())))
+                                        },
+                                    }
                                 }
                             }
-                            div { style: "flex:1",
-                                Button {
-                                    label: "My QR",
-                                    variant: ButtonVariant::Secondary,
-                                    full_width: true,
-                                    onclick: {
-                                        let reg = my_reg.clone();
-                                        move |_| open.set(Some(Open::MyQr(reg.clone())))
-                                    },
-                                }
+                            TextField {
+                                label: "Add by reg no",
+                                placeholder: "128156078",
+                                kind: FieldKind::Number,
+                                value: reg_input(),
+                                error: reg_error(),
+                                disabled: sending(),
+                                oninput: move |v: String| {
+                                    reg_input.set(v);
+                                    reg_error.set(None);
+                                },
+                                onsubmit: {
+                                    let mut send = send.clone();
+                                    move |()| send(reg_input.peek().clone())
+                                },
+                                trailing: rsx! {
+                                    Button {
+                                        label: "Send",
+                                        size: ButtonSize::Sm,
+                                        loading: sending(),
+                                        disabled: reg_input.read().trim().is_empty(),
+                                        onclick: {
+                                            let mut send = send.clone();
+                                            move |_| send(reg_input.peek().clone())
+                                        },
+                                    }
+                                },
                             }
-                        }
-                        TextField {
-                            label: "Add by reg no",
-                            placeholder: "128156078",
-                            kind: FieldKind::Number,
-                            value: reg_input(),
-                            error: reg_error(),
-                            disabled: sending(),
-                            oninput: move |v: String| {
-                                reg_input.set(v);
-                                reg_error.set(None);
-                            },
-                            onsubmit: {
-                                let mut send = send.clone();
-                                move |()| send(reg_input.peek().clone())
-                            },
-                            trailing: rsx! {
-                                Button {
-                                    label: "Send",
-                                    size: ButtonSize::Sm,
-                                    loading: sending(),
-                                    disabled: reg_input.read().trim().is_empty(),
-                                    onclick: {
-                                        let mut send = send.clone();
-                                        move |_| send(reg_input.peek().clone())
-                                    },
-                                }
-                            },
                         }
                     }
                 }
@@ -399,7 +395,35 @@ pub fn CloudFriendsScreen() -> Element {
                     }
                 }
 
-                Section { title: if people.is_empty() { "Friends".to_owned() } else { format!("Friends ({})", people.len()) },
+                if !cloud_state.outgoing.is_empty() {
+                    Section { title: "Sent",
+                        Card { padded: false,
+                            for r in cloud_state.outgoing.iter().cloned() {
+                                {request_row(r, false)}
+                            }
+                        }
+                    }
+                }
+
+                Card { padded: false,
+                    ListRow {
+                        title: "Share my spot on campus",
+                        subtitle: if sharing {
+                            "Friends see the 30 m square you're in. Turn off for ghost mode.".to_owned()
+                        } else {
+                            "Ghost mode: nobody sees you. You still see friends who share.".to_owned()
+                        },
+                        trailing: rsx! {
+                            Switch {
+                                checked: sharing,
+                                label: "Share my spot on campus",
+                                disabled: ghost_busy() || cloud_state.me.is_none(),
+                                onchange: set_ghost,
+                            }
+                        },
+                    }
+                }
+                Section { title: limit::section_title(people.len()),
                     if people.is_empty() {
                         Text { variant: TextVariant::Caption, muted: true,
                             if cloud_state.loaded {
@@ -437,35 +461,6 @@ pub fn CloudFriendsScreen() -> Element {
                                 }
                             }
                         }
-                    }
-                }
-
-                if !cloud_state.outgoing.is_empty() {
-                    Section { title: "Sent",
-                        Card { padded: false,
-                            for r in cloud_state.outgoing.iter().cloned() {
-                                {request_row(r, false)}
-                            }
-                        }
-                    }
-                }
-
-                Card { padded: false,
-                    ListRow {
-                        title: "Share my spot on campus",
-                        subtitle: if sharing {
-                            "Friends see the 30 m square you're in. Turn off for ghost mode.".to_owned()
-                        } else {
-                            "Ghost mode: nobody sees you. You still see friends who share.".to_owned()
-                        },
-                        trailing: rsx! {
-                            Switch {
-                                checked: sharing,
-                                label: "Share my spot on campus",
-                                disabled: ghost_busy() || cloud_state.me.is_none(),
-                                onchange: set_ghost,
-                            }
-                        },
                     }
                 }
             }

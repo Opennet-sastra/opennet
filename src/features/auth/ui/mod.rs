@@ -8,7 +8,10 @@ mod screen;
 mod startup_error;
 mod sync_status;
 
-pub use account_switcher::{AccountSheet, ProfileButton};
+pub use account_switcher::{
+    account_subtitle, ordered_accounts, start_add_account, switch_account, AccountSheet,
+    ProfileButton,
+};
 pub use credentials_dialog::CredentialsDialog;
 pub use onboarding::{mark_step_done, Onboarding};
 pub use redirect::RedirectTo;

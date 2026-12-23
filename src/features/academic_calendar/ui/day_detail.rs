@@ -44,7 +44,6 @@ pub fn DayDetail(
                             key: "{event.id.0}",
                             title: event.title.clone(),
                             subtitle: range_label(event.starts_on, event.ends_on),
-                            initial: category_label(event.category).chars().take(1).collect::<String>(),
                             trailing: rsx! {
                                 Badge {
                                     label: category_label(event.category),

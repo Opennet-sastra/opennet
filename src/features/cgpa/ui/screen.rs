@@ -17,7 +17,8 @@ use crate::features::cgpa::service;
 use crate::features::cgpa::state::{refresh, use_cgpa_state, CgpaState, CgpaTab};
 use crate::ui::layout::{Screen, TopBar};
 use crate::ui::primitives::{
-    Card, EmptyState, IconName, Skeleton, Stack, TabItem, Tabs, TabsVariant,
+    Align, Axis, Button, ButtonSize, ButtonVariant, Card, EmptyState, IconName, Skeleton, Stack,
+    TabItem, Tabs, TabsVariant,
 };
 use crate::ui::theme::{Space, Tone};
 use crate::ui::Banner;
@@ -137,6 +138,15 @@ fn CgpaContent(portal: Portal) -> Element {
     }
 }
 
+/// Label of the Home-visibility toggle for the current state.
+fn hide_label(hidden: bool) -> &'static str {
+    if hidden {
+        "Show on Home"
+    } else {
+        "Hide on Home"
+    }
+}
+
 #[component]
 fn Overview(
     state: CgpaState,
@@ -196,17 +206,20 @@ fn Overview(
                     on_action: move |()| on_retry.call(()),
                 }
             }
-            // Tap the number to hide it (privacy); remembered on this device.
-            div {
-                class: "ui-press",
-                role: "button",
-                "aria-label": if hidden() { "Show your CGPA" } else { "Hide your CGPA" },
-                onclick: move |_| {
-                    let next = !hidden();
-                    hidden.set(next);
-                    crate::features::cgpa::service::save_hidden(next);
-                },
-                CgpaHero { snapshot: snapshot.clone(), hidden: hidden() }
+            CgpaHero { snapshot: snapshot.clone() }
+            // Privacy: only affects the Home tile; remembered on this device.
+            Stack { axis: Axis::Horizontal, gap: Space::Sm, align: Align::Center,
+                Button {
+                    label: hide_label(hidden()),
+                    icon: if hidden() { IconName::Eye } else { IconName::EyeOff },
+                    variant: ButtonVariant::Ghost,
+                    size: ButtonSize::Sm,
+                    onclick: move |_| {
+                        let next = !hidden();
+                        hidden.set(next);
+                        crate::features::cgpa::service::save_hidden(next);
+                    },
+                }
             }
             ArrearsNotice {
                 arrears: snapshot.open_arrears.clone(),
@@ -229,6 +242,12 @@ fn Overview(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hide_toggle_label_names_the_next_action() {
+        assert_eq!(hide_label(false), "Hide on Home");
+        assert_eq!(hide_label(true), "Show on Home");
+    }
 
     #[test]
     fn empty_snapshot_is_empty() {

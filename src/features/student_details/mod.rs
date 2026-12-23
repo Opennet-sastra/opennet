@@ -7,7 +7,7 @@
 //! - `logic`: form validation and when to prompt (pure, unit-tested).
 //! - `service`: sastrakit storage (per-student settings; DOB in the vault).
 //! - `state`: the `DetailsState` context.
-//! - `ui`: `DetailsPrompt` (the sheet) and `DetailsRow` (Settings → Account).
+//! - `ui`: `DetailsPrompt` (the sheet) and `DetailsRow` (in the profile).
 //! - `profile` + `id_card`: the Profile screen and its virtual ID card.
 
 pub mod id_card; // the portal's virtual ID card, saved for offline use
@@ -18,5 +18,5 @@ pub mod service;
 pub mod state;
 pub mod ui;
 
-pub use profile::ProfileScreen;
+pub use profile::{ProfileBody, ProfileScreen};
 pub use state::{use_details, use_details_provider};

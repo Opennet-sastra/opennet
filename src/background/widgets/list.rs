@@ -1,8 +1,9 @@
 //! The timetable list card: one date, one row per period.
 //! Pure: the resolved day, the bell and the clock are parameters.
 
+use super::long_date;
 use crate::features::timetable::{
-    logic::{add_days, format_hm, short_date_label},
+    logic::{add_days, SATURDAY_HOLIDAY},
     model::{
         BellSchedule, ClockTime, DayOrder, DaySchedule, LocalDate, LocalDateTime, NoClassReason,
         PeriodNo, PeriodSlot, ResolvedSlot, SlotKind,
@@ -18,17 +19,23 @@ pub struct Row {
     pub end: String,
     pub title: String,
     pub detail: String,
-    /// `class`, `lunch` or `free`: picks the accent in the launcher.
-    pub kind: &'static str,
+}
+
+/// The centred note a day without classes shows instead of rows.
+#[derive(Debug, PartialEq, serde::Serialize)]
+pub struct Empty {
+    pub emoji: &'static str,
+    pub title: String,
+    pub subtitle: &'static str,
 }
 
 #[derive(Debug, PartialEq, serde::Serialize)]
 pub struct ListCard {
-    /// "Today · Thu, 3 Dec" or "Tomorrow · Fri, 4 Dec".
+    /// "Thursday, 3 Dec": the date the rows belong to.
     pub header: String,
     pub rows: Vec<Row>,
-    /// Shown instead of rows when there are none.
-    pub empty: String,
+    /// Set only when there are no rows.
+    pub empty: Option<Empty>,
 }
 
 /// The date the card describes at `now`: today, or tomorrow from 18:00.
@@ -40,29 +47,43 @@ pub fn target_date(now: LocalDateTime) -> LocalDate {
     }
 }
 
-fn row(period: PeriodSlot, title: &str, detail: String, kind: &'static str) -> Row {
+/// "08:45": two digits each, so the time column lines up.
+fn hm(t: ClockTime) -> String {
+    let h = match (t.0 / 60) % 12 {
+        0 => 12,
+        h => h,
+    };
+    format!("{h:02}:{:02}", t.0 % 60)
+}
+
+fn row(period: PeriodSlot, title: &str, detail: String) -> Row {
     Row {
-        start: format_hm(period.start),
-        end: format_hm(period.end),
+        start: hm(period.start),
+        end: hm(period.end),
         title: title.into(),
         detail,
-        kind,
     }
 }
 
-fn empty_text(order: &DayOrder) -> String {
+fn empty(order: &DayOrder, tomorrow: bool) -> Empty {
+    let note = |emoji, title: &str, subtitle| Empty {
+        emoji,
+        title: title.into(),
+        subtitle,
+    };
     match order {
-        DayOrder::NoClasses(NoClassReason::Sunday) => "No classes on Sunday".into(),
-        DayOrder::NoClasses(NoClassReason::Holiday(n))
-            if n == crate::features::timetable::logic::SATURDAY_HOLIDAY =>
-        {
-            "Saturday holiday".into()
+        DayOrder::NoClasses(NoClassReason::Sunday) => {
+            note("😴", "Happy Sunday!", "Recharge for the week")
         }
-        DayOrder::NoClasses(NoClassReason::Holiday(n)) => format!("Holiday: {n}"),
-        DayOrder::NoClasses(NoClassReason::Exams(n)) => format!("Exams: {n}"),
-        DayOrder::NoClasses(NoClassReason::Event(n)) => n.clone(),
-        DayOrder::Unknown => "Schedule unknown for this day".into(),
-        DayOrder::Follows(_) => "No classes".into(),
+        DayOrder::NoClasses(NoClassReason::Holiday(n)) if n == SATURDAY_HOLIDAY => {
+            note("🎉", "Saturday Holiday", "Enjoy your holiday!")
+        }
+        DayOrder::NoClasses(NoClassReason::Holiday(n)) => note("🎉", n, "Enjoy your holiday!"),
+        DayOrder::NoClasses(NoClassReason::Exams(n)) => note("📝", n, "Exam Day — Good luck!"),
+        DayOrder::NoClasses(NoClassReason::Event(n)) => note("🎊", n, "No classes scheduled"),
+        DayOrder::Unknown => note("📅", "Schedule unknown", "Open app to check this day"),
+        DayOrder::Follows(_) if tomorrow => note("🌙", "No Classes Tomorrow", "Sleep well!"),
+        DayOrder::Follows(_) => note("🎊", "Day Off!", "No classes scheduled"),
     }
 }
 
@@ -81,12 +102,7 @@ fn class_of(slot: &ResolvedSlot) -> Option<(&str, Option<&str>)> {
 /// the full bell, so they follow a morning-only day too. When every candidate
 /// is taken there is no lunch row and no free hour.
 pub fn list_card(day: &DaySchedule, bell: &BellSchedule, today: LocalDate) -> ListCard {
-    let label = if day.date == today {
-        "Today"
-    } else {
-        "Tomorrow"
-    };
-    let header = format!("{label} · {}", short_date_label(day.date));
+    let header = long_date(day.date);
     let mut classes: Vec<(PeriodSlot, &str, Option<&str>)> = match day.order {
         DayOrder::Follows(_) => day
             .slots
@@ -99,19 +115,14 @@ pub fn list_card(day: &DaySchedule, bell: &BellSchedule, today: LocalDate) -> Li
         return ListCard {
             header,
             rows: Vec::new(),
-            empty: empty_text(&day.order),
+            empty: Some(empty(&day.order, day.date != today)),
         };
     }
     classes.sort_by_key(|(p, _, _)| p.start);
     let taken = |no: PeriodNo| classes.iter().any(|(p, _, _)| p.no == no);
     let mut rows: Vec<(ClockTime, Row)> = classes
         .iter()
-        .map(|(p, name, room)| {
-            (
-                p.start,
-                row(*p, name, room.unwrap_or_default().to_owned(), "class"),
-            )
-        })
+        .map(|(p, name, room)| (p.start, row(*p, name, room.unwrap_or_default().to_owned())))
         .collect();
     let lunch = bell
         .lunch_candidates
@@ -120,20 +131,20 @@ pub fn list_card(day: &DaySchedule, bell: &BellSchedule, today: LocalDate) -> Li
         .find(|c| !taken(*c))
         .and_then(|no| bell.periods.iter().find(|p| p.no == no));
     if let Some(lunch) = lunch {
-        rows.push((lunch.start, row(*lunch, "Lunch", String::new(), "lunch")));
+        rows.push((lunch.start, row(*lunch, "🍽️ Lunch Break", String::new())));
         let after = bell
             .periods
             .iter()
             .find(|p| p.no.0 == lunch.no.0 + 1 && !taken(p.no));
         if let Some(free) = after {
-            rows.push((free.start, row(*free, "Free hour", String::new(), "free")));
+            rows.push((free.start, row(*free, "🆓 Free Hour", String::new())));
         }
     }
     rows.sort_by_key(|(start, _)| *start);
     ListCard {
         header,
         rows: rows.into_iter().map(|(_, r)| r).collect(),
-        empty: String::new(),
+        empty: None,
     }
 }
 
@@ -215,11 +226,11 @@ mod tests {
         let card = list_card(&day, &bell, DAY);
         assert_eq!(
             titles(&card)[..3],
-            ["8:45|Physics Lab", "9:45|Physics Lab", "11:00|Maths"]
+            ["08:45|Physics Lab", "09:45|Physics Lab", "11:00|Maths"]
         );
-        assert_eq!(card.rows[0].end, "9:45");
+        assert_eq!(card.rows[0].end, "09:45");
         assert_eq!(card.rows[0].detail, "R1");
-        assert_eq!(card.header, "Today · Thu, 3 Dec");
+        assert_eq!(card.header, "Thursday, 3 Dec");
     }
 
     #[test]
@@ -233,9 +244,9 @@ mod tests {
             [
                 "11:00|Maths",
                 "12:00|Chem",
-                "1:00|Lunch",
-                "2:00|Free hour",
-                "3:15|Bio"
+                "01:00|🍽️ Lunch Break",
+                "02:00|🆓 Free Hour",
+                "03:15|Bio"
             ]
         );
     }
@@ -248,14 +259,12 @@ mod tests {
         assert_eq!(
             titles(&card),
             [
-                "8:45|Maths",
-                "9:45|Physics",
-                "12:00|Lunch",
-                "1:00|Free hour"
+                "08:45|Maths",
+                "09:45|Physics",
+                "12:00|🍽️ Lunch Break",
+                "01:00|🆓 Free Hour"
             ]
         );
-        assert_eq!(card.rows[2].kind, "lunch");
-        assert_eq!(card.rows[3].kind, "free");
     }
 
     #[test]
@@ -263,7 +272,7 @@ mod tests {
         let bell = BellSchedule::standard();
         let day = day_with(DAY, &[(4, "Maths"), (5, "Physics"), (6, "Bio")]);
         let card = list_card(&day, &bell, DAY);
-        assert_eq!(titles(&card), ["12:00|Maths", "1:00|Physics", "2:00|Bio"]);
+        assert_eq!(titles(&card), ["12:00|Maths", "01:00|Physics", "02:00|Bio"]);
     }
 
     #[test]
@@ -272,7 +281,10 @@ mod tests {
         let day = day_with(DAY, &[(1, "Maths"), (5, "Physics")]);
         let card = list_card(&day, &bell, DAY);
         // P4 is free, so lunch goes there; P5 is a class, so no free hour.
-        assert_eq!(titles(&card), ["8:45|Maths", "12:00|Lunch", "1:00|Physics"]);
+        assert_eq!(
+            titles(&card),
+            ["08:45|Maths", "12:00|🍽️ Lunch Break", "01:00|Physics"]
+        );
     }
 
     #[test]
@@ -315,26 +327,32 @@ mod tests {
         let now = at(DAY, 18, 0);
         assert_eq!(target_date(now), day.date);
         let card = list_card(&day, &bell, DAY);
-        assert_eq!(card.header, "Tomorrow · Fri, 4 Dec");
+        assert_eq!(card.header, "Friday, 4 Dec");
         assert_eq!(card.rows[0].title, "Maths");
     }
 
     #[test]
     fn empty_days_explain_themselves() {
         let bell = BellSchedule::standard();
-        let off = |order| DaySchedule {
-            order,
-            slots: Vec::new(),
-            ..day_with(DAY, &[])
+        let title = |order, today| {
+            let day = DaySchedule {
+                order,
+                slots: Vec::new(),
+                ..day_with(DAY, &[])
+            };
+            let card = list_card(&day, &bell, today);
+            assert_eq!(card.rows.len(), 0);
+            card.empty.unwrap().title
         };
-        let holiday = off(DayOrder::NoClasses(NoClassReason::Holiday("Pongal".into())));
-        let card = list_card(&holiday, &bell, DAY);
-        assert_eq!(card.rows.len(), 0);
-        assert_eq!(card.empty, "Holiday: Pongal");
-        let sunday = off(DayOrder::NoClasses(NoClassReason::Sunday));
-        assert_eq!(list_card(&sunday, &bell, DAY).empty, "No classes on Sunday");
-        let blank = off(DayOrder::Follows(Weekday::Thu));
-        assert_eq!(list_card(&blank, &bell, DAY).empty, "No classes");
+        let off = |reason| title(DayOrder::NoClasses(reason), DAY);
+        assert_eq!(off(NoClassReason::Holiday("Pongal".into())), "Pongal");
+        assert_eq!(off(NoClassReason::Sunday), "Happy Sunday!");
+        assert_eq!(off(NoClassReason::Exams("CIA I".into())), "CIA I");
+        assert_eq!(title(DayOrder::Unknown, DAY), "Schedule unknown");
+        let blank = || DayOrder::Follows(Weekday::Thu);
+        assert_eq!(title(blank(), DAY), "Day Off!");
+        let yesterday = LocalDate { day: 2, ..DAY };
+        assert_eq!(title(blank(), yesterday), "No Classes Tomorrow");
     }
 
     #[test]

@@ -3,10 +3,44 @@
 
 use dioxus::prelude::*;
 
+use crate::features::auth::accounts::AccountEntry;
+use crate::features::auth::state::AuthState;
 use crate::features::auth::use_auth;
-use crate::ui::layout::{use_toast, Route};
+use crate::ui::layout::{use_toast, Route, ToastHandle};
 use crate::ui::primitives::{Button, ButtonVariant, Card, IconName, ListRow, Sheet, Stack};
 use crate::ui::theme::{Space, Tone};
+
+/// Signed-in accounts, the active one first and the rest in saved order.
+pub fn ordered_accounts(auth: AuthState) -> Vec<AccountEntry> {
+    let active = auth.active_id();
+    let mut accounts = auth.accounts();
+    // Stable sort: the current account first, the rest in saved order.
+    accounts.sort_by_key(|a| a.id != active);
+    accounts
+}
+
+/// Row subtitle for an account: its register number once a name is known.
+pub fn account_subtitle(account: &AccountEntry) -> String {
+    if account.name.is_some() {
+        account.reg_no.clone()
+    } else {
+        "Name appears after the first sync".to_string()
+    }
+}
+
+/// Switches to another signed-in account; a failure is shown as a toast.
+pub fn switch_account(auth: AuthState, toast: ToastHandle, id: &str) {
+    if let Err(e) = auth.switch_to(id) {
+        toast.show(format!("Couldn't switch account: {e}"), Tone::Danger);
+    }
+}
+
+/// Starts signing in another account; a failure is shown as a toast.
+pub fn start_add_account(auth: AuthState, toast: ToastHandle) {
+    if let Err(e) = auth.add_account() {
+        toast.show(format!("Couldn't add an account: {e}"), Tone::Danger);
+    }
+}
 
 /// Round profile button for a top bar. Render [`AccountSheet`] in the screen
 /// body (not inside the header, whose stacking context would trap it).
@@ -30,19 +64,13 @@ pub fn AccountSheet(open: bool, on_close: EventHandler<()>) -> Element {
     let auth = use_auth();
     let toast = use_toast();
     let active = auth.active_id();
-    let mut accounts = auth.accounts();
-    // Stable sort: the current account first, the rest in saved order.
-    accounts.sort_by_key(|a| a.id != active);
+    let accounts = ordered_accounts(auth);
     let count = accounts.len();
 
     let rows = accounts.into_iter().map(|account| {
         let current = account.id == active;
         let id = account.id.clone();
-        let subtitle = if account.name.is_some() {
-            account.reg_no.clone()
-        } else {
-            "Name appears after the first sync".to_string()
-        };
+        let subtitle = account_subtitle(&account);
         rsx! {
             ListRow {
                 key: "{account.id}",
@@ -58,9 +86,7 @@ pub fn AccountSheet(open: bool, on_close: EventHandler<()>) -> Element {
                         return;
                     }
                     on_close.call(());
-                    if let Err(e) = auth.switch_to(&id) {
-                        toast.show(format!("Couldn't switch account: {e}"), Tone::Danger);
-                    }
+                    switch_account(auth, toast, &id);
                 },
             }
         }
@@ -81,9 +107,7 @@ pub fn AccountSheet(open: bool, on_close: EventHandler<()>) -> Element {
                         leading: IconName::Plus,
                         onclick: move |_| {
                             on_close.call(());
-                            if let Err(e) = auth.add_account() {
-                                toast.show(format!("Couldn't add an account: {e}"), Tone::Danger);
-                            }
+                            start_add_account(auth, toast);
                         },
                     }
                     ListRow {

@@ -36,18 +36,22 @@ pub enum Radius {
 /// Type scale (px). Paired with a line-height in CSS.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum FontSize {
-    /// 11px — micro labels, tab captions.
+    /// 11px — tab captions, table headers, date stamps.
     Xs,
-    /// 13px — captions.
+    /// 13px — captions, subtitles, labels inside cards.
     Sm,
-    /// 15px — body.
+    /// 15px — body, section headings.
     #[default]
     Md,
-    /// 18px — section headings.
+    /// 16px — list row titles.
+    Row,
+    /// 18px — card headings.
     Lg,
-    /// 32px — screen titles.
-    Xl,
-    /// 40px — big numbers (stat tiles, CGPA).
+    /// 22px — sheet titles and top-of-screen sections.
+    Title,
+    /// 28px — screen titles, number tiles and figures inside cards.
+    Figure,
+    /// 40px — the one main number of a screen.
     Display,
 }
 
@@ -142,18 +146,22 @@ impl FontSize {
             Self::Xs => 11,
             Self::Sm => 13,
             Self::Md => 15,
+            Self::Row => 16,
             Self::Lg => 18,
-            Self::Xl => 32,
+            Self::Title => 22,
+            Self::Figure => 28,
             Self::Display => 40,
         }
     }
 
-    pub const ALL: [FontSize; 6] = [
+    pub const ALL: [FontSize; 8] = [
         Self::Xs,
         Self::Sm,
         Self::Md,
+        Self::Row,
         Self::Lg,
-        Self::Xl,
+        Self::Title,
+        Self::Figure,
         Self::Display,
     ];
 
@@ -163,8 +171,10 @@ impl FontSize {
             Self::Xs => "xs",
             Self::Sm => "sm",
             Self::Md => "md",
+            Self::Row => "row",
             Self::Lg => "lg",
-            Self::Xl => "xl",
+            Self::Title => "title",
+            Self::Figure => "figure",
             Self::Display => "display",
         }
     }

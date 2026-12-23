@@ -8,10 +8,8 @@ use crate::ui::primitives::{Card, ListRow, Section, Switch};
 
 fn route_for(target: NavTarget) -> Route {
     match target {
-        NavTarget::Profile => Route::Profile {},
         NavTarget::SyncStatus => Route::SyncStatus {},
-        // No screens for these yet; Settings itself is the closest anchor.
-        NavTarget::About | NavTarget::Licenses => Route::Settings {},
+        NavTarget::About | NavTarget::Licenses => Route::About {},
     }
 }
 

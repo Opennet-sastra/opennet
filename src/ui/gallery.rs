@@ -133,6 +133,125 @@ fn marks_fixture() -> crate::features::internal_marks::model::CourseMarks {
     }
 }
 
+/// Marks cards read their calculators' state from context.
+#[component]
+fn MarksSpecimen() -> Element {
+    use crate::features::internal_marks::state::MarksState;
+    use crate::features::internal_marks::ui::course_card::CourseCard;
+    let state = MarksState {
+        courses: use_memo(Vec::new),
+        expanded: use_signal(|| None),
+        what_if: use_signal(std::collections::HashMap::new),
+        cia_target: use_signal(std::collections::HashMap::new),
+        unseen: use_signal(std::collections::HashSet::new),
+        version: use_signal(|| 0),
+    };
+    use_context_provider(|| state);
+    rsx! {
+        CourseCard { course: marks_fixture(), is_new: true, expanded: true, on_toggle: |_| {} }
+        CourseCard { course: marks_fixture(), is_new: true, expanded: false, on_toggle: |_| {} }
+    }
+}
+
+fn class_slot(
+    no: u8,
+    start: u16,
+    name: &str,
+    room: Option<&str>,
+) -> crate::features::timetable::model::ResolvedSlot {
+    use crate::features::timetable::model::{
+        ClassInfo, ClockTime, Course, PeriodNo, PeriodSlot, ResolvedSlot, SlotKind, SlotSource,
+    };
+    ResolvedSlot {
+        period: PeriodSlot {
+            no: PeriodNo(no),
+            start: ClockTime(start),
+            end: ClockTime(start + 50),
+        },
+        kind: SlotKind::Class(ClassInfo {
+            course: Course {
+                code: name.into(),
+                name: name.into(),
+                ..Course::default()
+            },
+            room: room.map(Into::into),
+            faculty: room.map(|_| "Dr. Faculty Member With A Long Name".into()),
+            is_lab: name.ends_with("Laboratory"),
+            note: None,
+            color_index: 0,
+            source: SlotSource::Portal,
+        }),
+    }
+}
+
+fn now_fixture() -> crate::features::timetable::model::LocalDateTime {
+    crate::features::timetable::model::LocalDateTime {
+        date: day_fixture().date,
+        time: crate::features::timetable::model::ClockTime(553),
+    }
+}
+
+/// A Thursday with a long name, a lab, a free hour and lunch.
+fn day_fixture() -> crate::features::timetable::model::DaySchedule {
+    use crate::features::timetable::model::{
+        DayOrder, DaySchedule, LocalDate, ResolvedSlot, SlotKind, Weekday,
+    };
+    let empty = |no, start, kind| ResolvedSlot {
+        kind,
+        ..class_slot(no, start, "", None)
+    };
+    DaySchedule {
+        weekday: Weekday::Thu,
+        date: LocalDate {
+            year: 2026,
+            month: 9,
+            day: 3,
+        },
+        order: DayOrder::Follows(Weekday::Thu),
+        slots: vec![
+            class_slot(1, 525, "Design and Analysis of Algorithms", Some("LTC-204")),
+            class_slot(
+                2,
+                585,
+                "Engineering Thermodynamics and Heat Transfer",
+                Some("VKJ Block, Room 304"),
+            ),
+            empty(3, 660, SlotKind::Free),
+            empty(4, 710, SlotKind::Lunch),
+            class_slot(5, 780, "Digital Electronics Laboratory", None),
+        ],
+    }
+}
+
+/// Home's first card in its main states.
+fn now_texts() -> Vec<crate::features::timetable::ui::now_banner::NowText> {
+    use crate::features::home::logic::now_card;
+    use crate::features::timetable::model::{DayOrder, NoClassReason, NowStatus, Weekday};
+    let thu = DayOrder::Follows(Weekday::Thu);
+    let next = NowStatus::Break {
+        next: class_slot(
+            2,
+            585,
+            "Engineering Thermodynamics and Heat Transfer",
+            Some("VKJ Block, Room 304"),
+        ),
+        starts_in_min: 25,
+    };
+    let later = || Some("Tomorrow: Design and Analysis of Algorithms at 8:45".to_string());
+    let holiday = DayOrder::NoClasses(NoClassReason::Holiday("Vinayagar Chathurthi".into()));
+    vec![
+        now_card(Some(&next), &thu, Weekday::Sat, Some(5), None),
+        now_card(
+            Some(&NowStatus::DoneForDay),
+            &thu,
+            Weekday::Thu,
+            Some(5),
+            later(),
+        ),
+        now_card(None, &holiday, Weekday::Thu, Some(0), later()),
+    ]
+}
+
 #[component]
 fn Gallery() -> Element {
     let tiles = vec![
@@ -171,12 +290,6 @@ fn Gallery() -> Element {
                 StatTile { value: "10.00", label: "CGPA" }
                 StatTile { value: crate::features::home::logic::compact_inr(99_999), label: "Fee due" }
             }
-            StatTile {
-                value: "5 classes",
-                label: "Today",
-                hint: "Mon's order · Next: Engineering Thermodynamics and Heat Transfer · 11:00 AM",
-                icon: IconName::Calendar,
-            }
         }
         Specimen { name: "home-attendance",
             Card {
@@ -189,7 +302,7 @@ fn Gallery() -> Element {
                     Text { variant: TextVariant::Caption, "1,234 present · 456 absent · 1,690 total" }
                 }
             }
-            SectionHeader { title: "Quick links", large: true }
+            SectionHeader { title: "Quick links" }
             LinkGrid { tiles, onselect: |_| {} }
         }
         Specimen { name: "grades-timeline",
@@ -197,7 +310,7 @@ fn Gallery() -> Element {
         }
         Specimen { name: "fees-balance",
             Banner { tone: Tone::Danger, message: "₹12,34,567 of fees is overdue since 12 Aug 2026. Pay before the portal locks your results." }
-            Card { variant: CardVariant::Elevated,
+            Card { variant: CardVariant::Main,
                 Stack { gap: Space::Md,
                     Text { variant: TextVariant::Label, "Total due" }
                     Text { variant: TextVariant::Title, "₹12,34,56,789" }
@@ -206,7 +319,7 @@ fn Gallery() -> Element {
                         Badge { label: "₹1,23,45,678 processing", tone: Tone::Info }
                     }
                     Text { variant: TextVariant::Caption, "Oldest due date: 12 Aug 2026" }
-                    Button { label: "Pay now", variant: ButtonVariant::Primary, full_width: true, onclick: |_| {} }
+                    Button { label: "Go to Webstream", variant: ButtonVariant::Primary, full_width: true, onclick: |_| {} }
                 }
             }
         }
@@ -235,6 +348,7 @@ fn Gallery() -> Element {
                 target: crate::features::attendance::model::Target(75),
                 on_target: |_| {},
             }
+            crate::features::attendance::ui::screen::PlannerRow { open: true, plan: None, on_toggle: |()| {} }
             crate::features::attendance::ui::bunk_card::BunkCard {
                 summary: crate::features::attendance::model::Summary { present: 1234, absent: 456, total: 1690, percent: Some(73.02) },
                 target: crate::features::attendance::model::Target(75),
@@ -246,22 +360,36 @@ fn Gallery() -> Element {
                 on_adjust: |()| {},
                 on_recalibrate: |()| {},
             }
-            Card { padded: false,
-                crate::features::attendance::ui::course_row::CourseRow {
-                    course: course_view("CSE300R01", "Design and Analysis of Algorithms with Advanced Data Structures Laboratory", 123, 45),
-                    target: crate::features::attendance::model::Target(75),
-                    on_open: |()| {},
-                }
-                crate::features::attendance::ui::course_row::CourseRow {
-                    course: course_view("MAT101", "Maths", 10, 0),
-                    target: crate::features::attendance::model::Target(75),
-                }
+        }
+        Specimen { name: "attendance-screen",
+            crate::features::attendance::ui::summary_card::SummaryCard {
+                summary: crate::features::attendance::model::Summary { present: 312, absent: 48, total: 360, percent: Some(86.67) },
+                target: crate::features::attendance::model::Target(75),
+                semester: crate::features::attendance::semester_progress::model::SemesterProgress {
+                    fraction: 0.62, hours_done: 360, hours_total: 580, markers: vec![], started: true,
+                    start: crate::features::attendance::model::LocalDate { year: 2026, month: 7, day: 6 },
+                    end: crate::features::attendance::model::LocalDate { year: 2026, month: 11, day: 20 },
+                },
+                on_target: |_| {},
+            }
+            crate::features::attendance::ui::screen::PlannerRow { open: false, plan: None, on_toggle: |()| {} }
+            crate::features::attendance::ui::view_mode_toggle::ViewModeToggle {
+                mode: crate::features::attendance::model::ViewMode::Coursewise,
+                onchange: |_| {},
+            }
+            crate::features::attendance::ui::course_list::CourseList {
+                courses: vec![
+                    course_view("CSE300R01", "Design and Analysis of Algorithms with Advanced Data Structures Laboratory", 123, 45),
+                    course_view("MAT101", "Engineering Mathematics III", 40, 2),
+                    course_view("EEE201", "Digital Electronics", 20, 12),
+                ],
+                target: crate::features::attendance::model::Target(75),
+                on_select: |_| {},
             }
         }
         Specimen { name: "cgpa",
             crate::features::cgpa::ui::hero::CgpaHero {
                 snapshot: crate::features::cgpa::logic::gpa::snapshot(grades_attempts(), &[]),
-                hidden: false,
             }
             crate::features::cgpa::ui::sgpa_trend::SgpaTrend { semesters: grades_fixture(), on_select: |_| {} }
             crate::features::cgpa::ui::grade_distribution::GradeDistributionChart {
@@ -272,12 +400,7 @@ fn Gallery() -> Element {
             }
         }
         Specimen { name: "marks",
-            crate::features::internal_marks::ui::course_card::CourseCard {
-                course: marks_fixture(),
-                is_new: true,
-                expanded: true,
-                on_toggle: |_| {},
-            }
+            MarksSpecimen {}
         }
         Specimen { name: "timetable",
             crate::features::timetable::ui::header::TimetableHeader {
@@ -290,14 +413,34 @@ fn Gallery() -> Element {
                 on_select: |_| {},
             }
         }
+        Specimen { name: "timetable-screen",
+            crate::features::timetable::ui::now_banner::NowBanner {
+                status: crate::features::timetable::model::NowStatus::InSlot {
+                    current: class_slot(1, 525, "Design and Analysis of Algorithms", Some("LTC-204")),
+                    ends_in_min: 22,
+                    next: Some(class_slot(2, 585, "Engineering Thermodynamics and Heat Transfer", Some("VKJ Block, Room 304"))),
+                },
+            }
+            crate::features::timetable::ui::day_view::DayView { day: day_fixture(), now: now_fixture(), on_edit: |_| {} }
+        }
+        Specimen { name: "home-now",
+            for text in now_texts() {
+                crate::features::timetable::ui::now_banner::NowCard { key: "{text.title}{text.details.len()}", text, onclick: |_| {} }
+            }
+        }
         Specimen { name: "calendar",
             crate::features::academic_calendar::ui::header::CalendarHeader {
                 track_label: Some("B.Tech / B.Tech + M.Tech (Integrated) — III Year Odd Semester".to_string()),
                 refreshing: false,
                 on_search: |()| {},
+                on_menu: |()| {},
+            }
+            crate::features::academic_calendar::ui::month_nav::MonthNav {
+                cursor: crate::features::academic_calendar::model::MonthCursor { year: 2026, month: 9 },
+                mode: crate::features::academic_calendar::state::BodyMode::Month,
+                on_shift: |_| {},
+                on_mode: |_| {},
                 on_today: |()| {},
-                on_pick_track: |()| {},
-                on_legend: |()| {},
             }
             crate::features::academic_calendar::ui::month_grid::MonthGridView {
                 grid: crate::features::academic_calendar::logic::month::month_grid(
@@ -339,15 +482,19 @@ fn Gallery() -> Element {
                     Button { icon: IconName::Info, aria_label: "Legend", variant: ButtonVariant::Ghost, onclick: |_| {} }
                 },
             }
-            nav { class: "ui-tabbar", role: "tablist",
-                for (label, icon, on) in [("Timetable", IconName::Calendar, false), ("Attendance", IconName::Clipboard, true), ("Home", IconName::Building, false), ("Map", IconName::Map, false), ("More", IconName::Settings, false)] {
-                    button { key: "{label}", class: if on { "ui-tabbar__item ui-tabbar__item--active" } else { "ui-tabbar__item" },
-                        span { class: "ui-tabbar__pill",
-                            crate::ui::primitives::Icon { name: icon, size: 22 }
-                            span { class: "ui-tabbar__label ui-fit", "{label}" }
-                        }
-                    }
-                }
+            crate::ui::layout::tab_bar::TabBar {
+                tabs: crate::ui::layout::app_tab::TabVisibility { has_attendance: true }.visible_tabs(),
+                active: Some(crate::ui::layout::app_tab::AppTab::Attendance),
+                onselect: |_| {},
+            }
+        }
+        Specimen { name: "sections",
+            crate::ui::primitives::Section { title: "Payments", caption: "3 receipts",
+                Card { Text { variant: TextVariant::Body, "First section on the screen" } }
+                Card { Text { variant: TextVariant::Body, "Second card in the same section" } }
+            }
+            crate::ui::primitives::Section { title: "Events (dot colours)",
+                Card { Text { variant: TextVariant::Label, "Total due" } Text { variant: TextVariant::Body, "A labelled value" } }
             }
         }
         Specimen { name: "exams",
@@ -390,7 +537,10 @@ fn Gallery() -> Element {
             div { class: "ui-sheet ui-sheet--bottom", style: "animation:none",
                 div { class: "ui-sheet__handle" }
                 div { class: "ui-sheet__header",
-                    h2 { class: "ui-sheet__title", "Absent hours — Design and Analysis of Algorithms" }
+                    div { class: "ui-sheet__titles",
+                        span { class: "ui-sheet__title", "Absent dates" }
+                        span { class: "ui-sheet__subtitle", "Design and Analysis of Algorithms with Advanced Data Structures Laboratory" }
+                    }
                     Button { icon: IconName::Close, aria_label: "Close", variant: ButtonVariant::Ghost, onclick: |_| {} }
                 }
                 div { class: "ui-sheet__body",
@@ -402,12 +552,165 @@ fn Gallery() -> Element {
                 }
             }
         }
+        Specimen { name: "themes",
+            div { class: "ui-themes",
+                crate::features::settings::ui::themes_screen::ThemeBrowser {
+                    scheme: crate::ui::theme::Scheme::Dark,
+                    selected: "midas-dark",
+                    font: crate::ui::theme::Font::Auto,
+                    onpick: |_| {},
+                    onkey: |_| {},
+                }
+                crate::features::settings::ui::theme_preview::ThemePreview {
+                    id: "swiss-light",
+                    name: "Swiss",
+                    font: crate::ui::theme::Font::Auto,
+                }
+            }
+        }
+        Specimen { name: "sheet-sections",
+            div { class: "ui-sheet ui-sheet--bottom", style: "animation:none",
+                div { class: "ui-sheet__body",
+                    crate::ui::primitives::Section { title: "Events (dot colours)",
+                        Card { Text { variant: TextVariant::Body, "First" } }
+                    }
+                    crate::ui::primitives::Section { title: "Day numbers",
+                        Card { Text { variant: TextVariant::Body, "Second" } }
+                    }
+                }
+            }
+        }
+        ComponentSpecimens {}
+        ScreenRowSpecimens {}
+        MapSpecimens {}
         Specimen { name: "rows",
             Card { padded: false,
                 ListRow { title: "Register number", value: "1234567890123", leading: IconName::User }
                 ListRow { title: "Email", value: "a.very.long.student.email.address@sastra.ac.in", leading: IconName::User }
                 ListRow { title: "Notifications for class reminders and attendance drops", subtitle: "Every weekday 15 minutes before each class starts", chevron: true, onclick: |_| {} }
             }
+        }
+    }
+}
+
+/// Shared pieces no other specimen shows.
+#[component]
+fn ComponentSpecimens() -> Element {
+    use crate::ui::primitives::{EmptyState, SkeletonRows};
+    rsx! {
+        Specimen { name: "main-card",
+            Card { variant: CardVariant::Main,
+                Stack { gap: Space::Sm,
+                    Text { variant: TextVariant::Caption, "Next class · in 25 min" }
+                    Text { variant: TextVariant::Title, "Engineering Thermodynamics" }
+                    Text { variant: TextVariant::Body, "11:00 AM · VKJ Block, Room 304" }
+                }
+            }
+            Card { Text { variant: TextVariant::Body, "An ordinary card beside it" } }
+        }
+        Specimen { name: "plain-rows",
+            Card { padded: false,
+                ListRow { title: "Internal marks", leading: IconName::FileText, plain: true, onclick: |_| {} }
+                ListRow { title: "Friends", subtitle: "Scan a QR: map and timetables", leading: IconName::Users, plain: true, onclick: |_| {} }
+                ListRow { title: "Settings", leading: IconName::Settings, plain: true, onclick: |_| {} }
+            }
+        }
+        Specimen { name: "more", crate::screens::MoreLinks { day_scholar: false } }
+        Specimen { name: "empty",
+            EmptyState {
+                icon: IconName::Calendar,
+                title: "No classes today",
+                message: "Enjoy the day off. Your next class is on Monday.",
+                action_label: "See the week",
+                on_action: |()| {},
+            }
+        }
+        Specimen { name: "loading",
+            Card { padded: false, SkeletonRows { count: 3 } }
+        }
+    }
+}
+
+/// Rows that Mess and Faculty style themselves, with made-up people and food.
+#[component]
+fn ScreenRowSpecimens() -> Element {
+    let member = crate::features::faculty::service::Faculty {
+        id: "T1".into(),
+        name: "Dr. Example Name With Several Long Initials A. B. C.".into(),
+        designation: "Senior Assistant Professor".into(),
+        department: "Electronics and Communication Engineering".into(),
+        school: "School of Examples".into(),
+        email: None,
+        photo_url: None,
+        qualifications: Vec::new(),
+        areas_of_interest: Vec::new(),
+        orcid_url: None,
+        source_url: String::new(),
+    };
+    rsx! {
+        Specimen { name: "faculty-rows",
+            Card { padded: false,
+                crate::features::faculty::ui::screen::FacultyRow { member, onopen: |_| {} }
+            }
+        }
+        Specimen { name: "mess-week",
+            div { class: "mw-strip",
+                for (wd, num) in [("Mon", 21), ("Tue", 22), ("Wed", 23), ("Thu", 24), ("Fri", 25), ("Sat", 26), ("Sun", 27)] {
+                    button { key: "{wd}", class: if num == 23 { "mw-day mw-day--on" } else { "mw-day" },
+                        span { class: "mw-day__wd ui-fit", "{wd}" }
+                        span { class: "mw-day__num ui-fit", "{num}" }
+                    }
+                }
+            }
+            div { class: "mw-date",
+                span { "Wednesday, 23 December" }
+                Badge { label: "Today", tone: Tone::Primary }
+            }
+            section { class: "mw-meal mw-meal--now",
+                div { class: "mw-meal__head",
+                    span { class: "mw-meal__name", "Breakfast" }
+                    span { class: "mw-meal__time", "7:00 AM – 9:00 AM" }
+                    Badge { label: "Now", tone: Tone::Success }
+                }
+                ul { class: "mw-items",
+                    for item in ["Idli", "Medu vada with extra crispy onion filling"] {
+                        li { key: "{item}", class: "mw-item",
+                            span { class: "mw-dot", style: "background:var(--c-success)" }
+                            "{item}"
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// The campus map's search box, buttons and info card with worst-case text.
+#[component]
+fn MapSpecimens() -> Element {
+    use crate::features::campus_map::search::PlaceIndex;
+    use crate::features::campus_map::ui::building_card::CardLines;
+    use crate::features::campus_map::ui::map_controls::MapPreview;
+    let map = r#"{"features":[
+      {"properties":{"id":"a","name":"Chit Vihar - Old School of Computing and Information Technology","kind":"building","zone":true,"class":"academic","aliases":["School of Computing, Artificial Intelligence and Data Science"]},"geometry":{"type":"Polygon","coordinates":[]}},
+      {"properties":{"id":"b","name":"School of Education","kind":"building","zone":true,"class":"academic"},"geometry":{"type":"Polygon","coordinates":[]}},
+      {"properties":{"id":"c","name":"Tennis Ground","kind":"area","zone":true,"class":"pitch","aliases":["school ground"]},"geometry":{"type":"Polygon","coordinates":[]}}]}"#;
+    let hits = PlaceIndex::from_geojson(map).unwrap().search("school");
+    let lines = CardLines {
+        title: "Chit Vihar - Old School of Computing and Information Technology".into(),
+        facts: "Academic building · 4 floors · ~14 m · 12,480 m² footprint".into(),
+        distance: "1.5 km · 25 min walk".into(),
+        about: Some("Lecture halls, the computing labs and the placement office. Open from 8 AM to 8 PM on working days, and until noon on Saturdays.".into()),
+    };
+    rsx! {
+        Specimen { name: "map-card",
+            MapPreview { query: "", hits: Vec::new(), lines: Some(lines), id: "campus-map" }
+        }
+        Specimen { name: "map-search",
+            MapPreview { query: "school", hits, lines: None, id: "map-b" }
+        }
+        Specimen { name: "map-search-none",
+            MapPreview { query: "averyveryverylongsearchthatfindsnothingatallanywhere", hits: Vec::new(), lines: None, id: "map-c" }
         }
     }
 }
@@ -473,6 +776,9 @@ fn ui_gallery() {
         crate::features::exam_schedule::ui::timeline::CSS,
         crate::features::academic_calendar::ui::CSS,
         crate::features::mess::ui::week_sheet::CSS,
+        crate::features::settings::ui::theme_preview::CSS,
+        crate::features::settings::ui::themes_screen::CSS,
+        crate::features::campus_map::ui::map_controls::CSS,
     ]
     .concat();
     let gallery = page(

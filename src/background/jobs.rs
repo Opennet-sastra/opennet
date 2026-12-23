@@ -401,6 +401,17 @@ async fn share(zone: Option<&str>) -> bool {
             campus::save_last_error(None);
             true
         }
+        // Quiet hours or a daily limit: nothing went wrong; the next fix after
+        // them sends (the spot isn't marked as sent).
+        Err(crate::features::campus_map::presence::PresenceError::Refused { hint, .. })
+            if matches!(
+                hint.as_str(),
+                "quiet_hours" | "daily_limit" | "service_limit"
+            ) =>
+        {
+            log::info!("background: zone not shared ({hint})");
+            false
+        }
         Err(e) => {
             let message = e.message();
             log::warn!("background: could not share zone: {message}");

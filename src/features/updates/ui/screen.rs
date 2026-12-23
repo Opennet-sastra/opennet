@@ -6,13 +6,13 @@ use crate::features::auth::use_auth;
 use crate::features::updates::service::{self, Feed};
 use crate::ui::layout::{use_toast, Screen, TopBar};
 use crate::ui::primitives::{
-    Banner, Card, EmptyState, IconName, ListRow, Skeleton, Stack, TabItem, Tabs, TabsVariant,
+    Banner, Card, EmptyState, IconName, ListRow, SkeletonRows, Stack, TabItem, Tabs, TabsVariant,
 };
 use crate::ui::theme::{Space, Tone};
 
 /// Cached announcements at once; syncs when the cache is empty or on
 /// Retry / pull-to-refresh. Tapping a row opens its URL in the browser.
-/// States: Loading (Skeleton), Ready, stale (content + warning Banner),
+/// States: Loading (`SkeletonRows`), Ready, stale (content + warning Banner),
 /// Failed with no cache (`EmptyState` + Retry), empty feed (`EmptyState`).
 #[component]
 pub fn UpdatesScreen() -> Element {
@@ -50,6 +50,8 @@ pub fn UpdatesScreen() -> Element {
         });
     };
     use_hook(move || load(false));
+    // Everything shown here counts as seen, so the Home bell clears.
+    use_effect(move || service::mark_seen(&all.read()));
 
     let items = service::for_feed(&all.read(), feed());
     let has_any = !all.read().is_empty();
@@ -64,7 +66,7 @@ pub fn UpdatesScreen() -> Element {
 
     let list = if !has_any && syncing() {
         rsx! {
-            Card { Skeleton { height: 48, lines: 5 } }
+            Card { padded: false, SkeletonRows {} }
         }
     } else if !has_any {
         let failed = error().is_some();
@@ -98,7 +100,6 @@ pub fn UpdatesScreen() -> Element {
                                 key: "{a.url}",
                                 title: a.title.clone(),
                                 subtitle: service::date_label(a.published_on, today),
-                                initial: service::initial(&a.title),
                                 onclick: move |_| {
                                     if !url.is_empty() && webbrowser::open(&url).is_err() {
                                         toast.show("Couldn't open the link", Tone::Danger);

@@ -1,7 +1,7 @@
 //! Fees screen UI. Built only from `crate::ui` primitives; every component
 //! reads `state::use_fees()` instead of prop-drilling snapshots.
 
-pub mod balance_card; // total due, overdue, next due date, Pay now
+pub mod balance_card; // total due, overdue, next due date, Go to Webstream
 pub mod banners; // stale / error / processing / not-supported notices
 pub mod demand_row; // one demand: title, amount, due label, New/Updated badge
 pub mod due_list; // demands grouped by category

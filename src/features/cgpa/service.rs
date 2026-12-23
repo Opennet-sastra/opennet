@@ -9,6 +9,7 @@ use super::logic::attempts::{from_record, normalize_code};
 use super::logic::gpa;
 use super::logic::grade::{label, parse_grade};
 use super::model::{CalcRow, CgpaSnapshot, RowSource};
+use crate::features::timetable::logic::title_case;
 
 const DRAFT_FILE: &str = "cgpa-draft.json";
 
@@ -48,7 +49,7 @@ pub fn registered_rows(portal: &Sastrakit, current_semester: u32) -> Vec<CalcRow
             .as_deref()
             .map(str::trim)
             .filter(|t| !t.is_empty())
-            .map_or_else(|| code.clone(), str::to_owned);
+            .map_or_else(|| code.clone(), title_case);
         rows.push(CalcRow {
             id: index as u64 + 1,
             code: Some(code),
@@ -172,6 +173,19 @@ fn decode(text: &str) -> Option<Draft> {
 /// Marker file: the CGPA number is hidden (privacy, e.g. showing the phone).
 const HIDDEN_FILE: &str = "cgpa-hidden";
 
+/// Text shown in place of a hidden CGPA (Grades hero and the Home tile).
+pub const HIDDEN_MASK: &str = "••••";
+
+/// The CGPA text for Home: the mask when hidden, otherwise `value`.
+/// (The Grades screen never masks; only the Home tile uses this.)
+pub fn mask_if_hidden(value: String, hidden: bool) -> String {
+    if hidden {
+        HIDDEN_MASK.to_owned()
+    } else {
+        value
+    }
+}
+
 /// Whether the student chose to hide the CGPA number.
 pub fn load_hidden() -> bool {
     crate::ui::theme::prefs::data_dir().is_some_and(|dir| dir.join(HIDDEN_FILE).exists())
@@ -229,6 +243,15 @@ pub struct Draft {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn home_cgpa_masks_only_when_hidden() {
+        assert_eq!(super::mask_if_hidden("8.45".into(), false), "8.45");
+        assert_eq!(
+            super::mask_if_hidden("8.45".into(), true),
+            super::HIDDEN_MASK
+        );
+    }
+
     use super::*;
     use crate::features::cgpa::model::Grade;
 

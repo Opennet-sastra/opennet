@@ -27,7 +27,8 @@ pub fn CourseNoteSheet(
         Sheet {
             open: true,
             on_close,
-            title: course_name,
+            title: "Class note",
+            subtitle: course_name,
             footer: rsx! {
                 if let Some(change) = on_change_slot {
                     Button {

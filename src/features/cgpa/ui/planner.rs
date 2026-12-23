@@ -281,7 +281,7 @@ fn PlanResult(figure: PlanFigure, tone: Tone, text: String) -> Element {
                         span { style: "font-size:var(--fs-lg);color:var(--c-text-muted)", "\u{2192}" }
                     }
                     span {
-                        style: "font-size:28px;font-weight:700;line-height:1.1;color:{accent_text};font-variant-numeric:tabular-nums",
+                        style: "font-size:var(--fs-figure);font-weight:700;line-height:1.1;color:{accent_text};font-variant-numeric:tabular-nums",
                         "{figure.value}"
                     }
                 }

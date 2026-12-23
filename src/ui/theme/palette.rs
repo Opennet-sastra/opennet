@@ -164,6 +164,8 @@ pub struct ThemeEntry {
     pub category: Category,
     /// The theme's own typeface (never `Font::Auto`).
     pub font: Font,
+    /// A short, human line describing the look (3-6 words).
+    pub mood: &'static str,
     palette: Palette,
 }
 
@@ -198,6 +200,7 @@ const fn legacy(
         scheme,
         category: Category::Legacy,
         font: Font::Urbanist,
+        mood: "",
         palette,
     }
 }
@@ -237,6 +240,7 @@ pub const CATALOG: &[ThemeEntry] = &[
         scheme: Scheme::Dark,
         category: Category::Signature,
         font: Font::InterPlex,
+        mood: "Warm coral on pure black",
         palette: Palette {
             bg: "#000000",
             surface: "#141412",
@@ -261,6 +265,7 @@ pub const CATALOG: &[ThemeEntry] = &[
         scheme: Scheme::Dark,
         category: Category::Signature,
         font: Font::BarlowDm,
+        mood: "Gold leaf on deep brown",
         palette: Palette {
             bg: "#1A130A",
             surface: "#281E10",
@@ -285,6 +290,7 @@ pub const CATALOG: &[ThemeEntry] = &[
         scheme: Scheme::Dark,
         category: Category::Signature,
         font: Font::SpaceGrotesk,
+        mood: "Neon cyan after midnight",
         palette: Palette {
             bg: "#000000",
             surface: "#131316",
@@ -309,6 +315,7 @@ pub const CATALOG: &[ThemeEntry] = &[
         scheme: Scheme::Dark,
         category: Category::Bold,
         font: Font::DmSans,
+        mood: "Electric yellow, high charge",
         palette: Palette {
             bg: "#080808",
             surface: "#19191A",
@@ -333,6 +340,7 @@ pub const CATALOG: &[ThemeEntry] = &[
         scheme: Scheme::Dark,
         category: Category::Bold,
         font: Font::Urbanist,
+        mood: "Hot ember on dark",
         palette: Palette {
             bg: "#160E09",
             surface: "#261913",
@@ -357,6 +365,7 @@ pub const CATALOG: &[ThemeEntry] = &[
         scheme: Scheme::Dark,
         category: Category::Bold,
         font: Font::DmSans,
+        mood: "Vivid and fast-beating",
         palette: Palette {
             bg: "#090A09",
             surface: "#181A19",
@@ -381,6 +390,7 @@ pub const CATALOG: &[ThemeEntry] = &[
         scheme: Scheme::Dark,
         category: Category::Bold,
         font: Font::Geist,
+        mood: "Deep violet, quiet glow",
         palette: Palette {
             bg: "#0E0E10",
             surface: "#18181B",
@@ -405,6 +415,7 @@ pub const CATALOG: &[ThemeEntry] = &[
         scheme: Scheme::Dark,
         category: Category::Bold,
         font: Font::SpaceGrotesk,
+        mood: "Rainy streets, neon signs",
         palette: Palette {
             bg: "#110B25",
             surface: "#21143A",
@@ -429,6 +440,7 @@ pub const CATALOG: &[ThemeEntry] = &[
         scheme: Scheme::Dark,
         category: Category::Calm,
         font: Font::Manrope,
+        mood: "Cool depths, calm focus",
         palette: Palette {
             bg: "#080F17",
             surface: "#12202E",
@@ -453,6 +465,7 @@ pub const CATALOG: &[ThemeEntry] = &[
         scheme: Scheme::Dark,
         category: Category::Calm,
         font: Font::Urbanist,
+        mood: "Forest green, steady calm",
         palette: Palette {
             bg: "#061110",
             surface: "#0C211F",
@@ -477,6 +490,7 @@ pub const CATALOG: &[ThemeEntry] = &[
         scheme: Scheme::Dark,
         category: Category::Calm,
         font: Font::Geist,
+        mood: "Moody blues, late hours",
         palette: Palette {
             bg: "#060E25",
             surface: "#101C3B",
@@ -501,6 +515,7 @@ pub const CATALOG: &[ThemeEntry] = &[
         scheme: Scheme::Dark,
         category: Category::Calm,
         font: Font::Serif,
+        mood: "Soft rose, muted pine",
         palette: Palette {
             bg: "#191724",
             surface: "#1F1D2E",
@@ -525,6 +540,7 @@ pub const CATALOG: &[ThemeEntry] = &[
         scheme: Scheme::Dark,
         category: Category::Neutral,
         font: Font::Geist,
+        mood: "Pure greys, no distraction",
         palette: Palette {
             bg: "#000000",
             surface: "#111111",
@@ -549,6 +565,7 @@ pub const CATALOG: &[ThemeEntry] = &[
         scheme: Scheme::Dark,
         category: Category::Neutral,
         font: Font::Inter,
+        mood: "Sharp pencil-grey neutrals",
         palette: Palette {
             bg: "#10151B",
             surface: "#1E252C",
@@ -573,6 +590,7 @@ pub const CATALOG: &[ThemeEntry] = &[
         scheme: Scheme::Dark,
         category: Category::Neutral,
         font: Font::Serif,
+        mood: "Understated gold, soft glow",
         palette: Palette {
             bg: "#090B0E",
             surface: "#15181C",
@@ -597,6 +615,7 @@ pub const CATALOG: &[ThemeEntry] = &[
         scheme: Scheme::Light,
         category: Category::Light,
         font: Font::InterPlex,
+        mood: "Coral warmth on bright paper",
         palette: Palette {
             bg: "#BCB7AC",
             surface: "#CDC9BF",
@@ -621,6 +640,7 @@ pub const CATALOG: &[ThemeEntry] = &[
         scheme: Scheme::Light,
         category: Category::Light,
         font: Font::Serif,
+        mood: "Blush morning, gentle rose",
         palette: Palette {
             bg: "#FAF4ED",
             surface: "#FFFAF3",
@@ -645,6 +665,7 @@ pub const CATALOG: &[ThemeEntry] = &[
         scheme: Scheme::Light,
         category: Category::Light,
         font: Font::Manrope,
+        mood: "Porcelain blue, crisp white",
         palette: Palette {
             bg: "#EAF3FF",
             surface: "#FFFFFF",
@@ -669,6 +690,7 @@ pub const CATALOG: &[ThemeEntry] = &[
         scheme: Scheme::Light,
         category: Category::Light,
         font: Font::Inter,
+        mood: "Clean, precise, red-accented",
         palette: Palette {
             bg: "#F5F5F3",
             surface: "#FFFFFF",
@@ -693,6 +715,7 @@ pub const CATALOG: &[ThemeEntry] = &[
         scheme: Scheme::Light,
         category: Category::Light,
         font: Font::DmSans,
+        mood: "Cool rain-washed teal",
         palette: Palette {
             bg: "#DFEDF0",
             surface: "#F8FEFF",
@@ -717,6 +740,7 @@ pub const CATALOG: &[ThemeEntry] = &[
         scheme: Scheme::Light,
         category: Category::Light,
         font: Font::Urbanist,
+        mood: "Fruity pastels, light touch",
         palette: Palette {
             bg: "#FFF0DF",
             surface: "#FFFBF6",
@@ -741,6 +765,7 @@ pub const CATALOG: &[ThemeEntry] = &[
         scheme: Scheme::Light,
         category: Category::Light,
         font: Font::Serif,
+        mood: "Espresso browns, creamy base",
         palette: Palette {
             bg: "#F3E8DC",
             surface: "#FFFBF4",

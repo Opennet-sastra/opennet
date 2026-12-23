@@ -25,23 +25,23 @@ pub fn hours(n: u32) -> String {
     }
 }
 
-/// The line under a course's bar: "can skip N", "attend next N",
-/// "target out of reach", or "No classes yet" before any class is posted.
+/// The line under a course's bar: "Can skip N", "Attend next N",
+/// "Target out of reach", or "No classes yet" before any class is posted.
 pub fn advice(present: u32, total: u32, target: Target) -> String {
     if total == 0 {
         return "No classes yet".to_string();
     }
     match logic::classes_to_recover(present, total, target) {
         Some(0) => format!(
-            "can skip {}",
+            "Can skip {}",
             logic::bunks_available(present, total, target)
         ),
-        Some(n) => format!("attend next {n}"),
-        None => "target out of reach".to_string(),
+        Some(n) => format!("Attend next {n}"),
+        None => "Target out of reach".to_string(),
     }
 }
 
-/// Collapsed row: name + percent, tone-coloured bar, advice ("can skip N").
+/// Collapsed row: name + percent, tone-coloured bar, advice ("Can skip N").
 /// Tapping the row calls `on_open` (the course sheet).
 #[component]
 pub fn CourseRow(course: CourseView, target: Target, on_open: Option<EventHandler<()>>) -> Element {
@@ -73,8 +73,8 @@ pub fn CourseRow(course: CourseView, target: Target, on_open: Option<EventHandle
             },
             Stack { gap: Space::Xs,
                 Stack { axis: Axis::Horizontal, align: Align::Between,
-                    Text { variant: TextVariant::Heading, "{name}" }
-                    Text { variant: TextVariant::Heading, tone, "{pct_label}" }
+                    span { class: "ui-row__title", "{name}" }
+                    span { class: "ui-row__title", style: "flex:none;color:{tone.text_var()};font-variant-numeric:tabular-nums", "{pct_label}" }
                 }
                 ProgressBar { value: pct, tone, label: name.clone() }
                 Text { variant: TextVariant::Caption, "{detail}" }
@@ -91,7 +91,7 @@ mod tests {
     fn advice_line_has_no_present_over_total() {
         let t = Target(75);
         assert_eq!(advice(0, 0, t), "No classes yet");
-        assert_eq!(advice(40, 40, t), "can skip 13");
-        assert_eq!(advice(5, 10, t), "attend next 10");
+        assert_eq!(advice(40, 40, t), "Can skip 13");
+        assert_eq!(advice(5, 10, t), "Attend next 10");
     }
 }

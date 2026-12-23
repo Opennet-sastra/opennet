@@ -74,6 +74,7 @@ pub enum BodyMode {
 /// Which sheet is open on the calendar screen.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum OpenSheet {
+    Menu,
     TrackPicker,
     Search,
     Note { date: LocalDate },

@@ -27,6 +27,8 @@ import { DurableObject } from "cloudflare:workers";
 import { MongoServerError, UUID, type MongoClient } from "mongodb";
 
 import { isUuid, verify } from "./auth";
+import { DailyLimit } from "./daily";
+import { QUIET_ROUTES, isQuiet } from "./quiet";
 import { valid } from "./spot";
 import * as store from "./store";
 import type { Collections } from "./store";
@@ -37,7 +39,15 @@ export interface Env {
   PRESENCE_DB: string;
   MONGODB_URI: string;
   SUPABASE_JWT_SECRET?: string;
+  /** Calls per student per UTC day (default 100). */
+  DAILY_LIMIT?: string;
+  /** Quiet hours in IST, "21-7"; "off" turns them off (src/quiet.ts). */
+  QUIET_HOURS?: string;
 }
+
+const DEFAULT_DAILY_LIMIT = 100;
+/** Calls that work even past the daily limit: sign-out and account deletion. */
+const ALWAYS = new Set(["DELETE /me", "DELETE /me/account"]);
 
 const MAX_BODY = 32 * 1024;
 const WINDOW_MS = 10 * 60 * 1000;
@@ -68,6 +78,9 @@ export default {
     const { pathname } = new URL(request.url);
     if (pathname === "/healthz") return new Response("ok");
     if (!pathname.startsWith("/v1/")) return error(404, "not_found", "not found");
+    if (QUIET_ROUTES.has(`${request.method} ${pathname}`) && isQuiet(env.QUIET_HOURS, Date.now())) {
+      return error(403, "quiet_hours", "friends' places are off from 9 PM to 7 AM");
+    }
     const who = await verify(request, env);
     if (!who) return error(401, "signed_out", "sign in again");
     if (!who.reg) return error(403, "students_only", "only SASTRA student accounts (reg no @sastra.ac.in)");
@@ -105,6 +118,20 @@ export class Presence extends DurableObject<Env> {
   private client?: MongoClient;
   private ready?: Promise<Collections>;
   private limits = new Map<string, Window>();
+  private daily?: DailyLimit;
+
+  private dailyLimit(): DailyLimit {
+    if (!this.daily) {
+      const n = Number.parseInt(this.env.DAILY_LIMIT ?? "", 10);
+      this.daily = new DailyLimit(this.ctx.storage, Number.isFinite(n) && n > 0 ? n : DEFAULT_DAILY_LIMIT);
+    }
+    return this.daily;
+  }
+
+  /** Saves the daily counters (scheduled by DailyLimit.take). */
+  async alarm(): Promise<void> {
+    await this.dailyLimit().save();
+  }
 
   /** The collections, connecting (and creating indexes) on first use. */
   private db(): Promise<Collections> {
@@ -150,7 +177,28 @@ export class Presence extends DurableObject<Env> {
     const target = parts.find((p) => REG_RE.test(p)) ?? "";
     const kind: Kind =
       request.method === "GET" ? "read" : route === "POST /requests" ? "ask" : "write";
+    const day = await this.dailyLimit().take(reg, ALWAYS.has(route));
+    if (!day.ok) {
+      return json(
+        { error: "today's requests are used up", code: "daily_limit" },
+        429,
+        { "retry-after": String(day.reset), "x-opennet-limit": "daily", "x-opennet-remaining": "0" },
+      );
+    }
     if (!this.allow(id, kind)) return error(429, "slow_down", "slow down");
+    const res = await this.route(route, me, target, request);
+    const out = new Response(res.body, res);
+    out.headers.set("x-opennet-remaining", String(day.remaining));
+    return out;
+  }
+
+  private async route(
+    route: string,
+    me: store.Me,
+    target: string,
+    request: Request,
+  ): Promise<Response> {
+    const id = me.id;
     try {
       const c = await this.db();
       switch (route) {
@@ -293,8 +341,13 @@ export class Presence extends DurableObject<Env> {
 
   /** Turns a request into a friendship. A Response only when refused. */
   private async befriend(c: Collections, me: store.Me, theirId: string, linkId: string): Promise<Response | undefined> {
-    const counts = await c.links.countDocuments({ u: new UUID(me.id), f: true });
-    if (counts >= store.MAX_FRIENDS) return error(409, "friend_limit", "at most 500 friends");
+    const [mine, theirs] = await Promise.all([
+      c.links.countDocuments({ u: new UUID(me.id), f: true }),
+      c.links.countDocuments({ u: new UUID(theirId), f: true }),
+    ]);
+    if (mine >= store.MAX_FRIENDS || theirs >= store.MAX_FRIENDS) {
+      return error(409, "friend_limit", "at most 5 friends");
+    }
     await c.links.updateOne({ _id: linkId, f: false }, { $set: { f: true, zl: true, zh: true, t: new Date() } });
     await Promise.all([store.refreshViewers(c, me.id), store.refreshViewers(c, theirId)]);
   }

@@ -5,7 +5,7 @@ use dioxus::prelude::*;
 use super::absence_reason_sheet::AbsenceReasonSheet;
 use super::absent_dates_sheet::{hour_line, AbsentDatesSheet};
 use super::banners::AttendanceBanners;
-use super::bunk_card::BunkCard;
+use super::bunk_card::{plan_line, BunkCard};
 use super::course_budgets::CourseBudgets;
 use super::course_detail::CourseDetailSheet;
 use super::course_list::CourseList;
@@ -18,7 +18,7 @@ use super::summary_card::SummaryCard;
 use super::view_mode_toggle::ViewModeToggle;
 use crate::features::attendance::bunk_planner::logic as bunk_logic;
 use crate::features::attendance::bunk_planner::model::{
-    CourseInputs, CoursePlanGap, DailyHours, PlannerInputs, WorkingDayCorrection,
+    CourseInputs, CoursePlanGap, DailyHours, OverallBunkPlan, PlannerInputs, WorkingDayCorrection,
 };
 use crate::features::attendance::bunk_planner::service as bunk_service;
 use crate::features::attendance::logic;
@@ -36,7 +36,7 @@ use crate::features::attendance::service::{self, AttendanceError};
 use crate::features::auth::use_auth;
 use crate::features::semester_status::{self as semester_status, Subject};
 use crate::ui::layout::{use_toast, Screen, TopBar};
-use crate::ui::primitives::{Button, ButtonVariant, Card, EmptyState, IconName, Skeleton, Stack};
+use crate::ui::primitives::{Card, EmptyState, Icon, IconName, ListRow, Skeleton, Stack};
 use crate::ui::theme::{Space, Tone};
 
 /// "03 Dec, 14:05" in local time.
@@ -77,8 +77,8 @@ fn finished_note(kit: &sastrakit::Sastrakit, rows: &[AttendanceRecord]) -> Optio
     old.then(|| notice(Subject::Attendance, finished, st.next, today))
 }
 
-/// Layout: stale Banner -> SummaryCard -> "Bunk planner" toggle (BunkCard
-/// hidden until revealed) -> ViewModeToggle ->
+/// Layout: stale Banner -> SummaryCard -> `PlannerRow` (BunkCard hidden
+/// until opened) -> ViewModeToggle ->
 /// CourseList | Hour-wise EmptyState.
 /// States: Loading (Skeleton), Ready, stale (content + warning Banner),
 /// Failed with no cache (EmptyState + Retry), no rows (EmptyState).
@@ -396,13 +396,7 @@ pub fn AttendanceScreen() -> Element {
                         target_sig.set(t);
                     },
                 }
-                Button {
-                    label: if show_bunk() { "Hide bunk planner" } else { "Show bunk planner" },
-                    icon: if show_bunk() { IconName::Close } else { IconName::Calendar },
-                    variant: ButtonVariant::Secondary,
-                    full_width: true,
-                    onclick: move |_| show_bunk.toggle(),
-                }
+                PlannerRow { open: show_bunk(), plan, on_toggle: move |()| show_bunk.toggle() }
                 if show_bunk() {
                     BunkCard {
                         summary,
@@ -558,6 +552,30 @@ pub fn AttendanceScreen() -> Element {
                     },
                     None => rsx! {},
                 }
+            }
+        }
+    }
+}
+
+/// One-line planner summary; tapping opens or closes the planner under it.
+#[component]
+pub(crate) fn PlannerRow(
+    open: bool,
+    plan: Option<OverallBunkPlan>,
+    on_toggle: EventHandler<()>,
+) -> Element {
+    rsx! {
+        Card { padded: false,
+            ListRow {
+                title: "Bunk planner",
+                subtitle: if open { "Tap to close".to_string() } else { plan_line(plan.as_ref()) },
+                leading: IconName::Calendar,
+                plain: true,
+                chevron: false,
+                trailing: rsx! {
+                    Icon { name: if open { IconName::ChevronDown } else { IconName::ChevronRight }, size: 18, tone: Tone::Neutral }
+                },
+                onclick: move |_| on_toggle.call(()),
             }
         }
     }

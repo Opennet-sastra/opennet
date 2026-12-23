@@ -10,6 +10,7 @@ use sastrakit::{Event, Freshness, InternalMarkView, Resource, Sastrakit, SyncOpt
 
 use super::logic::parse;
 use super::model::{CourseMarks, MarkValue, MarksChange, MarksChangeKind, WhatIf};
+use crate::features::timetable::logic::title_case;
 
 /// Courses from cached `Sastrakit::internal_marks` (`logic::parse::group`). Cheap; call from a memo.
 pub fn courses(portal: &Sastrakit) -> Vec<CourseMarks> {
@@ -74,8 +75,7 @@ pub fn map_changes(
                 .as_deref()
                 .map(str::trim)
                 .filter(|t| !t.is_empty())
-                .unwrap_or(&code)
-                .to_string();
+                .map_or_else(|| code.clone(), title_case);
             out.push(MarksChange {
                 component_id: key.clone(),
                 course_code: code,

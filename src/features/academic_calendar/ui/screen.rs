@@ -23,7 +23,7 @@ use crate::features::academic_calendar::state::{
     LoadState, OpenSheet,
 };
 use crate::features::timetable::service::local_now;
-use crate::ui::Screen;
+use crate::ui::{ActionMenu, IconName, MenuItem, Screen};
 
 /// Layout: `Screen { header: CalendarHeader, on_refresh }` then, per
 /// `LoadState`: picker prompt / skeleton / failed, or MonthNav +
@@ -82,13 +82,7 @@ pub fn AcademicCalendarScreen() -> Element {
             track_label,
             refreshing,
             on_search: move |()| sheet.set(Some(OpenSheet::Search)),
-            on_today: move |()| {
-                view.go_to_today(today);
-                let mut mode = view.mode;
-                mode.set(BodyMode::Month);
-            },
-            on_pick_track: open_picker,
-            on_legend: move |()| sheet.set(Some(OpenSheet::Legend)),
+            on_menu: move |()| sheet.set(Some(OpenSheet::Menu)),
         }
     };
 
@@ -148,6 +142,10 @@ fn CalendarBody(
             cursor,
             mode,
             on_shift: move |delta| view.shift_month(delta),
+            on_today: move |()| {
+                view.go_to_today(today);
+                mode_signal.set(BodyMode::Month);
+            },
             on_mode: move |m| mode_signal.set(m),
         }
         match mode {
@@ -196,6 +194,18 @@ fn ActiveSheet() -> Element {
     let open = view.sheet.read().clone();
     match open {
         None => rsx! {},
+        Some(OpenSheet::Menu) => rsx! {
+            ActionMenu {
+                open: true,
+                on_close: move |()| sheet.set(None),
+                title: "More options",
+                items: vec![
+                    MenuItem::new("track", "Choose programme", IconName::Book),
+                    MenuItem::new("legend", "What the colours mean", IconName::Info),
+                ],
+                onselect: move |key| sheet.set(Some(if key == "track" { OpenSheet::TrackPicker } else { OpenSheet::Legend })),
+            }
+        },
         Some(OpenSheet::TrackPicker) => rsx! {
             TrackSheet {
                 tracks: state.tracks.read().clone(),

@@ -6,7 +6,7 @@ use crate::features::mess::{
     logic::{day_menu, parity_on},
     model::{ClockTime, LocalDate, LocalDateTime, MealKind, MessMenu, UserPin},
 };
-use crate::features::timetable::logic::{add_days, short_date_label, weekday_of};
+use crate::features::timetable::logic::{add_days, weekday_of};
 
 /// Meal switch times on the campus clock, fixed for every mess and weekday.
 const LUNCH: u16 = 11 * 60;
@@ -20,8 +20,6 @@ pub struct MessCard {
     pub state: &'static str,
     /// The meal ("Lunch"), or the card's name when there is no meal to show.
     pub title: String,
-    /// "Boys Mess · Odd week · Mon, 21 Dec".
-    pub subtitle: String,
     pub items: Vec<String>,
     /// The day's highlight line, when the menu has one.
     pub special: String,
@@ -74,7 +72,6 @@ fn message(state: &'static str, title: &str, text: &str, tap: &str) -> MessCard 
     MessCard {
         state,
         title: title.into(),
-        subtitle: String::new(),
         items: Vec::new(),
         special: String::new(),
         message: text.into(),
@@ -87,25 +84,25 @@ pub fn mess_card(now: LocalDateTime, source: &Source) -> MessCard {
         return message(
             "day_scholar",
             "Mess menu",
-            "Day scholars don't have a mess menu.",
+            "Day scholars don't have a mess menu",
             "home",
         );
     }
-    let Some(name) = source.mess else {
+    if source.mess.is_none() {
         return message(
             "no_mess",
             "Mess menu",
-            "Choose your mess in OpenNet.",
+            "Open app to choose your mess",
             "mess:picker",
         );
-    };
+    }
     let date: LocalDate = now.date;
     let tap = format!("mess:{}", date_key(date));
     let Some(menu) = source.menu else {
         return message(
             "no_menu",
             "Mess menu",
-            "Open OpenNet to download the menu.",
+            "Open app to download the menu",
             "home",
         );
     };
@@ -121,11 +118,10 @@ pub fn mess_card(now: LocalDateTime, source: &Source) -> MessCard {
     MessCard {
         state,
         title: kind.label().into(),
-        subtitle: format!("{name} · {} · {}", parity.label(), short_date_label(date)),
         items,
         special: day.and_then(|d| d.special.clone()).unwrap_or_default(),
         message: if state == "empty" {
-            "No items listed.".into()
+            format!("No menu for {}", kind.label().to_lowercase())
         } else {
             String::new()
         },
@@ -252,8 +248,6 @@ mod tests {
         assert!(lunch.items[0].ends_with("Mon Lunch"));
         assert_eq!(lunch.state, "ready");
         assert_eq!(lunch.tap, "mess:2026-12-14");
-        assert!(lunch.subtitle.starts_with("Boys Mess · "));
-        assert!(lunch.subtitle.ends_with("Mon, 14 Dec"));
     }
 
     #[test]
@@ -264,10 +258,8 @@ mod tests {
         let dinner = card(at(20, 18, 30), &menu, Some(&pin));
         let breakfast = card(at(21, 0, 0), &menu, Some(&pin));
         assert_eq!(dinner.items, ["odd Sun Dinner"]);
-        assert!(dinner.subtitle.contains("Odd week"));
         assert_eq!(dinner.special, "odd feast");
         assert_eq!(breakfast.items, ["even Mon Breakfast"]);
-        assert!(breakfast.subtitle.contains("Even week"));
         assert_eq!(breakfast.special, "");
         assert_eq!(breakfast.tap, "mess:2026-12-21");
     }
@@ -325,7 +317,7 @@ mod tests {
         assert_eq!(card.state, "empty");
         assert_eq!(card.title, "Snacks");
         assert_eq!(card.items.len(), 0);
-        assert_eq!(card.message, "No items listed.");
+        assert_eq!(card.message, "No menu for snacks");
         assert_eq!(card.tap, "mess:2026-12-14");
     }
 }

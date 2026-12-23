@@ -89,7 +89,7 @@ pub fn AbsentDatesSheet(
         })
         .collect();
     rsx! {
-        Sheet { open: true, on_close, title: format!("Absent dates · {course_name}"),
+        Sheet { open: true, on_close, title: "Absent dates", subtitle: course_name,
             Stack { gap: Space::Md,
                 StatGrid { items: stats, columns: 3 }
                 if rows.is_empty() {

@@ -78,7 +78,7 @@ fn status_rows(kit: &Sastrakit) -> Vec<StatusRow> {
     )
 }
 
-/// Reached from Settings. Shows the shared handle's `sync_status` and can run
+/// Reached from Developer tools. Shows the shared handle's `sync_status` and can run
 /// a sync by hand.
 #[component]
 pub fn SyncStatus() -> Element {

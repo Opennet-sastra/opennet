@@ -85,7 +85,7 @@ pub fn FeesScreen() -> Element {
 
     let body = if has_data {
         rsx! {
-            Stack { gap: Space::Lg,
+            Stack { gap: Space::Md,
                 FeeReminderBanner {}
                 FeeBanners {}
                 BalanceCard {}
@@ -108,7 +108,7 @@ pub fn FeesScreen() -> Element {
                 let coming_soon = e == FeeError::NotSupportedYet;
                 rsx! {
                     EmptyState {
-                        icon: IconName::FileText,
+                        icon: IconName::CreditCard,
                         title,
                         message,
                         tone: if coming_soon { Tone::Neutral } else { Tone::Danger },
@@ -121,7 +121,7 @@ pub fn FeesScreen() -> Element {
             }
             LoadState::Ready { .. } => rsx! {
                 EmptyState {
-                    icon: IconName::FileText,
+                    icon: IconName::CreditCard,
                     title: "No fee details yet",
                     pull_hint: true,
                     message: "Nothing has been posted for your account.",

@@ -227,3 +227,23 @@ test("bad input is refused", async () => {
   await befriend(a, b);
   assert.equal((await call("PUT", `/v1/friends/${b.reg}/card`, a.tok, { card: "!!" })).status, 400);
 });
+
+test("daily limit per account: 30 in tests, then 429 until UTC midnight; sign-out still works", async () => {
+  const a = await student("Daily");
+  const r0 = await fetch(`${W}/v1/friends`, { headers: { authorization: `Bearer ${a.tok}` } });
+  const left = Number(r0.headers.get("x-opennet-remaining"));
+  assert.ok(left >= 0 && left < 30, `remaining ${left}`);
+  for (let i = 0; i < left; i++) assert.notEqual((await call("GET", "/v1/friends", a.tok)).status, 429, `call ${i}`);
+  const r = await fetch(`${W}/v1/friends`, { headers: { authorization: `Bearer ${a.tok}` } });
+  assert.equal(r.status, 429);
+  assert.equal((await r.json()).code, "daily_limit");
+  assert.equal(r.headers.get("x-opennet-limit"), "daily");
+  const wait = Number(r.headers.get("retry-after"));
+  assert.ok(wait > 0 && wait <= 86400, `retry-after ${wait}`);
+  assert.equal((await call("PUT", "/v1/me/spot", a.tok, { s: 2687255 })).status, 429);
+  // Sign-out and account deletion are never refused.
+  assert.equal((await call("DELETE", "/v1/me", a.tok)).status, 204);
+  // Another student is unaffected.
+  const b = await student("Other");
+  assert.equal((await call("GET", "/v1/friends", b.tok)).status, 200);
+});

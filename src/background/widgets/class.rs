@@ -1,46 +1,42 @@
 //! The current and next class card, from the day the Timetable screen shows.
 //! Pure: today's resolved schedule and the clock are parameters.
 
+use super::long_date;
 use crate::features::timetable::{
-    logic::{add_days, format_clock, format_hm, weekday_of, weekday_short, SATURDAY_HOLIDAY},
+    logic::{add_days, format_clock, weekday_of, weekday_short, SATURDAY_HOLIDAY},
     model::{
         ClockTime, DayOrder, DaySchedule, LocalDate, LocalDateTime, NoClassReason, ResolvedSlot,
         SlotKind, UpcomingClass,
     },
 };
 
+/// The last bell. Finishing before it reads as finishing early.
+const LAST_BELL: ClockTime = ClockTime(17 * 60 + 15);
+
 /// Display strings only. The card carries no course codes, faculty or notes.
 #[derive(Debug, PartialEq, serde::Serialize)]
 pub struct ClassCard {
-    /// Small heading: NOW, FIRST CLASS, LUNCH BREAK, DONE and so on.
-    pub label: String,
+    /// "Thursday, 3 Dec".
+    pub header: String,
+    /// The class, or what the day is when there is none.
     pub title: String,
-    pub detail: String,
+    /// Beside the clock icon.
+    pub time: String,
+    /// Beside the pin icon; empty when the class has no room.
+    pub venue: String,
     /// Empty when nothing follows.
     pub next: String,
+    /// `accent`, `quiet` or `plain`: picks the title colour in the launcher.
+    pub tone: &'static str,
 }
 
-fn card(label: &str, title: String, detail: String, next: String) -> ClassCard {
-    ClassCard {
-        label: label.into(),
-        title,
-        detail,
-        next,
-    }
-}
-
-/// "9:45–10:45 AM", using the slot's own times so labels and transitions
-/// can never disagree.
+/// "9:45 AM - 10:45 AM", using the slot's own times so labels and
+/// transitions can never disagree.
 fn range(slot: &ResolvedSlot) -> String {
-    let suffix = if slot.period.end.0 < 12 * 60 {
-        "AM"
-    } else {
-        "PM"
-    };
     format!(
-        "{}–{} {suffix}",
-        format_hm(slot.period.start),
-        format_hm(slot.period.end)
+        "{} - {}",
+        format_clock(slot.period.start),
+        format_clock(slot.period.end)
     )
 }
 
@@ -51,23 +47,15 @@ fn name(slot: &ResolvedSlot) -> &str {
     }
 }
 
-fn room(slot: &ResolvedSlot) -> Option<&str> {
+fn room(slot: &ResolvedSlot) -> &str {
     match &slot.kind {
-        SlotKind::Class(c) => c.room.as_deref().filter(|r| !r.trim().is_empty()),
-        _ => None,
-    }
-}
-
-/// "9:45–10:45 AM · Room" for the headline class.
-fn when_where(slot: &ResolvedSlot) -> String {
-    match room(slot) {
-        Some(room) => format!("{} · {room}", range(slot)),
-        None => range(slot),
+        SlotKind::Class(c) => c.room.as_deref().unwrap_or_default().trim(),
+        _ => "",
     }
 }
 
 fn following(slot: &ResolvedSlot) -> String {
-    format!("Next · {} · {}", range(slot), name(slot))
+    format!("Next: {} @ {}", name(slot), format_clock(slot.period.start))
 }
 
 fn upcoming_line(next: Option<&UpcomingClass>, today: LocalDate) -> String {
@@ -75,29 +63,37 @@ fn upcoming_line(next: Option<&UpcomingClass>, today: LocalDate) -> String {
         return String::new();
     };
     let when = if up.date == add_days(today, 1) {
-        "Tomorrow".to_string()
+        "Tomorrow"
     } else {
-        weekday_short(weekday_of(up.date)).to_string()
+        weekday_short(weekday_of(up.date))
     };
     format!(
-        "Next · {when} {} · {}",
-        format_clock(up.slot.period.start),
-        name(&up.slot)
+        "Next: {} @ {when} {}",
+        name(&up.slot),
+        format_clock(up.slot.period.start)
     )
 }
 
-/// The reason text the Timetable screen gives for an empty day.
-fn reason(order: &DayOrder) -> String {
+/// Title, two lines and tone for a day without classes.
+fn day_off(order: &DayOrder) -> (String, &'static str, &'static str, &'static str) {
+    let off = |title: String| (title, "Day Off", "No classes scheduled", "plain");
     match order {
-        DayOrder::NoClasses(NoClassReason::Sunday) => "Sunday".into(),
+        DayOrder::NoClasses(NoClassReason::Sunday) => off("Happy Sunday! 😴".into()),
         DayOrder::NoClasses(NoClassReason::Holiday(n)) if n == SATURDAY_HOLIDAY => {
-            "Saturday holiday".into()
+            off("Saturday Holiday 🎉".into())
         }
-        DayOrder::NoClasses(NoClassReason::Holiday(n)) => format!("Holiday: {n}"),
-        DayOrder::NoClasses(NoClassReason::Exams(n)) => format!("Exams: {n}"),
-        DayOrder::NoClasses(NoClassReason::Event(n)) => n.clone(),
-        DayOrder::Unknown => "Day order unknown".into(),
-        DayOrder::Follows(_) => "Nothing scheduled".into(),
+        DayOrder::NoClasses(NoClassReason::Holiday(n)) => off(format!("Holiday: {n} 🎉")),
+        DayOrder::NoClasses(NoClassReason::Event(n)) => off(format!("{n} 🎉")),
+        DayOrder::NoClasses(NoClassReason::Exams(n)) => {
+            (format!("{n} 📝"), "Exam Day", "Good luck!", "accent")
+        }
+        DayOrder::Unknown => (
+            "No class schedule".into(),
+            "Day order unknown",
+            "Open app to check",
+            "plain",
+        ),
+        DayOrder::Follows(_) => off("No Classes Scheduled".into()),
     }
 }
 
@@ -108,6 +104,14 @@ pub fn class_card(
     now: LocalDateTime,
     upcoming: Option<&UpcomingClass>,
 ) -> ClassCard {
+    let card = |title: &str, time: String, venue: &str, next: String, tone| ClassCard {
+        header: long_date(now.date),
+        title: title.into(),
+        time,
+        venue: venue.into(),
+        next,
+        tone,
+    };
     let later = upcoming_line(upcoming, now.date);
     let classes: Vec<&ResolvedSlot> = match day.order {
         DayOrder::Follows(_) => day
@@ -118,64 +122,59 @@ pub fn class_card(
         _ => Vec::new(),
     };
     if classes.is_empty() {
-        let title = match day.order {
-            DayOrder::Unknown => "No class schedule",
-            _ => "No classes today",
-        };
-        return card("TODAY", title.into(), reason(&day.order), later);
+        let (title, time, venue, tone) = day_off(&day.order);
+        return card(&title, time.into(), venue, later, tone);
     }
     let t = now.time;
-    let after = |i: usize| classes.get(i + 1).map(|s| following(s));
+    let after = |i: usize| {
+        classes
+            .get(i + 1)
+            .map_or_else(String::new, |s| following(s))
+    };
     // Start inclusive, end exclusive, as everywhere else in the app.
     if let Some(i) = classes
         .iter()
         .position(|s| s.period.start <= t && t < s.period.end)
     {
-        let next = after(i).unwrap_or_else(|| "Last class today".into());
-        return card("NOW", name(classes[i]).into(), when_where(classes[i]), next);
+        let slot = classes[i];
+        return card(name(slot), range(slot), room(slot), after(i), "accent");
     }
     if classes[0].period.start > t {
-        return card(
-            "FIRST CLASS",
-            name(classes[0]).into(),
-            when_where(classes[0]),
-            after(0).unwrap_or_else(|| "Only class today".into()),
-        );
+        let first = classes[0];
+        let starts = format!("Starts at {}", format_clock(first.period.start));
+        return card(name(first), starts, room(first), after(0), "accent");
     }
     let Some(next) = classes.iter().find(|s| s.period.start > t) else {
-        return card(
-            "DONE",
-            "Classes are over".into(),
-            "Enjoy the rest of your day".into(),
-            later,
-        );
+        let (title, time, venue) = if t >= LAST_BELL {
+            ("You Made It! 🎉", "All classes done", "Enjoy your evening")
+        } else {
+            ("Freedom! 🎊", "Finished early", "Time to chill")
+        };
+        return card(title, time.into(), venue, later, "quiet");
     };
-    let (label, title) = match day
+    let next_at = format!("Next at {}", format_clock(next.period.start));
+    let at_lunch = day
         .slots
         .iter()
-        .find(|s| s.period.start <= t && t < s.period.end)
-        .map(|s| &s.kind)
-    {
-        Some(SlotKind::Lunch) => ("LUNCH BREAK", "Lunch break"),
-        Some(SlotKind::Free) => ("FREE PERIOD", "Free period"),
-        _ => ("BREAK", "Break"),
-    };
-    card(
-        label,
-        title.into(),
-        format!("Next class at {}", format_clock(next.period.start)),
-        following(next),
-    )
+        .any(|s| s.kind == SlotKind::Lunch && s.period.start <= t && t < s.period.end);
+    if at_lunch {
+        let time = "Lunch break".into();
+        return card("Lunch 🍽️", time, &next_at, following(next), "quiet");
+    }
+    let venue = "No class right now";
+    card("Free Period", next_at, venue, following(next), "quiet")
 }
 
-/// The next minute at which this card can read differently: a period edge
-/// still ahead today, else midnight. Empty days only change at midnight.
+/// The next minute at which this card can read differently: a period edge or
+/// the last bell still ahead today, else midnight. Empty days only change at
+/// midnight.
 pub fn next_change(day: &DaySchedule, now: LocalDateTime) -> LocalDateTime {
     let edge = match day.order {
-        DayOrder::Follows(_) => day
+        DayOrder::Follows(_) if !day.slots.is_empty() => day
             .slots
             .iter()
             .flat_map(|s| [s.period.start, s.period.end])
+            .chain([LAST_BELL])
             .filter(|&e| e > now.time)
             .min(),
         _ => None,
@@ -267,59 +266,64 @@ mod tests {
     #[test]
     fn before_the_first_bell_shows_first_and_second_period() {
         let c = class_card(&day(), at(8, 44), None);
-        assert_eq!(c.label, "FIRST CLASS");
-        assert_eq!(c.title, "Physics Lab");
-        assert_eq!(c.detail, "8:45–9:45 AM · L1");
+        assert_eq!(c.header, "Thursday, 3 Dec");
+        assert_eq!((c.title.as_str(), c.tone), ("Physics Lab", "accent"));
+        assert_eq!(c.time, "Starts at 8:45 AM");
+        assert_eq!(c.venue, "L1");
         // The second period of a lab is its own line, not merged.
-        assert_eq!(c.next, "Next · 9:45–10:45 AM · Physics Lab");
+        assert_eq!(c.next, "Next: Physics Lab @ 9:45 AM");
     }
 
     #[test]
     fn a_class_runs_from_its_start_until_its_end_exclusive() {
         let d = day();
-        assert_eq!(class_card(&d, at(8, 45), None).label, "NOW");
-        let mid = class_card(&d, at(9, 44), None);
-        assert_eq!(mid.detail, "8:45–9:45 AM · L1");
+        for t in [at(8, 45), at(9, 44)] {
+            assert_eq!(class_card(&d, t, None).time, "8:45 AM - 9:45 AM");
+        }
         let next = class_card(&d, at(9, 45), None);
-        assert_eq!(next.detail, "9:45–10:45 AM · L1");
-        assert_eq!(next.next, "Next · 1:00–2:00 PM · Maths");
+        assert_eq!(next.time, "9:45 AM - 10:45 AM");
+        assert_eq!(next.next, "Next: Maths @ 1:00 PM");
+        // A class without a room leaves the pin row empty.
+        assert_eq!(class_card(&d, at(13, 0), None).venue, "");
     }
 
     #[test]
     fn breaks_free_periods_and_lunch_are_named() {
         let d = day();
-        let gap = class_card(&d, at(10, 45), None);
-        assert_eq!((gap.label.as_str(), gap.title.as_str()), ("BREAK", "Break"));
-        assert_eq!(gap.detail, "Next class at 1:00 PM");
-        assert_eq!(gap.next, "Next · 1:00–2:00 PM · Maths");
-        assert_eq!(class_card(&d, at(11, 0), None).label, "FREE PERIOD");
-        assert_eq!(class_card(&d, at(12, 59), None).label, "LUNCH BREAK");
-        // The short break before the 15:15 class is a break, not a free period.
-        let late = class_card(&d, at(15, 0), None);
-        assert_eq!(late.label, "BREAK");
-        assert_eq!(late.detail, "Next class at 3:15 PM");
+        for t in [at(10, 45), at(11, 0)] {
+            let gap = class_card(&d, t, None);
+            assert_eq!((gap.title.as_str(), gap.tone), ("Free Period", "quiet"));
+            assert_eq!(gap.time, "Next at 1:00 PM");
+            assert_eq!(gap.venue, "No class right now");
+            assert_eq!(gap.next, "Next: Maths @ 1:00 PM");
+        }
+        let lunch = class_card(&d, at(12, 59), None);
+        assert_eq!(lunch.title, "Lunch 🍽️");
+        assert_eq!(lunch.time, "Lunch break");
+        assert_eq!(lunch.venue, "Next at 1:00 PM");
+        assert_eq!(class_card(&d, at(15, 0), None).time, "Next at 3:15 PM");
     }
 
     #[test]
     fn the_late_afternoon_classes_use_their_real_times() {
         let d = day();
         let c = class_card(&d, at(15, 30), None);
-        assert_eq!(c.label, "NOW");
         assert_eq!(c.title, "Chemistry");
-        assert_eq!(c.detail, "3:15–4:15 PM · B2");
-        assert_eq!(c.next, "Last class today");
-        assert_eq!(class_card(&d, at(16, 15), None).label, "DONE");
+        assert_eq!(c.time, "3:15 PM - 4:15 PM");
+        assert_eq!(c.venue, "B2");
+        assert_eq!(c.next, "");
+        assert_eq!(class_card(&d, at(16, 15), None).title, "Freedom! 🎊");
+        assert_eq!(class_card(&d, at(17, 15), None).title, "You Made It! 🎉");
     }
 
     #[test]
     fn done_for_the_day_points_at_the_next_teaching_day() {
         let tomorrow = LocalDate { day: 4, ..DAY };
         let c = class_card(&day(), at(17, 15), Some(&up(tomorrow, 8, "Biology")));
-        assert_eq!(c.label, "DONE");
-        assert_eq!(c.next, "Next · Tomorrow 8:45 AM · Biology");
+        assert_eq!(c.next, "Next: Biology @ Tomorrow 8:45 AM");
         let monday = LocalDate { day: 7, ..DAY };
         let c = class_card(&day(), at(17, 15), Some(&up(monday, 8, "Biology")));
-        assert_eq!(c.next, "Next · Mon 8:45 AM · Biology");
+        assert_eq!(c.next, "Next: Biology @ Mon 8:45 AM");
     }
 
     #[test]
@@ -330,25 +334,36 @@ mod tests {
             slots: Vec::new(),
             ..day()
         };
+        let title = |order| class_card(&off(order), at(10, 0), None).title;
         let holiday = off(DayOrder::NoClasses(NoClassReason::Holiday("Pongal".into())));
         let c = class_card(&holiday, at(10, 0), Some(&up(monday, 8, "Maths")));
-        assert_eq!(c.title, "No classes today");
-        assert_eq!(c.detail, "Holiday: Pongal");
-        assert_eq!(c.next, "Next · Mon 8:45 AM · Maths");
+        assert_eq!((c.title.as_str(), c.tone), ("Holiday: Pongal 🎉", "plain"));
+        assert_eq!(c.time, "Day Off");
+        assert_eq!(c.venue, "No classes scheduled");
+        assert_eq!(c.next, "Next: Maths @ Mon 8:45 AM");
         let cia = off(DayOrder::NoClasses(NoClassReason::Exams("CIA I".into())));
-        assert_eq!(class_card(&cia, at(10, 0), None).detail, "Exams: CIA I");
-        let saturday = off(DayOrder::NoClasses(NoClassReason::Holiday(
-            SATURDAY_HOLIDAY.into(),
-        )));
+        let c = class_card(&cia, at(10, 0), None);
+        assert_eq!((c.title.as_str(), c.tone), ("CIA I 📝", "accent"));
         assert_eq!(
-            class_card(&saturday, at(10, 0), None).detail,
-            "Saturday holiday"
+            (c.time.as_str(), c.venue.as_str()),
+            ("Exam Day", "Good luck!")
         );
-        let unknown = class_card(&off(DayOrder::Unknown), at(10, 0), None);
-        assert_eq!(unknown.title, "No class schedule");
+        assert_eq!(
+            title(DayOrder::NoClasses(NoClassReason::Holiday(
+                SATURDAY_HOLIDAY.into()
+            ))),
+            "Saturday Holiday 🎉"
+        );
+        assert_eq!(
+            title(DayOrder::NoClasses(NoClassReason::Sunday)),
+            "Happy Sunday! 😴"
+        );
+        assert_eq!(title(DayOrder::Unknown), "No class schedule");
         // A normal weekday with nothing scheduled is not a holiday.
-        let blank = class_card(&off(DayOrder::Follows(Weekday::Thu)), at(10, 0), None);
-        assert_eq!(blank.detail, "Nothing scheduled");
+        assert_eq!(
+            title(DayOrder::Follows(Weekday::Thu)),
+            "No Classes Scheduled"
+        );
     }
 
     #[test]
@@ -381,8 +396,9 @@ mod tests {
         assert_eq!(edge(8, 45), ClockTime(9 * 60 + 45));
         assert_eq!(edge(10, 45), ClockTime(11 * 60));
         assert_eq!(edge(15, 0), ClockTime(15 * 60 + 15));
-        // After the last period it waits for midnight and the next date.
-        let night = next_change(&d, at(16, 15));
+        // After the last period: the last bell, then midnight and the next date.
+        assert_eq!(edge(16, 15), LAST_BELL);
+        let night = next_change(&d, at(17, 15));
         assert_eq!(night.date, LocalDate { day: 4, ..DAY });
         assert_eq!(night.time, ClockTime(0));
         // No classes at all: nothing to do before midnight.

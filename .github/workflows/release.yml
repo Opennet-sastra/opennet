@@ -71,9 +71,9 @@ env:
   # no DEV_RELEASES_REPO, dev builds don't check for updates.
   OPENNET_DEV_BUILD: ${{ github.repository != 'Opennet-sastra/opennet' && '1' || '' }}
   OPENNET_UPDATE_REPO: ${{ github.repository == 'Opennet-sastra/opennet' && 'Opennet-sastra/opennet' || vars.DEV_RELEASES_REPO }}
-  # Presence server experiment (src/features/campus_map/presence_server.rs):
-  # built into dev builds only, from the PRESENCE_URL variable.
-  OPENNET_PRESENCE_URL: ${{ github.repository != 'Opennet-sastra/opennet' && vars.PRESENCE_URL || '' }}
+  # Friends' places (src/features/campus_map/presence_server.rs): the
+  # Cloudflare presence Worker, in every build. PRESENCE_URL overrides it.
+  OPENNET_PRESENCE_URL: ${{ vars.PRESENCE_URL || 'https://opennet-presence.punithmedaramitta.workers.dev' }}
 
 jobs:
   plan:

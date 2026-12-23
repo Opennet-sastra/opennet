@@ -66,7 +66,7 @@ fn tint_tone(name: &str) -> &'static str {
     TONES[sum % TONES.len()]
 }
 
-pub(crate) const CSS: &str = ".ui-avatar{flex:none;display:inline-flex;align-items:center;justify-content:center;overflow:hidden;border-radius:var(--radius-full);font-weight:700;line-height:1;background:var(--t-bg);color:var(--t-fg)}.ui-avatar--sm{width:32px;height:32px;font-size:var(--fs-xs)}.ui-avatar--md{width:48px;height:48px;font-size:var(--fs-md)}.ui-avatar--lg{width:88px;height:88px;font-size:var(--fs-xl)}.ui-avatar__img{width:100%;height:100%;object-fit:cover}.ui-avatar--primary{--t-bg:var(--c-primary-tint);--t-fg:var(--c-primary)}.ui-avatar--success{--t-bg:var(--c-success-tint);--t-fg:var(--c-success)}.ui-avatar--warning{--t-bg:var(--c-warning-tint);--t-fg:var(--c-warning)}.ui-avatar--info{--t-bg:var(--c-info-tint);--t-fg:var(--c-info)}.ui-avatar--danger{--t-bg:var(--c-danger-tint);--t-fg:var(--c-danger)}";
+pub(crate) const CSS: &str = ".ui-avatar{flex:none;display:inline-flex;align-items:center;justify-content:center;overflow:hidden;border-radius:var(--radius-full);font-weight:700;line-height:1;background:var(--t-bg);color:var(--t-fg)}.ui-avatar--sm{width:32px;height:32px;font-size:var(--fs-xs)}.ui-avatar--md{width:48px;height:48px;font-size:var(--fs-md)}.ui-avatar--lg{width:88px;height:88px;font-size:var(--fs-figure)}.ui-avatar__img{width:100%;height:100%;object-fit:cover}.ui-avatar--primary{--t-bg:var(--c-primary-tint);--t-fg:var(--c-primary)}.ui-avatar--success{--t-bg:var(--c-success-tint);--t-fg:var(--c-success)}.ui-avatar--warning{--t-bg:var(--c-warning-tint);--t-fg:var(--c-warning)}.ui-avatar--info{--t-bg:var(--c-info-tint);--t-fg:var(--c-info)}.ui-avatar--danger{--t-bg:var(--c-danger-tint);--t-fg:var(--c-danger)}";
 
 #[cfg(test)]
 mod tests {

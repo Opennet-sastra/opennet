@@ -76,7 +76,7 @@ pub fn HostelAttendanceScreen() -> Element {
         }
     } else {
         rsx! {
-            Stack { gap: Space::Lg,
+            Stack { gap: Space::Md,
                 if (state.log_error)().is_some() {
                     Banner {
                         tone: Tone::Warning,

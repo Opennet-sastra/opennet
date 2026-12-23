@@ -6,6 +6,7 @@ use super::totals::{assignment_max, mid_max, total, DEFAULT_MID_MAX, INTERNAL_MA
 use crate::features::internal_marks::model::{
     Component, ComponentKind, CourseKind, CourseMarks, MarkValue,
 };
+use crate::features::timetable::logic::title_case;
 
 /// Normalised course code: uppercase alphanumerics only.
 pub fn normalize_code(raw: &str) -> String {
@@ -196,8 +197,7 @@ pub fn group(rows: &[InternalMarkView]) -> Vec<CourseMarks> {
                 .as_deref()
                 .map(str::trim)
                 .filter(|t| !t.is_empty())
-                .unwrap_or(&code)
-                .to_string();
+                .map_or_else(|| code.clone(), title_case);
         }
         entry.1.push(Component {
             id,

@@ -8,12 +8,14 @@ pub enum CardVariant {
     /// `surface` fill, no border.
     #[default]
     Plain,
-    /// `surface-alt` fill (Mess menu, Bunk planner, NowBanner cards).
+    /// `surface-alt` fill (Mess menu, Bunk planner).
     Tinted,
     /// Transparent with a `border` outline.
     Outlined,
     /// `surface` + low elevation shadow.
     Elevated,
+    /// The one leading card of a screen: accent tint and more room. Never two.
+    Main,
 }
 
 /// Rounded surface with standard padding.
@@ -34,6 +36,7 @@ pub fn Card(
         CardVariant::Tinted => "ui-card--tinted",
         CardVariant::Outlined => "ui-card--outlined",
         CardVariant::Elevated => "ui-card--elevated",
+        CardVariant::Main => "ui-card--main",
     };
     let padded_class = if padded { " ui-card--padded" } else { "" };
     let pressable = onclick.is_some();
@@ -56,4 +59,4 @@ pub fn Card(
     }
 }
 
-pub(crate) const CSS: &str = ".ui-card{border-radius:var(--radius-md);overflow:hidden;min-width:0}.ui-card--plain{background:var(--c-surface)}.ui-card--tinted{background:var(--c-surface-alt)}.ui-card--outlined{border:1px solid var(--c-border)}.ui-card--elevated{background:var(--c-surface);box-shadow:var(--shadow-high)}.ui-card--padded{padding:var(--space-lg)}.ui-card--pressable{cursor:pointer}.ui-card--pressable:active{filter:brightness(0.97)}";
+pub(crate) const CSS: &str = ".ui-card{border-radius:var(--radius-md);overflow:hidden;min-width:0}.ui-card--plain{background:var(--c-surface)}.ui-card--tinted{background:var(--c-surface-alt)}.ui-card--outlined{border:1px solid var(--c-border)}.ui-card--elevated{background:var(--c-surface);box-shadow:var(--shadow-high)}.ui-card--main{background:var(--c-primary-tint);border-radius:var(--radius-lg)}.ui-card--padded{padding:var(--space-lg)}.ui-card--main.ui-card--padded{padding:var(--space-xl)}.ui-card--pressable{cursor:pointer}.ui-card--pressable:active{filter:brightness(0.97)}";

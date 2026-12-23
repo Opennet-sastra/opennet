@@ -90,7 +90,8 @@ fn WeekSheetBody(opened: LocalDate) -> Element {
         Sheet {
             open: true,
             on_close: move |()| state.sheet.set(None),
-            title: format!("Mess menu · {name}"),
+            title: "Mess menu",
+            subtitle: name,
             style { "{CSS}" }
             Stack { gap: Space::Md,
                 Stack { axis: Axis::Horizontal, align: Align::Between, gap: Space::Sm,
@@ -116,8 +117,8 @@ fn WeekSheetBody(opened: LocalDate) -> Element {
                             role: "tab",
                             "aria-selected": if d == date { "true" } else { "false" },
                             onclick: move |_| shown.set(d),
-                            span { class: "mw-day__wd", "{weekday_short(weekday_of(d))}" }
-                            span { class: "mw-day__num", "{d.day}" }
+                            span { class: "mw-day__wd ui-fit", "{weekday_short(weekday_of(d))}" }
+                            span { class: "mw-day__num ui-fit", "{d.day}" }
                         }
                     }
                 }
@@ -222,21 +223,21 @@ fn diet_color(diet: Diet) -> &'static str {
 }
 
 pub(crate) const CSS: &str = "\
-.mw-strip{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}\
+.mw-strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:var(--space-xs)}\
 .mw-day{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0;border:1px solid var(--c-border);border-radius:var(--radius-md);background:var(--c-surface);color:var(--c-text);font:inherit;cursor:pointer}\
 .mw-day--today{border-color:var(--c-primary)}\
 .mw-day--on{background:var(--c-primary);border-color:var(--c-primary);color:var(--c-on-primary)}\
-.mw-day__wd{font-size:var(--fs-xs);font-weight:700;text-transform:uppercase;letter-spacing:.04em;opacity:.8}\
-.mw-day__num{font-size:18px;font-weight:800;line-height:1.1}\
-.mw-date{display:flex;align-items:center;gap:var(--space-sm);font-size:20px;font-weight:800}\
+.mw-day__wd{font-size:calc(var(--fs-xs) * var(--fit,1));font-weight:700;text-transform:uppercase;letter-spacing:.04em;opacity:.8}\
+.mw-day__num{font-size:calc(var(--fs-lg) * var(--fit,1));font-weight:800;line-height:1.1}\
+.mw-date{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-sm);font-size:var(--fs-title);font-weight:800}\
 .mw-meals{display:flex;flex-direction:column;gap:var(--space-md)}\
 .mw-meal{border-radius:var(--radius-md);background:var(--c-surface-alt);padding:var(--space-md) var(--space-lg);border-left:4px solid var(--c-border)}\
 .mw-meal--now{border-left-color:var(--c-primary);background:var(--c-primary-tint)}\
 .mw-meal__head{display:flex;align-items:baseline;flex-wrap:wrap;gap:var(--space-sm);margin-bottom:var(--space-sm)}\
-.mw-meal__name{font-size:18px;font-weight:800}\
+.mw-meal__name{font-size:var(--fs-lg);font-weight:800}\
 .mw-meal__time{font-size:var(--fs-sm);color:var(--c-text-secondary);flex:1}\
 .mw-items{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}\
-.mw-item{display:flex;align-items:center;gap:10px;font-size:17px;line-height:1.35;padding:7px 0;border-top:1px solid var(--c-border)}\
+.mw-item{display:flex;align-items:center;gap:var(--space-sm);font-size:var(--fs-row);line-height:1.35;padding:var(--space-sm) 0;border-top:1px solid var(--c-border)}\
 .mw-item:first-child{border-top:none}\
 .mw-dot{width:10px;height:10px;border-radius:50%;flex:none}\
 .mw-empty{margin:0;font-size:var(--fs-md);color:var(--c-text-secondary)}";

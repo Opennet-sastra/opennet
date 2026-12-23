@@ -42,12 +42,10 @@ pub fn AgendaRow(item: AgendaItem, on_open: EventHandler<LocalDate>) -> Element 
     let event = &item.event;
     let past = !item.ongoing && item.days_away < 0;
     let date = event.starts_on;
-    let initial: String = category_label(event.category).chars().take(1).collect();
     let row = rsx! {
         ListRow {
             title: event.title.clone(),
             subtitle: range_label(event.starts_on, event.ends_on),
-            initial,
             trailing: rsx! {
                 Stack { axis: Axis::Vertical, gap: Space::Xs, align: Align::End,
                     Text { variant: TextVariant::Caption, "{distance_label(&item)}" }

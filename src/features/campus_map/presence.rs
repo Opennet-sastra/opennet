@@ -57,6 +57,9 @@ impl PresenceError {
             Self::Refused { hint, message } => match hint.as_str() {
                 "invite_limit" => "You already have 5 open invite codes. Use one first.".to_owned(),
                 "invite_own" => "That's your own code. Send it to a friend instead.".to_owned(),
+                crate::features::friends::limit::LIMIT_HINT => {
+                    crate::features::friends::limit::LIMIT_MESSAGE.to_owned()
+                }
                 "already_friends" => "You're already friends.".to_owned(),
                 "invite_rate_limited" => "Too many wrong codes. Try again in an hour.".to_owned(),
                 _ => message.clone(),
@@ -296,6 +299,11 @@ pub async fn set_my_zone(account: AccountState, zone: Option<&str>) -> Result<()
 pub async fn set_my_zone_stored(zone: Option<&str>) -> Result<(), PresenceError> {
     use crate::features::account::service::{fresh, load_session, TokenError};
     let cfg = SupabaseConfig::from_build_env().ok_or(PresenceError::NotConfigured)?;
+    // Quiet hours and daily limits: not even a token refresh.
+    if super::presence_server::url().is_some() {
+        super::presence_server::check_quiet()?;
+        super::presence_server::check_daily()?;
+    }
     let stored = load_session().ok_or(PresenceError::SignedOut)?;
     let s = fresh(&stored).await.map_err(|e| match e {
         TokenError::Rejected(_) => PresenceError::SignedOut,
@@ -479,6 +487,11 @@ mod tests {
             r#"{"code":"P0001","message":"already friends","hint":"already_friends"}"#,
         );
         assert_eq!(e.message(), "You're already friends.");
+        let e = error_from(
+            reqwest::StatusCode::BAD_REQUEST,
+            r#"{"code":"P0001","message":"friend limit reached","hint":"friend_limit"}"#,
+        );
+        assert_eq!(e.message(), "You're at your 5-friend limit.");
         let e = error_from(
             reqwest::StatusCode::INTERNAL_SERVER_ERROR,
             r#"{"message":"boom","hint":null}"#,

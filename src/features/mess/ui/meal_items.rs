@@ -27,7 +27,7 @@ pub fn MealItems(items: Vec<MenuItem>, limit: Option<usize>) -> Element {
     }
     let shown = limit.unwrap_or(items.len()).min(items.len());
     let more = items.len() - shown;
-    let pill = "display:inline-flex;align-items:center;gap:6px;padding:7px 13px;border-radius:var(--radius-full);background:var(--c-surface);color:var(--c-text);font-size:17px;font-weight:500;line-height:1.35";
+    let pill = "display:inline-flex;align-items:center;gap:var(--space-sm);padding:var(--space-sm) var(--space-md);border-radius:var(--radius-full);background:var(--c-surface);color:var(--c-text);font-size:var(--fs-row);font-weight:500;line-height:1.35";
     rsx! {
         div { style: "display:flex;flex-wrap:wrap;gap:{Space::Xs.var()}",
             for (i, item) in items.into_iter().take(shown).enumerate() {

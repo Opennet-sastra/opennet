@@ -49,4 +49,6 @@
         </receiver>
         <service android:name="dev.dioxus.main.ListService" android:exported="false"
             android:permission="android.permission.BIND_REMOTEVIEWS" android:process=":bg" />
+        <service android:name="dev.dioxus.main.MessService" android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS" android:process=":bg" />
         <!-- End OpenNet widgets -->

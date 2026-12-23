@@ -12,7 +12,25 @@ use crate::features::attendance::{
     overrides::{logic as marks, model::OverrideStore},
     service::{self, PortalStatus},
 };
-use crate::features::timetable::model::LocalDateTime;
+use crate::features::timetable::model::{LocalDate, LocalDateTime, Weekday};
+
+/// "Thursday, 3 Dec", the header of both timetable cards.
+fn long_date(date: LocalDate) -> String {
+    use crate::features::timetable::logic::{short_date_label, weekday_of};
+    let name = match weekday_of(date) {
+        Weekday::Mon => "Monday",
+        Weekday::Tue => "Tuesday",
+        Weekday::Wed => "Wednesday",
+        Weekday::Thu => "Thursday",
+        Weekday::Fri => "Friday",
+        Weekday::Sat => "Saturday",
+        Weekday::Sun => "Sunday",
+    };
+    // The short label is "Thu, 3 Dec": keep its date, spell out the day.
+    let short = short_date_label(date);
+    let rest = short.split_once(", ").map_or("", |(_, rest)| rest);
+    format!("{name}, {rest}")
+}
 
 #[derive(serde::Serialize)]
 pub struct Attendance {
@@ -174,17 +192,13 @@ fn mess_card(kit: &sastrakit::Sastrakit, now: LocalDateTime) -> mess::MessCard {
 
 /// Developer tools: made-up attendance and timetable cards, and a sample menu
 /// when the real mess card has none to show. Works signed out too.
-fn with_samples(
-    cards: Option<serde_json::Value>,
-    now: LocalDateTime,
-    campus: LocalDateTime,
-) -> serde_json::Value {
+fn with_samples(cards: Option<serde_json::Value>, now: LocalDateTime) -> serde_json::Value {
     let mut cards = cards.unwrap_or_else(|| serde_json::json!({}));
     cards["attendance"] = serde_json::json!(sample::attendance());
-    cards["timetable"] = serde_json::json!(sample::class());
+    cards["timetable"] = serde_json::json!(sample::class(now));
     cards["list"] = serde_json::json!(sample::list(now));
     if cards["mess"]["state"] != "ready" {
-        cards["mess"] = serde_json::json!(sample::mess(campus));
+        cards["mess"] = serde_json::json!(sample::mess());
     }
     cards
 }
@@ -234,7 +248,7 @@ pub fn snapshot(system_dark: bool) -> String {
         }))
     });
     let cards = if super::widget_samples_enabled() {
-        Some(with_samples(cards, now, campus))
+        Some(with_samples(cards, now))
     } else {
         cards
     };

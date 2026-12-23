@@ -12,7 +12,9 @@ use crate::features::internal_marks::logic::totals::{format_mark, rounded, INTER
 use crate::features::internal_marks::logic::what_if;
 use crate::features::internal_marks::model::{ComponentKind, CourseKind, CourseMarks, MarkValue};
 use crate::features::internal_marks::state::MarksState;
-use crate::ui::{Align, Axis, Badge, Card, ListRow, Space, Stack, Text, TextVariant, Tone};
+use crate::ui::{
+    Align, Axis, Badge, Card, Icon, IconName, ListRow, Space, Stack, Text, TextVariant, Tone,
+};
 
 /// Planner target when the user has not picked one.
 const DEFAULT_TARGET: u8 = 40;
@@ -30,30 +32,34 @@ pub fn CourseCard(
         rounded(course.total),
         format_mark(course.total.max)
     );
-    let initial = course
-        .name
-        .chars()
-        .next()
-        .map(|c| c.to_uppercase().to_string());
     let code = course.code.clone();
 
+    let arrow = if expanded {
+        IconName::Close
+    } else {
+        IconName::ChevronDown
+    };
     let trailing = rsx! {
         Stack { axis: Axis::Horizontal, gap: Space::Sm, align: Align::Center,
             Text { variant: TextVariant::Body, "{total}" }
-            if is_new {
-                Badge { label: "New", tone: Tone::Info }
-            }
+            Icon { name: arrow, size: 18 }
         }
     };
+
+    let new_badge = is_new.then(|| {
+        rsx! {
+            Badge { label: "New", tone: Tone::Info }
+        }
+    });
 
     if !expanded {
         return rsx! {
             Card { padded: false,
                 ListRow {
                     title: course.name.clone(),
-                    subtitle: "Tap to expand",
-                    initial,
+                    subtitle: course.code.clone(),
                     trailing,
+                    below: new_badge,
                     chevron: false,
                     onclick: move |_| on_toggle.call(code.clone()),
                 }
@@ -92,37 +98,40 @@ pub fn CourseCard(
     let mut what_if_map = state.what_if;
 
     rsx! {
-        Card {
-            Stack { gap: Space::Md,
-                ListRow {
-                    title: course.name.clone(),
-                    subtitle: course.code.clone(),
-                    trailing,
-                    chevron: false,
-                    onclick: move |_| on_toggle.call(toggle_code.clone()),
-                }
-                for c in course.components.iter() {
-                    BreakdownRow { key: "{c.id}", component: c.clone() }
-                }
-                if show_targets {
-                    GradeTargets { internal: course.total.scored }
-                }
-                if show_planner {
-                    CiaPlanner {
-                        course: course.clone(),
-                        target,
-                        on_target: move |t: u8| {
-                            cia_target.write().insert(target_code.clone(), t);
-                        },
+        Card { padded: false,
+            ListRow {
+                title: course.name.clone(),
+                subtitle: course.code.clone(),
+                trailing,
+                below: new_badge,
+                chevron: false,
+                onclick: move |_| on_toggle.call(toggle_code.clone()),
+            }
+            div { style: "padding:var(--space-xs) var(--space-lg) var(--space-lg)",
+                Stack { gap: Space::Md,
+                    for c in course.components.iter() {
+                        BreakdownRow { key: "{c.id}", component: c.clone() }
                     }
-                }
-                if show_what_if {
-                    WhatIfSection {
-                        course: course.clone(),
-                        inputs,
-                        on_change: move |w| {
-                            what_if_map.write().insert(what_if_code.clone(), w);
-                        },
+                    if show_targets {
+                        GradeTargets { internal: course.total.scored }
+                    }
+                    if show_planner {
+                        CiaPlanner {
+                            course: course.clone(),
+                            target,
+                            on_target: move |t: u8| {
+                                cia_target.write().insert(target_code.clone(), t);
+                            },
+                        }
+                    }
+                    if show_what_if {
+                        WhatIfSection {
+                            course: course.clone(),
+                            inputs,
+                            on_change: move |w| {
+                                what_if_map.write().insert(what_if_code.clone(), w);
+                            },
+                        }
                     }
                 }
             }

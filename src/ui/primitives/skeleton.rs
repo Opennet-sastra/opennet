@@ -41,4 +41,27 @@ pub fn Skeleton(
     }
 }
 
-pub(crate) const CSS: &str = ".ui-skel-wrap{display:flex;flex-direction:column;gap:var(--space-sm);min-width:0}.ui-skel{display:block;max-width:100%;background:linear-gradient(90deg,var(--c-surface-alt) 0%,var(--c-border) 50%,var(--c-surface-alt) 100%);background-size:200% 100%;animation:ui-skel-shimmer 1.4s ease-in-out infinite}@keyframes ui-skel-shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}@media (prefers-reduced-motion: reduce){.ui-skel{animation:none;background:var(--c-surface-alt)}}";
+/// Loading list: `count` rows the size of a two-line `ListRow`, so nothing
+/// jumps when the real rows arrive. Goes in a `Card { padded: false }`.
+/// - `leading`: rows start with a circle (icon, photo or initial).
+#[component]
+pub fn SkeletonRows(
+    #[props(default = 5)] count: u8,
+    #[props(default = true)] leading: bool,
+) -> Element {
+    rsx! {
+        for i in 0..count {
+            div { key: "{i}", class: if leading { "ui-row ui-row--two-line ui-row--leading" } else { "ui-row ui-row--two-line" }, "aria-hidden": "true",
+                if leading {
+                    span { class: "ui-skel ui-skel--dot" }
+                }
+                div { class: "ui-skel-wrap ui-skel-wrap--row",
+                    span { class: "ui-skel", style: "width:70%;height:14px" }
+                    span { class: "ui-skel", style: "width:45%;height:10px" }
+                }
+            }
+        }
+    }
+}
+
+pub(crate) const CSS: &str = ".ui-skel-wrap{display:flex;flex-direction:column;gap:var(--space-sm);min-width:0}.ui-skel-wrap--row{flex:1}.ui-skel.ui-skel--dot{flex:none;width:40px;height:40px;border-radius:var(--radius-full)}.ui-skel{display:block;border-radius:var(--radius-sm);max-width:100%;background:linear-gradient(90deg,var(--c-surface-alt) 0%,var(--c-border) 50%,var(--c-surface-alt) 100%);background-size:200% 100%;animation:ui-skel-shimmer 1.4s ease-in-out infinite}@keyframes ui-skel-shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}@media (prefers-reduced-motion: reduce){.ui-skel{animation:none;background:var(--c-surface-alt)}}";

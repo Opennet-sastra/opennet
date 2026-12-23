@@ -7,7 +7,7 @@ use dioxus::prelude::*;
 /// h1..h6/body1/body2 aliases.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum TextVariant {
-    /// Screen title (Xl, bold).
+    /// Card-leading title or figure (Figure, bold).
     Title,
     /// Section / card heading (Lg, semibold).
     Heading,
@@ -16,7 +16,7 @@ pub enum TextVariant {
     Body,
     /// Secondary small text (Sm, text-secondary colour).
     Caption,
-    /// Uppercase micro label (Xs, semibold, letter-spaced).
+    /// Small label over a value or field (Sm, semibold).
     Label,
 }
 
@@ -63,4 +63,4 @@ pub fn Text(
     }
 }
 
-pub(crate) const CSS: &str = ".ui-text{display:block;min-width:0}.ui-text--title{font-size:var(--fs-xl);font-weight:700;line-height:1.25;letter-spacing:-0.01em}.ui-text--heading{font-size:var(--fs-lg);font-weight:700;color:var(--c-text);line-height:1.25}.ui-text--body{font-size:var(--fs-md);line-height:1.45}.ui-text--caption{font-size:var(--fs-sm);line-height:1.4;color:var(--c-text-secondary)}.ui-text--label{font-size:var(--fs-xs);font-weight:600;line-height:1.3;text-transform:uppercase;letter-spacing:0.06em;color:var(--c-text-secondary)}.ui-text--muted{color:var(--c-text-muted)}.ui-text--truncate{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ui-tone--primary{color:var(--c-emphasis)}.ui-tone--success{color:var(--c-success)}.ui-tone--warning{color:var(--c-warning)}.ui-tone--danger{color:var(--c-danger)}.ui-tone--info{color:var(--c-info)}";
+pub(crate) const CSS: &str = ".ui-text{display:block;min-width:0}.ui-text--title{font-size:var(--fs-figure);font-weight:700;line-height:1.25;letter-spacing:-0.01em}.ui-text--heading{font-size:var(--fs-lg);font-weight:700;color:var(--c-text);line-height:1.25}.ui-text--body{font-size:var(--fs-md);line-height:1.45}.ui-text--caption{font-size:var(--fs-sm);line-height:1.4;color:var(--c-text-secondary)}.ui-text--label{font-size:var(--fs-sm);font-weight:600;line-height:1.3;color:var(--c-text-secondary)}.ui-text--muted{color:var(--c-text-muted)}.ui-text--truncate{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ui-tone--primary{color:var(--c-emphasis)}.ui-tone--success{color:var(--c-success)}.ui-tone--warning{color:var(--c-warning)}.ui-tone--danger{color:var(--c-danger)}.ui-tone--info{color:var(--c-info)}";

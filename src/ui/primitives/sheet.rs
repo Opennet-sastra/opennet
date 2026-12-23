@@ -58,9 +58,10 @@ impl Default for OverlayStack {
     }
 }
 
-/// Registers an open sheet in `OverlayStack` for as long as it is mounted.
+/// Registers an open sheet (or another overlay, such as the full-screen map) in
+/// `OverlayStack` for as long as it is mounted, so Android back closes it.
 #[component]
-fn OverlayRegistration(on_close: Option<EventHandler<()>>) -> Element {
+pub fn OverlayRegistration(on_close: Option<EventHandler<()>>) -> Element {
     let stack = try_use_context::<OverlayStack>();
     let id = use_hook(move || {
         let id = NEXT_SHEET.fetch_add(1, Ordering::Relaxed);
@@ -82,6 +83,8 @@ fn OverlayRegistration(on_close: Option<EventHandler<()>>) -> Element {
 /// - `open`: visibility (controlled by the caller's signal).
 /// - `on_close`: called on scrim tap or close button.
 /// - `title`: optional header (with a close button when `dismissible`).
+/// - `subtitle`: what the sheet is about when that can be long (a course name);
+///   keeps `title` short.
 /// - `placement`.
 /// - `dismissible`: allow scrim/close button to close (default true; false for
 ///   blocking flows).
@@ -96,6 +99,7 @@ pub fn Sheet(
     open: bool,
     on_close: EventHandler<()>,
     title: Option<String>,
+    subtitle: Option<String>,
     #[props(default)] placement: SheetPlacement,
     #[props(default = true)] dismissible: bool,
     footer: Option<Element>,
@@ -192,7 +196,12 @@ pub fn Sheet(
                 if title.is_some() || dismissible {
                     div { class: "ui-sheet__header",
                         if let Some(t) = &title {
-                            span { class: "ui-sheet__title", "{t}" }
+                            div { class: "ui-sheet__titles",
+                                span { class: "ui-sheet__title", "{t}" }
+                                if let Some(s) = &subtitle {
+                                    span { class: "ui-sheet__subtitle", "{s}" }
+                                }
+                            }
                         }
                         if dismissible {
                             Button {
@@ -295,7 +304,7 @@ pub(crate) const CSS: &str = ".ui-sheet__scrim{position:fixed;inset:0;z-index:10
 .ui-sheet--bottom.ui-sheet--closing{animation:ui-sheet-down 300ms var(--ease-in) forwards}\
 .ui-sheet--center{margin:auto;width:min(calc(100% - 2 * var(--space-xl)),360px);border-radius:var(--radius-lg);animation:ui-dialog-in 360ms var(--ease-out)}\
 .ui-sheet--center.ui-sheet--closing{animation:ui-dialog-out 240ms var(--ease-in) forwards}\
-.ui-sheet__header{display:flex;align-items:center;justify-content:space-between;gap:var(--space-sm);padding:var(--space-sm) var(--space-sm) 0 var(--space-xl)}.ui-sheet__title{font-size:var(--fs-lg);font-weight:700}.ui-sheet__body{padding:var(--space-lg) var(--space-xl);overflow-y:auto;min-height:0}.ui-sheet__footer{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:var(--space-sm);padding:var(--space-lg) var(--space-xl) var(--space-xl)}\
+.ui-sheet__header{display:flex;align-items:center;justify-content:space-between;gap:var(--space-sm);padding:var(--space-sm) var(--space-sm) 0 var(--space-xl)}.ui-sheet__titles{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.ui-sheet__subtitle{font-size:var(--fs-md);line-height:1.35;color:var(--c-text-secondary);overflow-wrap:anywhere}.ui-sheet__title{min-width:0;overflow-wrap:anywhere;font-size:var(--fs-title);line-height:1.25;font-weight:700}.ui-sheet__body>*+.ui-section{margin-top:var(--space-xl)}.ui-sheet__body{padding:var(--space-lg) var(--space-xl);overflow-y:auto;min-height:0}.ui-sheet__footer{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:var(--space-sm);padding:var(--space-lg) var(--space-xl) var(--space-xl)}\
 @keyframes ui-sheet-fade{from{opacity:0}}@keyframes ui-sheet-fade-out{to{opacity:0}}\
 @keyframes ui-sheet-up{from{transform:translateY(100%)}}@keyframes ui-sheet-down{to{transform:translateY(100%)}}\
 @keyframes ui-dialog-in{from{opacity:0;transform:scale(.94)}}@keyframes ui-dialog-out{to{opacity:0;transform:scale(.96)}}";

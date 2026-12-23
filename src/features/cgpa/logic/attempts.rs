@@ -4,6 +4,7 @@ use sastrakit::GradeView;
 
 use super::grade::{parse_grade, points};
 use crate::features::cgpa::model::{CourseAttempt, ExamMonth, Grade};
+use crate::features::timetable::logic::title_case;
 
 const MONTHS: [&str; 12] = [
     "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec",
@@ -80,7 +81,7 @@ pub fn from_record(r: &GradeView) -> CourseAttempt {
         .as_deref()
         .map(str::trim)
         .filter(|t| !t.is_empty())
-        .map_or_else(|| code.clone(), str::to_owned);
+        .map_or_else(|| code.clone(), title_case);
     CourseAttempt {
         name,
         semester: r.semester_no.map_or(0, u32::from),

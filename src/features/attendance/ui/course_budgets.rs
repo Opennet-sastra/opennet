@@ -78,7 +78,6 @@ pub fn CourseBudgets(
                 for plan in plans.iter() {
                     {
                         let name = name_of(&plan.course_code);
-                        let initial = name.chars().next().unwrap_or('?').to_uppercase().to_string();
                         let (line, value, tone) = budget_line(plan);
                         let needs_day = matches!(plan.gap, Some(CoursePlanGap::NeedsLabDay { .. }));
                         let code = plan.course_code.clone();
@@ -87,7 +86,6 @@ pub fn CourseBudgets(
                                 key: "{plan.course_code}",
                                 title: name,
                                 subtitle: line,
-                                initial,
                                 value,
                                 status_tone: tone,
                                 onclick: needs_day.then(|| {

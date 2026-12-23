@@ -4,6 +4,7 @@
 use sastrakit::{Freshness, Resource, Sastrakit, SyncOptions};
 
 use super::model::{AttendanceRecord, DayRecord, Target, ViewMode};
+use crate::features::timetable::logic::title_case;
 
 /// Error surfaced to the UI (maps to banner copy).
 #[derive(Clone, Debug, PartialEq)]
@@ -126,7 +127,11 @@ pub struct PortalStatus {
 
 /// Cached course-wise rows from sastrakit's local store (no network).
 pub fn read_courses(kit: &Sastrakit) -> Result<Vec<AttendanceRecord>, AttendanceError> {
-    kit.attendance_summary().map_err(map_error)
+    let mut rows = kit.attendance_summary().map_err(map_error)?;
+    for row in &mut rows {
+        row.course_title = row.course_title.as_deref().map(title_case);
+    }
+    Ok(rows)
 }
 
 /// Sync state of the course-wise table.

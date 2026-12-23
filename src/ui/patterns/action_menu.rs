@@ -17,6 +17,20 @@ pub struct MenuItem {
     pub disabled: bool,
 }
 
+impl MenuItem {
+    /// A plain entry that runs an action and closes the menu.
+    pub fn new(key: &'static str, label: &str, icon: IconName) -> Self {
+        Self {
+            key,
+            label: label.to_string(),
+            icon: Some(icon),
+            checked: None,
+            destructive: false,
+            disabled: false,
+        }
+    }
+}
+
 /// - `open`, `on_close`, `title?`.
 /// - `items`.
 /// - `onselect(key)`: closes the sheet unless the item is a toggle.
@@ -50,6 +64,7 @@ pub fn ActionMenu(
                                 ListRow {
                                     title: item.label.clone(),
                                     leading: item.icon,
+                                    plain: true,
                                     disabled,
                                     chevron: false,
                                     trailing: toggle.map(|checked| rsx! {

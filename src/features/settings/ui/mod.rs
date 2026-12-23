@@ -1,14 +1,16 @@
-//! Settings UI: one screen iterating `model::sections()`, a generic row, and a
-//! file per section for anything beyond the generic row patterns.
+//! Settings UI: a screen each for Account, Themes, Notifications and Developer
+//! tools, a generic row, and a file per section for anything beyond the
+//! generic row patterns.
 
 mod account;
-mod app;
-mod appearance;
 mod campus_check;
+mod confirm;
+mod dev_tools;
 mod notifications;
 mod row;
-mod screen;
+mod screens;
 mod sign_out;
-mod theme_gallery;
+pub(crate) mod theme_preview;
+pub(crate) mod themes_screen;
 
-pub use screen::SettingsScreen;
+pub use screens::{AccountScreen, DevToolsScreen, NotificationsScreen, ThemesScreen};

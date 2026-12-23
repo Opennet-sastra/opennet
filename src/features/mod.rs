@@ -11,10 +11,12 @@ pub mod campus_map;
 pub mod courses;
 pub mod faculty;
 pub mod feedback;
+pub mod fundraiser;
 pub mod semester_status;
 pub mod share;
 pub mod student_details;
 pub mod updates;
+pub mod upi;
 
 // Features written before the strict lints: `unused` and clippy are relaxed
 // for them. No `todo!()` bodies are left; tighten one module at a time.

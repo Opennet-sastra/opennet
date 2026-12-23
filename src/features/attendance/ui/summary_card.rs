@@ -9,7 +9,7 @@ use crate::features::attendance::logic;
 use crate::features::attendance::model::{Summary, Target};
 use crate::features::attendance::semester_progress::model::SemesterProgress;
 use crate::ui::primitives::{Align, Axis, Button, ButtonSize, ButtonVariant, IconName, Stepper};
-use crate::ui::primitives::{Badge, Card, ProgressRing, Stack, Text, TextVariant};
+use crate::ui::primitives::{Card, CardVariant, ProgressRing, Stack, Text, TextVariant};
 use crate::ui::theme::Space;
 
 /// One-line advice for the given totals: how many hours can be skipped, or
@@ -35,6 +35,30 @@ pub fn advice(present: u32, total: u32, target: Target) -> String {
     }
 }
 
+/// The one thing to do about the overall percentage, in a few words.
+pub fn headline(present: u32, total: u32, target: Target) -> String {
+    if logic::meets_target(present, total, target) {
+        return advice(present, total, target);
+    }
+    logic::classes_to_recover(present, total, target).map_or_else(
+        || "Target can't be reached".to_string(),
+        |n| format!("Attend the next {}", hours(n)),
+    )
+}
+
+/// "36 of 40 hours", "Target 75%", and how far past the limit when over it.
+pub fn details(present: u32, total: u32, target: Target) -> Vec<String> {
+    let mut lines = vec![
+        format!("{present} of {total} hours"),
+        format!("Target {}%", target.0),
+    ];
+    let over = logic::skips_over_limit(present, total, target);
+    if over > 0 {
+        lines.push(format!("{} over your limit", hours(over)));
+    }
+    lines
+}
+
 // TODO(attendance): long-press compact/detailed mode (semester progress bar).
 /// ProgressRing with overall percent coloured by `Standing`, a pencil on the
 /// right that turns into a vertical target stepper in place (✓ hides it), and the
@@ -50,27 +74,21 @@ pub fn SummaryCard(
     let mut editing = use_signal(|| false);
     let tone = standing_tone(summary.present, summary.total, target);
     let pct = summary.percent.unwrap_or(0.0);
-    let badge = if logic::meets_target(summary.present, summary.total, target) {
-        format!("Above {}%", target.0)
-    } else {
-        format!("Below {}%", target.0)
-    };
     rsx! {
-        Card {
+        Card { variant: CardVariant::Main,
             Stack { gap: Space::Lg,
                 Stack { axis: Axis::Horizontal, gap: Space::Md, align: Align::Between,
                     Stack { axis: Axis::Horizontal, gap: Space::Lg, align: Align::Center, wrap: true,
-                        ProgressRing { value: pct, size: 96, tone,
+                        ProgressRing { value: pct, size: 88, tone,
                             // Two decimals need a smaller figure to fit inside the ring.
                             span { style: "font-size:0.72em", "{logic::percent_text(summary.percent)}" }
                         }
                         Stack { gap: Space::Xs, align: Align::Start,
                             Text { variant: TextVariant::Heading,
-                                "{summary.present} / {summary.total} hours"
+                                "{headline(summary.present, summary.total, target)}"
                             }
-                            Badge { label: badge, tone }
-                            Text { variant: TextVariant::Caption,
-                                "{advice(summary.present, summary.total, target)}"
+                            for line in details(summary.present, summary.total, target) {
+                                Text { key: "{line}", variant: TextVariant::Caption, "{line}" }
                             }
                         }
                     }
@@ -116,6 +134,19 @@ pub fn SummaryCard(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn headline_is_one_short_instruction() {
+        let t = Target(75);
+        assert_eq!(headline(36, 40, t), "You can skip 8 hours");
+        assert_eq!(details(36, 40, t), ["36 of 40 hours", "Target 75%"]);
+        assert_eq!(headline(30, 41, t), "Attend the next 3 hours");
+        assert_eq!(
+            details(30, 41, t),
+            ["30 of 41 hours", "Target 75%", "1 hour over your limit"]
+        );
+        assert_eq!(headline(9, 10, Target(100)), "Target can't be reached");
+    }
 
     #[test]
     fn advice_says_how_far_past_the_limit() {

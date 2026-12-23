@@ -5,15 +5,13 @@ use std::collections::BTreeMap;
 
 use crate::ui::IconName;
 
-/// Top-level groups, rendered in `SECTIONS` order.
+/// The groups, each shown on its own screen (see `ui::screens`).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum SectionId {
-    /// Profile, your details, Google account.
-    Account,
     Notifications,
     Appearance,
-    /// Updates, then the developer tools (folded away).
-    App,
+    /// Developer rows (dev and debug builds only).
+    DevTools,
     /// Google and portal sign-out, last.
     SignOut,
 }
@@ -45,7 +43,6 @@ impl PrefKey {
 /// In-app destinations a row can open; mapped to `Route` in the UI layer.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum NavTarget {
-    Profile,
     About,
     Licenses,
     SyncStatus,
@@ -122,21 +119,17 @@ pub struct SectionSpec {
     pub rows: &'static [RowSpec],
 }
 
-/// The whole settings tree, in display order. Sections with their own
-/// widgets add rows around these (see `ui::screen`).
-pub fn sections() -> &'static [SectionSpec] {
-    static SECTIONS: [SectionSpec; 5] = [
-        SectionSpec {
-            id: SectionId::Account,
-            title: "Account",
-            // + your details and the Google account (`ui::account`).
-            rows: &[RowSpec {
-                title: "Profile",
-                subtitle: Some("Your student details"),
-                icon: Some(IconName::User),
-                kind: RowKind::Nav(NavTarget::Profile),
-            }],
-        },
+/// The spec of one section. Sections with their own widgets add rows around
+/// these (see `ui::screens`).
+pub fn section(id: SectionId) -> SectionSpec {
+    *sections()
+        .iter()
+        .find(|s| s.id == id)
+        .expect("every SectionId has a spec")
+}
+
+fn sections() -> &'static [SectionSpec] {
+    static SECTIONS: [SectionSpec; 4] = [
         SectionSpec {
             id: SectionId::Notifications,
             title: "Notifications",
@@ -159,9 +152,9 @@ pub fn sections() -> &'static [SectionSpec] {
             }],
         },
         SectionSpec {
-            id: SectionId::App,
-            title: "App",
-            // After the update rows, behind "Developer tools" (`ui::app`).
+            id: SectionId::DevTools,
+            title: "Developer tools",
+            // First on the Developer tools screen (`ui::dev_tools`).
             rows: &[
                 RowSpec {
                     title: "Sync status",
@@ -237,8 +230,15 @@ mod tests {
     }
 
     #[test]
-    fn account_first_sign_out_last() {
-        assert_eq!(sections()[0].id, SectionId::Account);
-        assert_eq!(sections().last().map(|s| s.id), Some(SectionId::SignOut));
+    fn every_section_id_has_its_own_spec() {
+        for id in [
+            SectionId::Notifications,
+            SectionId::Appearance,
+            SectionId::DevTools,
+            SectionId::SignOut,
+        ] {
+            assert_eq!(section(id).id, id);
+        }
+        assert_eq!(sections().len(), 4);
     }
 }

@@ -7,8 +7,7 @@ use crate::features::fees::logic;
 use crate::features::fees::model::DemandStatus;
 use crate::features::fees::service::today_ist;
 use crate::features::fees::state::use_fees;
-use crate::ui::primitives::{Card, Section, Stack};
-use crate::ui::theme::Space;
+use crate::ui::primitives::{Card, Section};
 
 /// One Section + SectionHeader(category, group total) per category, each
 /// a Card { padded: false } of DemandRow. Hidden when there are no demands.
@@ -26,23 +25,21 @@ pub fn DueList() -> Element {
         return rsx! {};
     }
     rsx! {
-        Stack { gap: Space::Lg,
-            for (category , items) in groups {
-                Section {
-                    key: "{logic::category_name(category)}",
-                    title: logic::category_name(category),
-                    caption: logic::format_inr(
-                        logic::sum(
-                            items
-                                .iter()
-                                .filter(|d| d.status == DemandStatus::Pending)
-                                .map(|d| d.amount),
-                        ),
+        for (category , items) in groups {
+            Section {
+                key: "{logic::category_name(category)}",
+                title: logic::category_name(category),
+                caption: logic::format_inr(
+                    logic::sum(
+                        items
+                            .iter()
+                            .filter(|d| d.status == DemandStatus::Pending)
+                            .map(|d| d.amount),
                     ),
-                    Card { padded: false,
-                        for d in items {
-                            DemandRow { key: "{d.id.0}", id: d.id.clone() }
-                        }
+                ),
+                Card { padded: false,
+                    for d in items {
+                        DemandRow { key: "{d.id.0}", id: d.id.clone() }
                     }
                 }
             }

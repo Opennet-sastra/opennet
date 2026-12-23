@@ -4,17 +4,30 @@ use dioxus::prelude::*;
 
 use super::free_card::FreeCard;
 use super::states::NoClassesDay;
-use crate::features::timetable::logic::{
-    day_rows, format_range, free_together_at, DayRow, RowKind,
-};
+use crate::features::timetable::logic::{day_rows, format_hm, free_together_at, DayRow, RowKind};
 use crate::features::timetable::model::{
-    DaySchedule, FreeBlock, LocalDateTime, PeriodNo, WeekSchedule,
+    ClockTime, DaySchedule, FreeBlock, LocalDateTime, PeriodNo, WeekSchedule,
 };
 use crate::ui::{Card, ListRow, Tone};
 
-/// Title, subtitle and trailing label of a row.
-fn row_text(row: &DayRow, is_now: bool) -> (String, String, Option<String>) {
-    let range = format_range(row.start, row.end);
+/// Start time over end time, the first column of a timetable row.
+#[component]
+pub fn TimeColumn(start: ClockTime, end: ClockTime, is_now: bool) -> Element {
+    let tone = if is_now {
+        Tone::Primary.text_var()
+    } else {
+        "var(--c-text)"
+    };
+    rsx! {
+        div { style: "display:flex;flex-direction:column;gap:2px;min-width:3em;font-size:var(--fs-row);font-variant-numeric:tabular-nums;line-height:1.35",
+            span { style: "font-weight:600;color:{tone}", "{format_hm(start)}" }
+            span { style: "font-size:var(--fs-sm);color:var(--c-text-secondary)", "{format_hm(end)}" }
+        }
+    }
+}
+
+/// Title, subtitle and trailing label of a row (its times are in `TimeColumn`).
+fn row_text(row: &DayRow, is_now: bool) -> (String, Option<String>, Option<String>) {
     match &row.kind {
         RowKind::Class {
             name,
@@ -24,8 +37,7 @@ fn row_text(row: &DayRow, is_now: bool) -> (String, String, Option<String>) {
             is_lab,
             edited,
         } => {
-            let mut parts = vec![range];
-            parts.extend(room.clone());
+            let mut parts: Vec<String> = room.iter().cloned().collect();
             parts.extend(faculty.clone());
             parts.extend(note.as_ref().map(|n| format!("note: {n}")));
             if *edited {
@@ -36,10 +48,14 @@ fn row_text(row: &DayRow, is_now: bool) -> (String, String, Option<String>) {
             } else {
                 is_lab.then(|| "Lab".to_string())
             };
-            (name.clone(), parts.join(" · "), value)
+            (
+                name.clone(),
+                (!parts.is_empty()).then(|| parts.join(" · ")),
+                value,
+            )
         }
-        RowKind::Free => ("Free".into(), range, None),
-        RowKind::Lunch => ("Lunch".into(), range, None),
+        RowKind::Free => ("Free".into(), None, None),
+        RowKind::Lunch => ("Lunch".into(), None, None),
     }
 }
 
@@ -107,11 +123,10 @@ pub fn DayList(
                     };
                 }
                 let (title, subtitle, value) = row_text(&row, is_now);
-                let initial = title.chars().next().map(|c| c.to_uppercase().to_string());
                 rsx! {
                     ListRow {
                         key: "{row.from.0}",
-                        initial,
+                        lead: rsx! { TimeColumn { start: row.start, end: row.end, is_now } },
                         title,
                         subtitle,
                         value,
@@ -151,7 +166,7 @@ pub fn DayView(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::features::timetable::model::{ClockTime, PeriodNo};
+    use crate::features::timetable::model::PeriodNo;
 
     #[test]
     fn row_text_matches_the_mockup() {
@@ -171,7 +186,7 @@ mod tests {
         };
         let (t, s, v) = row_text(&row, true);
         assert_eq!(t, "DBMS");
-        assert_eq!(s, "8:45–9:35 · LTC-204 · Faculty A");
+        assert_eq!(s.as_deref(), Some("LTC-204 · Faculty A"));
         assert_eq!(v.as_deref(), Some("Now"));
         assert_eq!(row_text(&row, false).2, None);
     }
@@ -193,14 +208,14 @@ mod tests {
             end: ClockTime(900),
         };
         let (_, s, v) = row_text(&row, false);
-        assert_eq!(s, "1:00–3:00 · Lab 2 · note: bring record");
+        assert_eq!(s.as_deref(), Some("Lab 2 · note: bring record"));
         let mut edited = row.clone();
         if let RowKind::Class { edited: e, .. } = &mut edited.kind {
             *e = true;
         }
         assert_eq!(
-            row_text(&edited, false).1,
-            "1:00–3:00 · Lab 2 · note: bring record · changed by you"
+            row_text(&edited, false).1.as_deref(),
+            Some("Lab 2 · note: bring record · changed by you")
         );
         assert_eq!(v.as_deref(), Some("Lab"));
     }

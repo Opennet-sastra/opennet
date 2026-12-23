@@ -1,8 +1,8 @@
 //! Root timetable screen: provides state, picks the body for the current
 //! load state and view mode.
 //!
-//! Top-bar actions: "Day order" (correct the selected date), "Class alerts"
-//! (the alerts sheet) and "Your lab batch" (the split-batch sheet). Tapping
+//! Top-bar actions: "Class alerts" (the alerts sheet) and "More options": day
+//! order (correct the selected date) and lab batch (the split-batch sheet). Tapping
 //! a class opens its note; a free hour, the slot editor. (No week grid: the
 //! Timetable tab is Day | Friends by design.)
 
@@ -39,7 +39,10 @@ use crate::features::timetable::state::{
 };
 use crate::ui::layout::{use_toast, Screen, TopBar};
 use crate::ui::theme::{Space, Tone};
-use crate::ui::{Button, ButtonVariant, Card, CardVariant, IconName, Stack, Text, TextVariant};
+use crate::ui::{
+    ActionMenu, Button, ButtonVariant, Card, CardVariant, IconName, MenuItem, Stack, Text,
+    TextVariant,
+};
 
 /// Props wrapper: the handle never changes while the screen is mounted
 /// (sign-out remounts the app shell), so equality is trivially true.
@@ -52,7 +55,7 @@ impl PartialEq for KitProp {
     }
 }
 
-/// Timetable tab. Layout: top bar (day order, class alerts, lab batch),
+/// Timetable tab. Layout: top bar (class alerts, more options),
 /// Day/Friends switch, now banner, day tabs, day-order note, day card.
 /// Tapping a class opens its note (and "Change this class"); tapping a free
 /// hour opens the slot editor.
@@ -102,6 +105,7 @@ fn TimetableRoot(kit: KitProp, start: ViewMode) -> Element {
     );
     let mut batch_open = use_context_provider(|| BatchOpen(Signal::new(false))).0;
     let mut alerts_open = use_signal(|| false);
+    let mut menu_open = use_signal(|| false);
     let mut alerts = use_signal(|| class_alerts::load().alerts);
     let account = use_account();
     let toast = use_toast();
@@ -144,25 +148,16 @@ fn TimetableRoot(kit: KitProp, start: ViewMode) -> Element {
     });
     let actions = rsx! {
         Button {
-            icon: IconName::Calendar,
-            aria_label: "Day order",
-            variant: ButtonVariant::Ghost,
-            onclick: move |_| {
-                let date = selected_date(state);
-                state.open_sheet(Some(OpenSheet::DayOrder { date }));
-            },
-        }
-        Button {
             icon: IconName::Bell,
             aria_label: "Class alerts",
             variant: ButtonVariant::Ghost,
             onclick: move |_| alerts_open.set(true),
         }
         Button {
-            icon: IconName::Settings,
-            aria_label: "Your lab batch",
+            icon: IconName::More,
+            aria_label: "More options",
             variant: ButtonVariant::Ghost,
-            onclick: move |_| batch_open.set(true),
+            onclick: move |_| menu_open.set(true),
         }
     };
     let groups = split_groups(state);
@@ -178,6 +173,23 @@ fn TimetableRoot(kit: KitProp, start: ViewMode) -> Element {
                 }
             },
             TimetableBody {}
+            ActionMenu {
+                open: menu_open(),
+                on_close: move |()| menu_open.set(false),
+                title: "More options",
+                items: vec![
+                    MenuItem::new("order", "Change day order", IconName::Calendar),
+                    MenuItem::new("batch", "Your lab batch", IconName::Users),
+                ],
+                onselect: move |key| {
+                    if key == "order" {
+                        let date = selected_date(state);
+                        state.open_sheet(Some(OpenSheet::DayOrder { date }));
+                    } else {
+                        batch_open.set(true);
+                    }
+                },
+            }
             if alerts_open() {
                 ClassAlertsSheet {
                     alerts: alerts(),
@@ -497,7 +509,7 @@ fn DayContent() -> Element {
         .any(|g| g.picked_first_day.is_none());
     rsx! {
         if let Some(status) = status.read().clone() {
-            NowBanner { status, upcoming: None }
+            NowBanner { status }
         }
         DayTabs {
             selected,

@@ -8,9 +8,10 @@ use crate::features::semester_status::{
     self as semester, logic::courses_heading, SemesterNotice, Subject,
 };
 use crate::features::syllabus::service as syllabus;
+use crate::features::timetable::logic::title_case;
 use crate::ui::layout::{Route, Screen, TopBar};
 use crate::ui::primitives::{
-    Banner, Card, EmptyState, IconName, ListRow, Section, Skeleton, Stack,
+    Banner, Card, EmptyState, IconName, ListRow, Section, SkeletonRows, Stack,
 };
 use crate::ui::theme::{Space, Tone};
 
@@ -19,7 +20,7 @@ use crate::ui::theme::{Space, Tone};
 /// registration), or when the user retries / pulls to refresh.
 /// A finished semester's courses are headed "Semester N · completed" under a
 /// notice saying the next semester's courses aren't on the portal yet.
-/// States: Loading (Skeleton), Ready, stale (content + warning Banner),
+/// States: Loading (`SkeletonRows`), Ready, stale (content + warning Banner),
 /// Failed with no cache (`EmptyState` + Retry), no rows (`EmptyState`).
 #[component]
 pub fn CoursesScreen() -> Element {
@@ -75,7 +76,7 @@ pub fn CoursesScreen() -> Element {
         .map(|f| semester::logic::notice(Subject::Courses, f, st.next, today));
     let body = if !has_rows && syncing() {
         rsx! {
-            Card { Skeleton { height: 48, lines: 5 } }
+            Card { padded: false, SkeletonRows {} }
         }
     } else if !has_rows {
         let failed = error().is_some();
@@ -116,9 +117,8 @@ pub fn CoursesScreen() -> Element {
                         for c in rows.read().iter() {
                             ListRow {
                                 key: "{c.course_code}",
-                                title: c.course_title.clone().unwrap_or_else(|| c.course_code.clone()),
+                                title: c.course_title.as_deref().map_or_else(|| c.course_code.clone(), title_case),
                                 subtitle: service::subtitle(c),
-                                initial: service::initial(c),
                                 value: stored.read().contains_key(&c.course_code).then(|| "Syllabus".to_string()),
                                 chevron: true,
                                 onclick: {

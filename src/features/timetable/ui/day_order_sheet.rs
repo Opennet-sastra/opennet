@@ -35,7 +35,8 @@ pub fn DayOrderSheet(
         Sheet {
             open: true,
             on_close,
-            title: format!("Day order · {}", short_date_label(date)),
+            title: "Day order",
+            subtitle: short_date_label(date),
             Stack { gap: Space::Sm,
                 Text { variant: TextVariant::Caption,
                     "When the college moves a day's timetable or cancels classes, set it here. It only changes this date."

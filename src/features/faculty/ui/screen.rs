@@ -6,8 +6,8 @@ use dioxus::prelude::*;
 use crate::features::faculty::service::{self, Faculty};
 use crate::ui::layout::{use_toast, Screen, TopBar};
 use crate::ui::primitives::{
-    Avatar, AvatarSize, Badge, Button, ButtonVariant, Card, EmptyState, FieldKind, IconName, Sheet,
-    Skeleton, Stack, Text, TextField, TextVariant,
+    Avatar, AvatarSize, Badge, Button, ButtonVariant, Card, EmptyState, FieldKind, IconName,
+    ListRow, Sheet, SkeletonRows, Stack, Text, TextField, TextVariant,
 };
 use crate::ui::theme::{Space, Tone};
 use crate::ui::{ChipOption, ChipRow};
@@ -23,7 +23,7 @@ const ALL: &str = "__all";
 /// still shown while a quiet background check runs: a complete result
 /// replaces it, a failed or half-done one is dropped without a word. Then
 /// filters as the user types or picks a school; tapping a row opens the
-/// profile sheet. States: Loading (Skeleton), Failed (`EmptyState` + Retry),
+/// profile sheet. States: Loading (`SkeletonRows`), Failed (`EmptyState` + Retry),
 /// no match (`EmptyState`), Ready.
 #[component]
 pub fn FacultyScreen() -> Element {
@@ -132,7 +132,7 @@ pub fn FacultyScreen() -> Element {
         }
     } else if loading() {
         rsx! {
-            Card { Skeleton { height: 48, lines: 6 } }
+            Card { padded: false, SkeletonRows { count: 6 } }
         }
     } else {
         rsx! {
@@ -168,21 +168,17 @@ pub fn FacultyScreen() -> Element {
 
 /// Photo, name and "designation · department".
 #[component]
-fn FacultyRow(member: Faculty, onopen: EventHandler<Faculty>) -> Element {
+pub(crate) fn FacultyRow(member: Faculty, onopen: EventHandler<Faculty>) -> Element {
     let role = service::role_line(&member);
     let m = member.clone();
     rsx! {
-        div {
-            class: "ui-press",
-            role: "button",
-            style: "display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--c-border);cursor:pointer",
+        ListRow {
+            title: member.name.clone(),
+            subtitle: role,
+            lead: rsx! {
+                Avatar { name: member.name.clone(), src: member.photo_url.clone(), size: AvatarSize::Md }
+            },
             onclick: move |_| onopen.call(m.clone()),
-            Avatar { name: member.name.clone(), src: member.photo_url.clone(), size: AvatarSize::Md }
-            div { style: "display:flex;flex-direction:column;gap:2px;min-width:0;flex:1",
-                Text { variant: TextVariant::Body, truncate: true, "{member.name}" }
-                Text { variant: TextVariant::Caption, muted: true, truncate: true, "{role}" }
-            }
-            span { style: "color:var(--c-text-muted);font-size:20px", "›" }
         }
     }
 }
@@ -203,7 +199,7 @@ fn FacultySheet(member: Faculty, on_close: EventHandler<()>) -> Element {
     rsx! {
         Sheet { open: true, on_close, title: "Faculty profile",
             Stack { gap: Space::Lg,
-                div { style: "display:flex;align-items:center;gap:16px",
+                div { style: "display:flex;align-items:center;gap:var(--space-lg)",
                     Avatar { name: member.name.clone(), src: member.photo_url.clone(), size: AvatarSize::Lg }
                     Stack { gap: Space::Xs,
                         Text { variant: TextVariant::Heading, "{member.name}" }
@@ -224,7 +220,7 @@ fn FacultySheet(member: Faculty, on_close: EventHandler<()>) -> Element {
                         Text { variant: TextVariant::Body, "{addr}" }
                         Button {
                             label: "Send an email",
-                            icon: IconName::Bell,
+                            icon: IconName::Mail,
                             variant: ButtonVariant::Secondary,
                             full_width: true,
                             onclick: move |_| open_url(format!("mailto:{addr}")),
@@ -242,7 +238,7 @@ fn FacultySheet(member: Faculty, on_close: EventHandler<()>) -> Element {
                 if !member.areas_of_interest.is_empty() {
                     Stack { gap: Space::Xs,
                         Text { variant: TextVariant::Label, muted: true, "Areas of interest" }
-                        div { style: "display:flex;flex-wrap:wrap;gap:6px",
+                        div { style: "display:flex;flex-wrap:wrap;gap:var(--space-sm)",
                             for (i, t) in member.areas_of_interest.iter().enumerate() {
                                 Badge { key: "{i}", label: t.clone(), tone: Tone::Primary }
                             }

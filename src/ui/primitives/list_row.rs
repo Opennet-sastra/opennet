@@ -10,7 +10,9 @@ use dioxus::prelude::*;
 /// - `subtitle`: secondary line.
 /// - `value`: right-aligned value text (key/value rows, e.g. "Hostel: A-Block").
 /// - `leading`: icon in a circle.
-/// - `initial`: text (e.g. first letter) in the 48px circle instead of an icon.
+/// - `plain`: the leading icon without its circle, for long menus.
+/// - `initial`: text (e.g. first letter) in the 40px circle instead of an icon.
+/// - `lead`: custom start column (a class time) instead of a circle.
 /// - `status_tone`: colours `value` (trailing status text, semibold).
 /// - `trailing`: custom right element (Badge, Switch); overrides `value`.
 /// - `below`: full-width line under title/subtitle (badge rows); wraps.
@@ -24,7 +26,9 @@ pub fn ListRow(
     subtitle: Option<String>,
     value: Option<String>,
     leading: Option<IconName>,
+    #[props(default)] plain: bool,
     initial: Option<String>,
+    lead: Option<Element>,
     status_tone: Option<Tone>,
     trailing: Option<Element>,
     below: Option<Element>,
@@ -40,6 +44,9 @@ pub fn ListRow(
     }
     if leading.is_some() || initial.is_some() {
         class.push_str(" ui-row--leading");
+    }
+    if plain {
+        class.push_str(" ui-row--plain");
     }
     if pressable {
         class.push_str(" ui-press ui-row--pressable");
@@ -60,11 +67,13 @@ pub fn ListRow(
                     h.call(e);
                 }
             },
-            if let Some(ch) = &initial {
+            if let Some(lead) = lead {
+                div { class: "ui-row__lead", {lead} }
+            } else if let Some(ch) = &initial {
                 span { class: "ui-row__leading ui-row__leading--text", "{ch}" }
             } else if let Some(icon) = leading {
                 span { class: "ui-row__leading",
-                    Icon { name: icon, size: 18 }
+                    Icon { name: icon, size: if plain { 22 } else { 18 } }
                 }
             }
             // Text and trailing share one wrapping line: when the trailing
@@ -100,16 +109,16 @@ pub fn ListRow(
 }
 
 pub(crate) const CSS: &str = ".ui-row{position:relative;display:flex;align-items:center;gap:var(--space-md);min-height:var(--m-row-h-compact);padding:var(--space-sm) var(--space-lg)}\
-.ui-row--two-line{min-height:64px}\
+.ui-row--two-line{min-height:var(--m-row-h)}\
 .ui-row+.ui-row::before{content:'';position:absolute;top:0;right:0;left:var(--space-lg);border-top:1px solid var(--c-border)}\
-.ui-row--leading+.ui-row--leading::before{left:calc(var(--space-lg) + 48px + var(--space-md))}\
-.ui-row--pressable{cursor:pointer}.ui-row--pressable:active{background:var(--c-surface-alt)}.ui-row--disabled{opacity:0.45}\
-.ui-row__leading{flex:none;display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:var(--radius-full);background:var(--c-surface-alt);color:var(--c-primary)}\
-.ui-row__leading--text{font-size:var(--fs-lg);font-weight:600;color:var(--c-text);white-space:nowrap}\
-.ui-row__main{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-xs) var(--space-md)}\
+.ui-row--leading+.ui-row--leading::before{left:calc(var(--space-lg) + 40px + var(--space-md))}\
+.ui-row--plain+.ui-row--plain::before{left:calc(var(--space-lg) + 24px + var(--space-md))}.ui-row--pressable{cursor:pointer}.ui-row--pressable:active{background:var(--c-surface-alt)}.ui-row--disabled{opacity:0.45}\
+.ui-row__leading{flex:none;display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:var(--radius-full);background:var(--c-surface-alt);color:var(--c-primary)}\
+.ui-row--plain .ui-row__leading{width:24px;height:24px;border-radius:0;background:none}.ui-row__leading--text{font-size:var(--fs-lg);font-weight:600;color:var(--c-text);white-space:nowrap}\
+.ui-row__lead{flex:none}.ui-row__main{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-xs) var(--space-md)}\
 .ui-row__text{flex:1 1 7em;min-width:0;display:flex;flex-direction:column;gap:2px}\
-.ui-row__title{font-size:17px;font-weight:600;line-height:1.35;color:var(--c-text);overflow-wrap:break-word}\
-.ui-row__subtitle{font-size:var(--fs-md);line-height:1.35;color:var(--c-text-secondary);overflow-wrap:break-word}\
+.ui-row__title{font-size:var(--fs-row);font-weight:600;line-height:1.35;color:var(--c-text);overflow-wrap:break-word}\
+.ui-row__subtitle{font-size:var(--fs-sm);line-height:1.35;color:var(--c-text-secondary);overflow-wrap:break-word}\
 .ui-row__value--status{font-weight:600}\
 .ui-row__value{flex:0 1 auto;min-width:0;margin-left:auto;font-size:var(--fs-md);color:var(--c-text-secondary);text-align:end;overflow-wrap:anywhere}\
 .ui-row__trailing{flex:0 1 auto;min-width:0;max-width:100%;margin-left:auto;display:flex;align-items:center;justify-content:flex-end}\

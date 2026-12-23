@@ -9,7 +9,7 @@ use crate::features::internal_marks::model::{
     ComponentKind, CourseMarks, MarkValue, NextCia, WhatIf,
 };
 use crate::features::internal_marks::state::MarksState;
-use crate::ui::{Badge, Space, Stack, Stepper, Text, TextVariant, Tone};
+use crate::ui::{Axis, Badge, Space, Stack, Stepper, Text, TextVariant, Tone};
 
 #[component]
 pub fn CiaPlanner(course: CourseMarks, target: u8, on_target: EventHandler<u8>) -> Element {
@@ -64,7 +64,7 @@ pub fn CiaPlanner(course: CourseMarks, target: u8, on_target: EventHandler<u8>) 
                     },
                 }
             }
-            Badge { label: text, tone }
+            Stack { axis: Axis::Horizontal, Badge { label: text, tone } }
         }
     }
 }

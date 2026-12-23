@@ -9,6 +9,7 @@ use super::model::{
     ClockTime, Exam, ExamChange, ExamGroup, ExamHint, ExamKey, ExamKind, ExamRow, ExamStatus,
     ExamTime, GroupBy, LocalDate, Session, SortDir, SortKey, Weekday,
 };
+use crate::features::timetable::logic::title_case;
 
 // ── dates ──────────────────────────────────────────────────────────────────
 
@@ -313,7 +314,8 @@ pub fn normalize(raw: &[sastrakit::ExamView], lab_codes: &[String]) -> Vec<Exam>
                 course_code: code.to_string(),
                 kind: classify(code, &row.exam_type, lab_codes),
             },
-            course_name: non_empty(&row.course_title).unwrap_or_else(|| code.to_string()),
+            course_name: non_empty(&row.course_title)
+                .map_or_else(|| code.to_string(), |t| title_case(&t)),
             date,
             weekday: date.map(weekday_of),
             time,
