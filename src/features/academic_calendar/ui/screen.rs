@@ -210,6 +210,8 @@ fn ActiveSheet() -> Element {
             TrackSheet {
                 tracks: state.tracks.read().clone(),
                 selected: state.selected.read().clone(),
+                failed: *state.tracks_failed.read(),
+                on_retry: move |()| state.load_tracks(),
                 on_pick: move |id| {
                     state.select_track(id);
                     sheet.set(None);

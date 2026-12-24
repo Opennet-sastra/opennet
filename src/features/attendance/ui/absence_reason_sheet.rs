@@ -3,7 +3,7 @@
 
 use dioxus::prelude::*;
 
-use crate::features::attendance::overrides::logic::{reason_text, REASON_MAX_LEN};
+use crate::features::attendance::overrides::logic::REASON_MAX_LEN;
 use crate::features::attendance::overrides::model::AbsenceReason;
 use crate::ui::patterns::{ChipOption, ChipRow};
 use crate::ui::primitives::{Button, ButtonVariant, Sheet, Stack, Text, TextField, TextVariant};
@@ -35,18 +35,23 @@ pub fn AbsenceReasonSheet(
             open: true,
             on_close,
             title: "Why did you miss it?",
+            unsaved: typed != custom_now,
             footer: rsx! {
-                if has_reason {
+                Stack { gap: Space::Sm,
                     Button {
-                        label: "Clear",
-                        variant: ButtonVariant::Ghost,
-                        onclick: move |_| on_save.call(None),
+                        label: "Save",
+                        full_width: true,
+                        disabled: typed.is_empty() || typed == custom_now,
+                        onclick: move |_| on_save.call(Some(AbsenceReason::Custom(text()))),
                     }
-                }
-                Button {
-                    label: "Save",
-                    disabled: typed.is_empty() || typed == custom_now,
-                    onclick: move |_| on_save.call(Some(AbsenceReason::Custom(text()))),
+                    if has_reason {
+                        Button {
+                            label: "Remove the reason",
+                            variant: ButtonVariant::Ghost,
+                            full_width: true,
+                            onclick: move |_| on_save.call(None),
+                        }
+                    }
                 }
             },
             Stack { gap: Space::Md,
@@ -75,9 +80,6 @@ pub fn AbsenceReasonSheet(
                             on_save.call(Some(AbsenceReason::Custom(text())));
                         }
                     },
-                }
-                if let Some(r) = &current {
-                    Text { variant: TextVariant::Caption, "Saved: {reason_text(r)}" }
                 }
             }
         }

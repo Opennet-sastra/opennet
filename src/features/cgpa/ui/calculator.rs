@@ -1,5 +1,5 @@
-//! Running-semester SGPA calculator: rows, "add course", reset, result card
-//! (SGPA + projected CGPA) or a hint naming the rows missing credits/grades.
+//! Running-semester SGPA calculator: a result card (SGPA + projected CGPA)
+//! that stays in view above the rows, "add course" and reset, or a hint naming the rows missing credits/grades.
 
 use dioxus::prelude::*;
 
@@ -82,6 +82,22 @@ pub fn SgpaCalculator(state: CgpaState) -> Element {
     rsx! {
         Section { title: "SGPA calculator", caption: "Pick the grade you expect in each course.",
             Stack { gap: Space::Md,
+                // Stays in view while grades are picked further down.
+                if let CalcOutcome::Ready { sgpa, credits, projected_cgpa } = outcome {
+                    div { style: "position:sticky;top:0;z-index:1",
+                        Card { variant: CardVariant::Tinted,
+                            Stack { gap: Space::Xs,
+                                Grid { columns: 2, min_col_em: 5.0,
+                                    StatTile { value: format_gpa(sgpa, 2), label: "Expected SGPA", tone: Tone::Primary }
+                                    StatTile { value: format_gpa(projected_cgpa, 2), label: if credits_now > 0 { "Projected CGPA" } else { "CGPA" } }
+                                }
+                                Text { variant: TextVariant::Caption, "Over {credits} credits" }
+                            }
+                        }
+                    }
+                } else if let Some(m) = message.filter(|_| !current.is_empty()) {
+                    Banner { tone: Tone::Info, message: m }
+                }
                 if current.is_empty() {
                     EmptyState {
                         icon: IconName::Book,
@@ -124,19 +140,6 @@ pub fn SgpaCalculator(state: CgpaState) -> Element {
                             rows.with_mut(|v| v.iter_mut().for_each(|r| r.grade = None));
                         },
                     }
-                }
-                if let CalcOutcome::Ready { sgpa, credits, projected_cgpa } = outcome {
-                    Card { variant: CardVariant::Tinted,
-                        Stack { gap: Space::Md,
-                            Grid { columns: 2, min_col_em: 7.0,
-                                StatTile { value: format_gpa(sgpa, 2), label: "Expected SGPA", tone: Tone::Primary }
-                                StatTile { value: format_gpa(projected_cgpa, 2), label: if credits_now > 0 { "Projected CGPA" } else { "CGPA" } }
-                            }
-                            Text { variant: TextVariant::Caption, "Over {credits} credits" }
-                        }
-                    }
-                } else if let Some(m) = message {
-                    Banner { tone: Tone::Warning, message: m }
                 }
             }
         }

@@ -4,7 +4,7 @@ Thanks for helping. Bug reports, fixes and new screens are all welcome.
 
 ## Setup
 
-See [Building](README.md#building). Then:
+See [Building from source](README.md#building-from-source). Then:
 
 ```bash
 just check    # fmt, clippy -D warnings, tests: the same gate as CI

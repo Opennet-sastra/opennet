@@ -50,3 +50,6 @@ client_secret_*.json
 # Campus map data is private (Opennet-sastra/opennet-map); tools/fetch-map.sh puts it here
 assets/map/campus.geojson
 .map-data/
+
+# Local agent plans and notes
+.flow/

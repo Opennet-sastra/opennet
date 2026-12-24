@@ -114,12 +114,14 @@ pub fn SummaryCard(
                             }
                         }
                     } else {
-                        Button {
-                            icon: IconName::Pencil,
-                            aria_label: "Edit attendance target",
-                            variant: ButtonVariant::Ghost,
-                            size: ButtonSize::Sm,
-                            onclick: move |_| editing.set(true),
+                        // In the card's corner, level with the headline.
+                        div { style: "align-self:flex-start;flex:none;margin:calc(-1 * var(--space-md)) calc(-1 * var(--space-md)) 0 0",
+                            Button {
+                                icon: IconName::Pencil,
+                                aria_label: "Edit attendance target",
+                                variant: ButtonVariant::Ghost,
+                                onclick: move |_| editing.set(true),
+                            }
                         }
                     }
                 }

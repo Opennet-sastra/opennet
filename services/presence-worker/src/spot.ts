@@ -1,5 +1,5 @@
 // A grid spot packed into one 32-bit integer. Same layout as
-// services/presence/src/spot.rs and the app's presence_server.rs:
+// the app's presence_server.rs:
 //
 //   bit 31   30..28        27..16   15..4    3..0
 //       0    grid version  col      row      sub = dx * 3 + dy

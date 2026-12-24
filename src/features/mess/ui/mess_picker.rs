@@ -33,38 +33,54 @@ pub fn MessPickerSheet(
     };
     rsx! {
         Sheet { open, on_close, title: "Choose your mess",
-            Stack { gap: Space::Md,
-                Text { variant: TextVariant::Caption,
-                    "The card shows the current or next meal from this mess's menu."
-                }
-                Card { padded: false,
-                    for info in directory {
-                        {
-                            let id = info.id.clone();
-                            let is_selected = selected.as_ref() == Some(&info.id);
-                            rsx! {
-                                ListRow {
-                                    key: "{info.id.0}",
-                                    title: info.name.clone(),
-                                    value: if is_selected { Some("Selected".to_string()) } else { None },
-                                    onclick: move |_| {
-                                        state.choose_mess(Some(id.clone()));
-                                        on_close.call(());
-                                    },
-                                }
+            PickerView {
+                directory,
+                selected,
+                automatic: (has_portal || has_gender).then_some(auto_subtitle),
+                on_pick: move |mess: Option<MessId>| {
+                    state.choose_mess(mess);
+                    on_close.call(());
+                },
+            }
+        }
+    }
+}
+
+/// The messes, then "Automatic" when something can decide (`automatic` says
+/// what). `on_pick(None)` is automatic.
+#[component]
+pub(crate) fn PickerView(
+    directory: Vec<MessInfo>,
+    selected: Option<MessId>,
+    automatic: Option<&'static str>,
+    on_pick: EventHandler<Option<MessId>>,
+) -> Element {
+    rsx! {
+        Stack { gap: Space::Md,
+            Text { variant: TextVariant::Caption, "Home, the menu and the widget follow this mess." }
+            if directory.is_empty() {
+                Text { variant: TextVariant::Body, "The list of messes hasn't been downloaded yet. Connect to the internet and pull down on Home." }
+            }
+            Card { padded: false,
+                for info in directory {
+                    {
+                        let id = info.id.clone();
+                        rsx! {
+                            ListRow {
+                                key: "{info.id.0}",
+                                title: info.name.clone(),
+                                selected: selected.as_ref() == Some(&info.id),
+                                onclick: move |_| on_pick.call(Some(id.clone())),
                             }
                         }
                     }
-                    if has_portal || has_gender {
-                        ListRow {
-                            title: "Automatic",
-                            subtitle: auto_subtitle,
-                            value: if selected.is_none() { Some("Selected".to_string()) } else { None },
-                            onclick: move |_| {
-                                state.choose_mess(None);
-                                on_close.call(());
-                            },
-                        }
+                }
+                if let Some(subtitle) = automatic {
+                    ListRow {
+                        title: "Automatic",
+                        subtitle,
+                        selected: selected.is_none(),
+                        onclick: move |_| on_pick.call(None),
                     }
                 }
             }

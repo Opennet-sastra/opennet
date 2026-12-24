@@ -111,10 +111,10 @@ pub fn FriendDetail(store: FriendsStore, friend: Friend, on_back: EventHandler<(
                 Banner { tone: Tone::Danger, message: e }
             }
             if let Some(line) = together {
-                Card { variant: CardVariant::Tinted,
+                Card { variant: CardVariant::Main,
                     Stack { gap: Space::Xs,
-                        Text { variant: TextVariant::Label, "Free together today" }
-                        Text { variant: TextVariant::Body, "{line}" }
+                        Text { variant: TextVariant::Caption, "Free together today" }
+                        Text { variant: TextVariant::Heading, "{line}" }
                     }
                 }
             }

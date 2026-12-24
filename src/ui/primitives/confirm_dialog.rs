@@ -37,6 +37,7 @@ pub fn ConfirmDialog(
     rsx! {
         Sheet {
             open,
+            title,
             placement: SheetPlacement::Center,
             dismissible: dismissible && !busy,
             on_close: move |()| on_cancel.call(()),
@@ -56,10 +57,9 @@ pub fn ConfirmDialog(
                     onclick: move |_| on_confirm.call(()),
                 }
             },
-            div { class: "ui-dialog__title", "{title}" }
             div { class: "ui-dialog__message", "{message}" }
         }
     }
 }
 
-pub(crate) const CSS: &str = ".ui-dialog__title{font-size:var(--fs-lg);font-weight:600;margin-bottom:var(--space-sm)}.ui-dialog__message{color:var(--c-text-secondary)}";
+pub(crate) const CSS: &str = ".ui-dialog__message{color:var(--c-text-secondary)}";

@@ -95,9 +95,9 @@ pub async fn pay(amount: u32) -> Opened {
     }
 }
 
-/// Bottom sheet: why support matters, the amounts, and "Pay ₹50 with UPI".
+/// Bottom sheet: the amounts and "Pay ₹50 with UPI".
 /// - `open`, `on_close`.
-/// - `reason`: an optional first line (e.g. why the map paused).
+/// - `reason`: why support matters, when the screen behind doesn't say it.
 #[component]
 pub fn SupportSheet(open: bool, on_close: EventHandler<()>, reason: Option<String>) -> Element {
     let mut amount = use_signal(|| DEFAULT_AMOUNT);
@@ -146,9 +146,6 @@ pub fn SupportSheet(open: bool, on_close: EventHandler<()>, reason: Option<Strin
                 if let Some(r) = reason {
                     Text { variant: TextVariant::Body, "{r}" }
                 }
-                Text { variant: TextVariant::Body,
-                    "opennet is free, with no ads. Friends and the live map run on servers that cost money every month. Even ₹10 helps."
-                }
                 div { class: "upi-amounts", {chips} }
                 Text { variant: TextVariant::Caption,
                     "Opens GPay, PhonePe, Paytm or any UPI app with the amount filled in. You pay {UPI_ID} directly; no fees."
@@ -162,7 +159,7 @@ pub fn SupportSheet(open: bool, on_close: EventHandler<()>, reason: Option<Strin
     }
 }
 
-const CSS: &str = ".upi-amounts{display:flex;flex-wrap:wrap;gap:8px}";
+const CSS: &str = ".upi-amounts{display:flex;flex-wrap:wrap;gap:var(--space-sm)}";
 
 #[cfg(test)]
 mod tests {

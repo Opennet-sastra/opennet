@@ -8,7 +8,8 @@ use dioxus::prelude::*;
 use super::add_sheet::AddFriendSheet;
 use super::limit_card::LimitCard;
 use super::my_qr::{refresh_remote, MyQrSheet};
-use super::person::{spot_line, PersonSheet};
+use super::people::FriendRows;
+use super::person::PersonSheet;
 use super::setup::{SetupSheet, WhoAmI};
 use super::FriendsStore;
 use crate::features::account::state::use_account;
@@ -21,7 +22,7 @@ use crate::features::friends::limit;
 use crate::features::friends::qr;
 use crate::features::friends::remote;
 use crate::features::friends::scan::{scan, ScanResult};
-use crate::features::friends::state::{use_friends, Person};
+use crate::features::friends::state::use_friends;
 use crate::ui::layout::{use_toast, Route, Screen, TopBar};
 use crate::ui::theme::{Space, Tone};
 use crate::ui::{
@@ -49,15 +50,6 @@ enum Then {
     Scan,
     MyQr,
     Nothing,
-}
-
-/// "Map · Timetable", "Timetable", "Map".
-fn halves(p: &Person) -> &'static str {
-    match (p.account.is_some(), p.timetable.is_some()) {
-        (true, true) => "Map · Timetable",
-        (true, false) => "Map",
-        _ => "Timetable",
-    }
 }
 
 /// Friends on the MongoDB service (dev builds with a presence server URL),
@@ -254,6 +246,28 @@ fn SupabaseFriendsScreen() -> Element {
         Screen {
             header: rsx! { TopBar { title: "Friends", back: true } },
             Stack { gap: Space::Lg,
+                if !signed_in {
+                    Banner {
+                        tone: Tone::Info,
+                        message: "Sign in with Google to see friends on the map. Timetable friends work without it.",
+                        action_label: "Account",
+                        on_action: move |()| { navigator().push(Route::Account {}); },
+                    }
+                }
+                if let Some(e) = store.remote_error.read().clone() {
+                    Text { variant: TextVariant::Caption, tone: Tone::Warning, "{e}" }
+                }
+                if let Some(e) = store.error.read().clone() {
+                    Banner { tone: Tone::Danger, message: e }
+                }
+
+                FriendRows {
+                    people: people.clone(),
+                    now,
+                    empty: "No friends yet. Scan a friend's QR, or show them yours.",
+                    onopen: move |key: String| open.set(Some(Open::Person(key))),
+                }
+
                 if at_limit {
                     LimitCard {}
                     WhoAmI {
@@ -296,22 +310,6 @@ fn SupabaseFriendsScreen() -> Element {
                         }
                     }
                 }
-
-                if !signed_in {
-                    Banner {
-                        tone: Tone::Info,
-                        message: "Sign in with Google to see friends on the map. Timetable friends work without it.",
-                        action_label: "Account",
-                        on_action: move |()| { navigator().push(Route::Account {}); },
-                    }
-                }
-                if let Some(e) = store.remote_error.read().clone() {
-                    Text { variant: TextVariant::Caption, tone: Tone::Warning, "{e}" }
-                }
-                if let Some(e) = store.error.read().clone() {
-                    Banner { tone: Tone::Danger, message: e }
-                }
-
                 Section { title: "Other ways to add",
                     Card { padded: false,
                         if signed_in {
@@ -319,6 +317,7 @@ fn SupabaseFriendsScreen() -> Element {
                                 title: "Enter a friend's code",
                                 subtitle: "For friends who aren't nearby (map only)",
                                 leading: IconName::Pencil,
+                                plain: true,
                                 disabled: at_limit,
                                 onclick: move |_| open.set(Some(Open::Code)),
                             }
@@ -327,6 +326,7 @@ fn SupabaseFriendsScreen() -> Element {
                             title: "Reg no and date of birth",
                             subtitle: "Their timetable only, no account needed",
                             leading: IconName::Clock,
+                            plain: true,
                             disabled: at_limit,
                             onclick: move |_| open.set(Some(Open::RegDob)),
                         }
@@ -350,37 +350,6 @@ fn SupabaseFriendsScreen() -> Element {
                                     onchange: set_ghost,
                                 }
                             },
-                        }
-                    }
-                }
-
-                Section { title: limit::section_title(people.len()),
-                    if people.is_empty() {
-                        Text { variant: TextVariant::Caption, muted: true,
-                            "No friends yet. Scan a friend's QR, or show them yours."
-                        }
-                    } else {
-                        Card { padded: false,
-                            for p in people.iter().cloned() {
-                                {
-                                    let subtitle = match &p.account {
-                                        Some(a) => spot_line(a, now),
-                                        None => "Timetable only".to_owned(),
-                                    };
-                                    let key = p.key.clone();
-                                    rsx! {
-                                        ListRow {
-                                            key: "{p.key}",
-                                            title: p.name.clone(),
-                                            subtitle,
-                                            initial: presence::initial(&p.name),
-                                            value: halves(&p).to_owned(),
-                                            chevron: true,
-                                            onclick: move |_| open.set(Some(Open::Person(key.clone()))),
-                                        }
-                                    }
-                                }
-                            }
                         }
                     }
                 }
@@ -469,6 +438,7 @@ fn CodeSheet(store: FriendsStore, on_close: EventHandler<()>) -> Element {
             on_close,
             title: "Enter a code",
             dismissible: !busy(),
+            unsaved: !input.read().trim().is_empty(),
             footer: rsx! {
                 Button {
                     label: "Add friend",

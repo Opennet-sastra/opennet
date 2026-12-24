@@ -54,20 +54,19 @@ pub fn caption(p: &SemesterProgress) -> Option<String> {
     })
 }
 
-/// Plain progress bar for the semester. No exam or event dates on the
+/// Plain progress bar for the semester; before it starts, only the line that
+/// says when it does. No exam or event dates on the
 /// attendance screen: those live in the exam schedule and academic calendar.
 #[component]
 pub fn SemesterProgressBar(progress: SemesterProgress) -> Element {
     let percent = (progress.fraction * 100.0).round();
-    let heading = if progress.started {
-        format!("Semester {percent}% done")
-    } else {
-        "Semester not started".to_string()
-    };
+    let heading = format!("Semester {percent}% done");
     rsx! {
         Stack { gap: Space::Sm,
-            Text { variant: TextVariant::Caption, "{heading}" }
-            ProgressBar { value: progress.fraction * 100.0, tone: Tone::Neutral, label: heading.clone() }
+            if progress.started {
+                Text { variant: TextVariant::Caption, "{heading}" }
+                ProgressBar { value: progress.fraction * 100.0, tone: Tone::Neutral, label: heading.clone() }
+            }
             if let Some(line) = caption(&progress) {
                 Text { variant: TextVariant::Caption, "{line}" }
             }

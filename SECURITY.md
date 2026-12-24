@@ -1,7 +1,7 @@
 # Security policy
 
 opennet handles student portal credentials and, for the optional friends
-feature, a Google account and campus location (as a zone id). Please report
+feature, a Google account and campus location (as a 30 m grid spot, not coordinates). Please report
 security problems privately.
 
 ## Reporting a vulnerability
@@ -21,6 +21,7 @@ report there if you are sure, here if you are not.
 
 - The app in this repository (Android, Windows, Linux, macOS builds).
 - The Supabase schema, RLS policies and RPCs in `supabase/`.
+- The friends and presence Worker in `services/presence-worker/`.
 
 The Supabase anon key and Google OAuth web client id in `.cargo/config.toml`
 are public by design; access is enforced by row level security.

@@ -10,7 +10,7 @@ use dioxus::prelude::*;
 use super::super::theme_draft::{effective_font, groups, rail, scheme_for, step, Draft};
 use super::theme_preview::{self, ThemePreview};
 use crate::ui::layout::use_toast;
-use crate::ui::primitives::{Banner, Button, Card, Chip, Icon, IconName, Text, TextVariant};
+use crate::ui::primitives::{Banner, Button, Chip, Icon, IconName, Section};
 use crate::ui::theme::{use_theme, Appearance, Font, Scheme, ThemeMode, Tone};
 use crate::ui::ThemeModePicker;
 
@@ -104,6 +104,9 @@ pub fn ThemeGallery() -> Element {
             }
         }
     };
+    // In view while there is something to apply; otherwise it waits at the end
+    // of the page instead of covering the controls.
+    let sticky = changed || message.is_some();
     rsx! {
         style { "{theme_preview::CSS}" }
         style { "{CSS}" }
@@ -125,15 +128,14 @@ pub fn ThemeGallery() -> Element {
                     }
                 },
             }
-            Card {
+            Section { title: "Light or dark",
                 ThemeModePicker {
                     on_error: move |e: String| {
                         toast.show(format!("Couldn't save the mode: {e}"), Tone::Danger);
                     },
                 }
             }
-            div { class: "ui-themes__fonts",
-                Text { variant: TextVariant::Label, "Typeface" }
+            Section { title: "Typeface",
                 div {
                     class: "ui-themes__chips",
                     role: "group",
@@ -151,7 +153,7 @@ pub fn ThemeGallery() -> Element {
                     }
                 }
             }
-            div { class: "ui-themes__apply",
+            div { class: if sticky { "ui-themes__apply ui-themes__apply--on" } else { "ui-themes__apply" },
                 if let Some(text) = message {
                     Banner {
                         tone: Tone::Danger,
@@ -272,7 +274,7 @@ fn ThemeCard(
 /// card's own theme inside it. Sizes are fixed so nothing shifts on a pick.
 pub(crate) const CSS: &str = "\
 .ui-themes{display:flex;flex-direction:column;gap:var(--space-md);padding-bottom:var(--space-md)}\
-.ui-themes__chips{display:flex;gap:var(--space-sm);overflow-x:auto;scrollbar-width:none;margin:0 calc(-1*var(--space-lg));padding:var(--space-xs) var(--space-lg)}\
+.ui-themes__chips{display:flex;gap:var(--space-sm);overflow-x:auto;scrollbar-width:none;margin:0 calc(-1*var(--space-lg));padding:var(--space-sm) var(--space-lg)}\
 .ui-themes__chips::-webkit-scrollbar{display:none}\
 .ui-themes__rail{display:flex;gap:var(--space-sm);overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0 calc(-1*var(--space-lg));padding:var(--space-sm) var(--space-lg);scroll-padding-inline:var(--space-lg)}\
 .ui-themes__rail::-webkit-scrollbar{display:none}\
@@ -290,8 +292,8 @@ pub(crate) const CSS: &str = "\
 .ui-themes__name{margin:0;font-size:var(--fs-lg);font-weight:700;line-height:1.25;color:var(--c-text)}\
 .ui-themes__mood{margin:0;font-size:var(--fs-md,16px);color:var(--c-text);line-height:1.35;min-height:1.35em}\
 .ui-themes__font{margin:0;font-size:var(--fs-sm);color:var(--c-text-secondary)}\
-.ui-themes__fonts{display:flex;flex-direction:column;gap:var(--space-xs)}\
-.ui-themes__apply{position:sticky;bottom:0;z-index:1;display:flex;flex-direction:column;gap:var(--space-sm);margin:0 calc(-1*var(--space-lg));padding:var(--space-md) var(--space-lg) var(--space-sm);background:linear-gradient(to bottom,transparent,var(--c-bg) 24%)}\
+.ui-themes__apply--on{position:sticky;bottom:0;z-index:1}\
+.ui-themes__apply{display:flex;flex-direction:column;gap:var(--space-sm);margin:0 calc(-1*var(--space-lg));padding:var(--space-md) var(--space-lg) var(--space-sm);background:linear-gradient(to bottom,transparent,var(--c-bg) 24%)}\
 @media (prefers-reduced-motion:no-preference){.ui-themes__slot--on{transition:outline-color 160ms ease}}";
 
 #[cfg(test)]

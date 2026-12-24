@@ -67,7 +67,7 @@ repo.
 | | Official (`Opennet-sastra/opennet`) | Dev (any fork) |
 |---|---|---|
 | Package | `io.github.opennet_sastra.opennet` | same + `.dev` (installs next to it) |
-| Settings → Developer tools, map simulator, live map URL | hidden | shown |
+| More → Developer tools, map simulator, live map URL | hidden | shown |
 | Update check | this repo's releases | the public repo in the `DEV_RELEASES_REPO` variable; none if unset |
 
 A private dev repo's releases can't be read by the app (no token ships in
@@ -127,6 +127,10 @@ gh variable set SUPABASE_ANON_KEY --repo Opennet-sastra/opennet --body '<anon ke
 For local builds, export the same two variables in your shell before
 `just run` or `just apk`. Without them the app still builds, and the
 calendar and mess screens report that Supabase is not configured.
+
+Friends and the map's live part use the Cloudflare Worker. Its URL is built in
+from the optional repository variable `PRESENCE_URL`; unset, the release uses the
+production Worker (`services/presence-worker/README.md`).
 
 ## Campus map (one-time setup)
 

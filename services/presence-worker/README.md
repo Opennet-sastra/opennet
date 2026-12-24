@@ -1,10 +1,11 @@
 # opennet friends service on Cloudflare Workers
 
 Friends, friend requests and campus spots for dev builds of opennet, on
-MongoDB. The app uses it when Settings → Developer tools → Presence server URL
-is set (or built in); otherwise everything stays on Supabase as in the
-official app. Supabase still does Google sign-in: this service checks its
-access tokens.
+MongoDB. Release builds have its URL built in (the Release workflow's
+`PRESENCE_URL` variable, else the production Worker); dev builds can change or
+turn it off under More → Developer tools → Presence server URL. Supabase still
+does Google sign-in: this service checks its access tokens. A person can have
+at most 5 friends (`MAX_FRIENDS`).
 
 **Students only.** Every call needs a token whose email is
 `<register number>@sastra.ac.in` (6–12 digits). Faculty addresses (names) and
@@ -82,10 +83,6 @@ requests, so each one would open a new TCP + TLS connection to Atlas
 evicted after about 1–2 minutes without requests; the next request then
 reconnects once.
 
-The Rust server in [`../presence`](../presence) has only the earlier
-presence-only API (spots, client-sent viewers). The app's MongoDB mode needs
-this Worker.
-
 ## Quiet hours
 
 Friends' places are off from **21:00 to 07:00 IST** (`QUIET_HOURS: "21-7"` in
@@ -132,8 +129,7 @@ use all of it on one day, Cloudflare's 100,000 runs out first.
 Over 100,000 requests a day, Cloudflare answers with error 1027 until 00:00
 UTC (05:30 IST), and the map shows friends as unavailable.
 
-With the load model in `../presence/README.md` (a heavy user ≈ 200 calls a
-day), that is **about 500 heavy users a day**, or about 3,000 with ~30 calls a
+Assuming a heavy user makes about 200 calls a day, that is **about 500 heavy users a day**, or about 3,000 with ~30 calls a
 day each. Atlas M0 carries about 5,000. Levers: poll less often while the map
 is idle, or the Workers Paid plan ($5/month, 10 million requests).
 

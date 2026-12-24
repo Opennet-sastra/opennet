@@ -24,6 +24,18 @@ pub fn first_name(full: &str) -> Option<String> {
     )
 }
 
+/// How old the shown attendance is; `None` before the first sync.
+pub fn synced_line(last_success: Option<i64>, now: i64) -> Option<String> {
+    let sync = last_success.filter(|t| *t > 0)?;
+    Some(match now.saturating_sub(sync) / 60 {
+        ..=0 => "Updated just now".to_owned(),
+        m @ 1..=59 => format!("Updated {m} min ago"),
+        m @ 60..=1439 => format!("Updated {} h ago", m / 60),
+        m @ 1440..=2879 => "Updated 1 day ago".to_owned(),
+        m => format!("Updated {} days ago", m / 1440),
+    })
+}
+
 /// Latest published CGPA ("8.42"); `None` before any result is stored.
 pub fn latest_cgpa(results: &[SemesterResultView]) -> Option<String> {
     results
@@ -107,12 +119,17 @@ pub fn day_type(order: &DayOrder, has_classes: bool) -> &'static str {
 /// "5 classes" / "Follows Mon's order" (a swapped day), "Holiday" / "Pongal",
 /// "Exam day" / "CIA II", "Sunday".
 pub fn today_tile(order: &DayOrder, weekday: Weekday, classes: usize) -> (String, Option<String>) {
-    let named = |n: &String| (!n.trim().is_empty()).then(|| n.trim().to_string());
+    // The calendar often names a day just "No classes": say it once.
+    let named = |value: &str, n: &str| {
+        let n = n.trim();
+        let hint = (!n.is_empty() && !n.eq_ignore_ascii_case(value)).then(|| n.to_string());
+        (value.to_string(), hint)
+    };
     match order {
         DayOrder::NoClasses(NoClassReason::Sunday) => ("Sunday".into(), None),
-        DayOrder::NoClasses(NoClassReason::Holiday(n)) => ("Holiday".into(), named(n)),
-        DayOrder::NoClasses(NoClassReason::Exams(n)) => ("Exam day".into(), named(n)),
-        DayOrder::NoClasses(NoClassReason::Event(n)) => ("No classes".into(), named(n)),
+        DayOrder::NoClasses(NoClassReason::Holiday(n)) => named("Holiday", n),
+        DayOrder::NoClasses(NoClassReason::Exams(n)) => named("Exam day", n),
+        DayOrder::NoClasses(NoClassReason::Event(n)) => named("No classes", n),
         DayOrder::Follows(_) | DayOrder::Unknown => {
             let value = match classes {
                 0 => "No classes".to_string(),
@@ -368,6 +385,13 @@ mod tests {
     }
 
     #[test]
+    fn today_tile_says_no_classes_once() {
+        let order = DayOrder::NoClasses(NoClassReason::Event(" No Classes ".into()));
+        let tile = today_tile(&order, Weekday::Thu, 0);
+        assert_eq!(tile, ("No classes".to_string(), None));
+    }
+
+    #[test]
     fn today_tile_names_the_day() {
         use NoClassReason::{Event, Exams, Holiday, Sunday};
         let tile = |order, wd, n| today_tile(&order, wd, n);
@@ -435,6 +459,19 @@ mod tests {
     fn first_name_title_cases() {
         assert_eq!(first_name("PUNITH KUMAR").as_deref(), Some("Punith"));
         assert_eq!(first_name("  "), None);
+    }
+
+    #[test]
+    fn synced_line_gives_the_age_once_there_is_one() {
+        assert_eq!(synced_line(None, 100), None);
+        assert_eq!(synced_line(Some(0), 100), None);
+        let at = |now: i64| synced_line(Some(1_000), 1_000 + now).unwrap_or_default();
+        assert_eq!(at(-50), "Updated just now");
+        assert_eq!(at(59), "Updated just now");
+        assert_eq!(at(300), "Updated 5 min ago");
+        assert_eq!(at(7_200), "Updated 2 h ago");
+        assert_eq!(at(90_000), "Updated 1 day ago");
+        assert_eq!(at(200_000), "Updated 2 days ago");
     }
 
     #[test]

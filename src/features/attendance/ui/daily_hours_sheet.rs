@@ -30,6 +30,7 @@ pub fn DailyHoursSheet(
             open: true,
             on_close,
             title: "Hours per day",
+            unsaved: current != hours,
             footer: rsx! {
                 Stack { gap: Space::Sm,
                     Button {

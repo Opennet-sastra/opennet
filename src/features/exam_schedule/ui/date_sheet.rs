@@ -12,8 +12,8 @@ use crate::features::exam_schedule::state::{set_date, use_exam_schedule};
 use crate::ui::layout::use_toast;
 use crate::ui::theme::Space;
 use crate::ui::{
-    Button, ButtonVariant, ChipOption, ChipRow, FieldKind, Sheet, Stack, Text, TextField,
-    TextVariant, Tone,
+    Button, ButtonVariant, ChipOption, ChipRow, ConfirmDialog, FieldKind, Sheet, Stack, Text,
+    TextField, TextVariant, Tone,
 };
 
 const FN: &str = "fn";
@@ -37,12 +37,15 @@ fn DateForm(exam: Exam) -> Element {
     let toast = use_toast();
     let today = (state.today)();
     let stored = custom::lookup(&state.custom.peek(), &exam.key, today).cloned();
-    let mut date = use_signal(|| stored.as_ref().map(|s| s.date.clone()).unwrap_or_default());
-    let mut session = use_signal(|| match stored.as_ref().and_then(|s| s.session) {
+    let had_date = stored.as_ref().map(|s| s.date.clone()).unwrap_or_default();
+    let had_session = match stored.as_ref().and_then(|s| s.session) {
         Some(SetSession::Forenoon) => FN,
         Some(SetSession::Afternoon) => AN,
         None => UNKNOWN,
-    });
+    };
+    let mut date = use_signal(|| had_date.clone());
+    let mut session = use_signal(|| had_session);
+    let mut removing = use_signal(|| false);
     let mut error = use_signal(|| None::<String>);
     let mut editing = state.editing;
     let close = move |()| editing.set(None);
@@ -75,9 +78,15 @@ fn DateForm(exam: Exam) -> Element {
     };
     let remove = {
         let exam = exam.clone();
-        move |_| match set_date(state, &exam, None) {
-            Ok(()) => editing.set(None),
-            Err(e) => error.set(Some(e)),
+        move |()| {
+            removing.set(false);
+            match set_date(state, &exam, None) {
+                Ok(()) => {
+                    toast.show("Exam date removed", Tone::Success);
+                    editing.set(None);
+                }
+                Err(e) => error.set(Some(e)),
+            }
         }
     };
 
@@ -104,6 +113,7 @@ fn DateForm(exam: Exam) -> Element {
             open: true,
             on_close: close,
             title: "Set exam date",
+            unsaved: date() != had_date || session() != had_session,
             footer: rsx! {
                 Stack { gap: Space::Sm,
                     Button { label: "Save", full_width: true, onclick: save }
@@ -112,7 +122,7 @@ fn DateForm(exam: Exam) -> Element {
                             label: "Remove date",
                             variant: ButtonVariant::Ghost,
                             full_width: true,
-                            onclick: remove,
+                            onclick: move |_| removing.set(true),
                         }
                     }
                 }
@@ -153,6 +163,15 @@ fn DateForm(exam: Exam) -> Element {
                     }
                 }
             }
+        }
+        ConfirmDialog {
+            open: removing(),
+            title: "Remove this date?",
+            message: "{exam.course_name} goes back to having no date, and its reminder is cancelled.",
+            confirm_label: "Remove",
+            destructive: true,
+            on_confirm: remove,
+            on_cancel: move |()| removing.set(false),
         }
     }
 }

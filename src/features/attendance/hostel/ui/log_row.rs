@@ -2,7 +2,7 @@
 
 use dioxus::prelude::*;
 
-use crate::features::attendance::hostel::logic::{format_time_12h, month_short};
+use crate::features::attendance::hostel::logic::{format_time_12h, short_date};
 use crate::features::attendance::hostel::model::{HostelLogEntry, HostelStatus};
 use crate::ui::primitives::ListRow;
 use crate::ui::theme::Tone;
@@ -22,15 +22,10 @@ pub fn status_label(entry: &HostelLogEntry) -> (String, Tone) {
 #[component]
 pub fn HostelLogRow(entry: HostelLogEntry) -> Element {
     let (label, tone) = status_label(&entry);
-    let title = format!("{:02} {}", entry.date.day, month_short(entry.date.month));
-    let subtitle = if entry.log_time.is_empty() {
-        "—".to_string()
-    } else {
-        format_time_12h(&entry.log_time)
-    };
+    let subtitle = (!entry.log_time.is_empty()).then(|| format_time_12h(&entry.log_time));
     rsx! {
         ListRow {
-            title,
+            title: short_date(entry.date),
             subtitle,
             value: label,
             status_tone: tone,

@@ -58,37 +58,12 @@ pub fn CampusCheck() -> Element {
             ListRow {
                 title: "Couldn't check",
                 subtitle: message,
+                value: "Unknown",
                 status_tone: Tone::Warning,
                 leading: IconName::Alert,
             }
         },
-        Some(Ok(r)) => rsx! {
-            ListRow {
-                title: r.summary.clone(),
-                status_tone: tone(r.level),
-                leading: IconName::Map,
-            }
-            for c in r.checks.iter().cloned() {
-                if let Some(action) = c.action {
-                    ListRow {
-                        key: "{c.title}",
-                        title: c.title.clone(),
-                        subtitle: c.detail.clone(),
-                        status_tone: tone(c.level),
-                        value: action.label(),
-                        chevron: true,
-                        onclick: move |_| act(action),
-                    }
-                } else {
-                    ListRow {
-                        key: "{c.title}",
-                        title: c.title.clone(),
-                        subtitle: c.detail.clone(),
-                        status_tone: tone(c.level),
-                    }
-                }
-            }
-        },
+        Some(Ok(r)) => rsx! { ReportRows { report: r, on_action: move |a| act(a) } },
     };
     rsx! {
         {body}
@@ -98,5 +73,56 @@ pub fn CampusCheck() -> Element {
             chevron: false,
             onclick: move |_| load(),
         }
+    }
+}
+
+/// The verdict, then each check: what it found in words and colour, or the
+/// button that fixes it.
+#[component]
+pub(crate) fn ReportRows(report: Report, on_action: EventHandler<Action>) -> Element {
+    let fine = matches!(report.level, Level::Ok | Level::Info);
+    rsx! {
+        ListRow {
+            title: "Campus sharing",
+            subtitle: (!fine).then(|| report.summary.clone()),
+            value: match report.level {
+                Level::Ok | Level::Info => "Working",
+                Level::Warn => "Has warnings",
+                Level::Fail => "Not working",
+            },
+            status_tone: if fine { Tone::Success } else { tone(report.level) },
+            leading: if fine { IconName::Check } else { IconName::Alert },
+        }
+        for c in report.checks {
+            if let Some(action) = c.action {
+                ListRow {
+                    key: "{c.title}",
+                    title: c.title.clone(),
+                    subtitle: c.detail.clone(),
+                    status_tone: tone(c.level),
+                    value: action.label(),
+                    chevron: true,
+                    onclick: move |_| on_action.call(action),
+                }
+            } else {
+                ListRow {
+                    key: "{c.title}",
+                    title: c.title.clone(),
+                    subtitle: c.detail.clone(),
+                    status_tone: tone(c.level),
+                    value: word(c.level),
+                }
+            }
+        }
+    }
+}
+
+/// The result of one check that has no button.
+fn word(level: Level) -> &'static str {
+    match level {
+        Level::Ok => "OK",
+        Level::Info => "Note",
+        Level::Warn => "Warning",
+        Level::Fail => "Problem",
     }
 }

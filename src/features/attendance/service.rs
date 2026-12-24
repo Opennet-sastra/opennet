@@ -81,6 +81,7 @@ pub fn save_target(target: Target) {
     if let Err(e) = result {
         log::warn!("attendance: could not save target: {e}");
     }
+    crate::background::refresh_widgets(false);
 }
 
 const VIEW_FILE: &str = "attendance-view";

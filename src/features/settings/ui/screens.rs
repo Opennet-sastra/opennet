@@ -49,7 +49,7 @@ pub fn NotificationsScreen() -> Element {
     rsx! {
         Screen {
             header: rsx! { TopBar { title: "Notifications", back: true } },
-            NotificationsSection { spec: section(SectionId::Notifications), state }
+            NotificationsSection { state }
         }
     }
 }

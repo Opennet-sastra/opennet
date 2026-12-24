@@ -8,7 +8,6 @@ use super::balance_card::BalanceCard;
 use super::banners::{FeeBanners, FeeReminderBanner};
 use super::dom_id;
 use super::due_list::DueList;
-use super::receipt_filter::ReceiptFilter;
 use super::receipt_list::ReceiptList;
 use crate::features::fees::change::FeeFocus;
 use crate::features::fees::service::FeeError;
@@ -39,7 +38,7 @@ fn error_copy(e: &FeeError) -> (&'static str, &'static str) {
 }
 
 /// Layout: Screen { TopBar("Fees", back) -> PullRefresh -> FeeBanners ->
-/// BalanceCard -> DueList -> ReceiptFilter -> ReceiptList }.
+/// BalanceCard -> DueList -> ReceiptList }.
 /// On mount: scrolls to `state.focus` if set, then clears it.
 /// On leave: `state::mark_viewed`.
 /// States: Loading (Skeleton cards), Ready, Ready+refreshing (spinner in
@@ -90,7 +89,6 @@ pub fn FeesScreen() -> Element {
                 FeeBanners {}
                 BalanceCard {}
                 DueList {}
-                ReceiptFilter {}
                 ReceiptList {}
             }
         }

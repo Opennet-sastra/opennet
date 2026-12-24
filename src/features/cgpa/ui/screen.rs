@@ -141,9 +141,9 @@ fn CgpaContent(portal: Portal) -> Element {
 /// Label of the Home-visibility toggle for the current state.
 fn hide_label(hidden: bool) -> &'static str {
     if hidden {
-        "Show on Home"
+        "Show CGPA on Home"
     } else {
-        "Hide on Home"
+        "Hide CGPA on Home"
     }
 }
 
@@ -245,8 +245,8 @@ mod tests {
 
     #[test]
     fn hide_toggle_label_names_the_next_action() {
-        assert_eq!(hide_label(false), "Hide on Home");
-        assert_eq!(hide_label(true), "Show on Home");
+        assert_eq!(hide_label(false), "Hide CGPA on Home");
+        assert_eq!(hide_label(true), "Show CGPA on Home");
     }
 
     #[test]

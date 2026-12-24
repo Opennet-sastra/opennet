@@ -1,18 +1,16 @@
-//! Vertical list of semesters (SGPA, credits, grade pills); tap opens `SemesterSheet`.
+//! Vertical list of semesters (SGPA, credits, grade counts); tap opens `SemesterSheet`.
 
 use dioxus::prelude::*;
 
-use super::{grade_tone, plural};
+use super::{grade_text_tone, plural};
 use crate::features::cgpa::logic::attempts::format_exam_month;
 use crate::features::cgpa::logic::attempts::latest_per_course;
-use crate::features::cgpa::logic::distribution::semester_pills;
+use crate::features::cgpa::logic::distribution::semester_grades;
 use crate::features::cgpa::logic::gpa::format_gpa;
 use crate::features::cgpa::logic::grade::label;
 use crate::features::cgpa::model::SemesterResult;
-use crate::ui::primitives::{Badge, Card, ListRow, Text, TextVariant};
-
-/// Most grade pills shown on one row.
-const MAX_PILLS: usize = 4;
+use crate::ui::primitives::{Card, ListRow, Text, TextVariant};
+use crate::ui::theme::Tone;
 
 /// "May 2026 · 24 credits": the latest exam session of the semester and its counted credits.
 pub(super) fn subtitle(s: &SemesterResult) -> String {
@@ -41,10 +39,9 @@ pub fn SemesterTimeline(semesters: Vec<SemesterResult>, on_open: EventHandler<u3
             for s in rows {
                 {
                     let number = s.semester;
-                    let pills: Vec<(String, crate::ui::theme::Tone)> = semester_pills(&latest_per_course(&s.attempts))
+                    let grades: Vec<(String, Tone)> = semester_grades(&latest_per_course(&s.attempts))
                         .into_iter()
-                        .take(MAX_PILLS)
-                        .map(|(g, n)| (format!("{} {n}", label(&g)), grade_tone(&g)))
+                        .map(|(g, n)| (format!("{n} × {}", label(&g)), grade_text_tone(&g)))
                         .collect();
                     let sgpa = s.sgpa().map_or_else(|| "–".to_owned(), |v| format_gpa(v, 2));
                     rsx! {
@@ -58,8 +55,14 @@ pub fn SemesterTimeline(semesters: Vec<SemesterResult>, on_open: EventHandler<u3
                                 Text { variant: TextVariant::Heading, "{sgpa}" }
                             },
                             below: rsx! {
-                                for (text , tone) in pills {
-                                    Badge { key: "{text}", label: text.clone(), tone }
+                                for (text , tone) in grades {
+                                    Text { key: "{text}", variant: TextVariant::Caption, tone,
+                                        if tone == Tone::Danger {
+                                            strong { "{text}" }
+                                        } else {
+                                            "{text}"
+                                        }
+                                    }
                                 }
                             },
                             onclick: move |_| on_open.call(number),

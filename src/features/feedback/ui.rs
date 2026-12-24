@@ -63,10 +63,10 @@ pub fn FeedbackScreen() -> Element {
         rsx! {
             Stack { gap: Space::Lg,
                 Text { variant: TextVariant::Body,
-                    "Something broken, or an idea? Your report becomes a public issue on opennet's GitHub page, so everyone can see it and follow the fix. You don't need a GitHub account."
+                    "Your report becomes a public issue on opennet's GitHub page, where you can follow the fix. You don't need a GitHub account."
                 }
                 Stack { gap: Space::Xs,
-                    Text { "What is it?" }
+                    span { class: "ui-field__label", "What is it?" }
                     div { class: "ui-segmented", role: "radiogroup", "aria-label": "What is it?",
                         for k in Kind::ALL {
                             button {
@@ -115,7 +115,7 @@ pub fn FeedbackScreen() -> Element {
                     }
                 }
                 TextField {
-                    label: "How can we reach you? (optional, kept private)",
+                    label: "Contact (optional, kept private)",
                     placeholder: "Email or Instagram, if you'd like a reply",
                     value: contact(),
                     error: errors().contact.map(str::to_owned),
@@ -130,7 +130,6 @@ pub fn FeedbackScreen() -> Element {
                 }
                 Button {
                     label: if busy() { "Sending…" } else { "Send" },
-                    icon: IconName::Check,
                     full_width: true,
                     loading: busy(),
                     onclick: send,

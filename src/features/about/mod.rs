@@ -10,7 +10,9 @@ use crate::core::supabase::{http, SupabaseConfig};
 use crate::features::app_update::RELEASE_MONTHS;
 use crate::ui::layout::{Screen, TopBar};
 use crate::ui::theme::Space;
-use crate::ui::{Button, ButtonVariant, Card, Icon, IconName, Section, Stack, Text, TextVariant};
+use crate::ui::{
+    Button, ButtonVariant, Card, CardVariant, IconName, ListRow, Section, Stack, Text, TextVariant,
+};
 
 /// The official website, opened by the button at the bottom.
 pub const WEBSITE_URL: &str = "https://opennet.punith.tech";
@@ -23,13 +25,13 @@ const TAGLINE: &str = "Your SASTRA portal in one fast app. Free, open source, ma
 /// One promise: a short headline and one line under it. Kept short on
 /// purpose: students skim, so each point must read in a glance.
 #[derive(PartialEq)]
-struct Fact {
+pub(crate) struct Fact {
     icon: IconName,
     title: &'static str,
     line: &'static str,
 }
 
-const PROMISES: &[Fact] = &[
+pub(crate) const PROMISES: &[Fact] = &[
     Fact {
         icon: IconName::Check,
         title: "Your marks stay on your phone",
@@ -174,7 +176,7 @@ pub fn AboutScreen() -> Element {
         Screen {
             header: rsx! { TopBar { title: "About opennet", back: true } },
             Stack { gap: Space::Md,
-                Card {
+                Card { variant: CardVariant::Main,
                     Stack { gap: Space::Sm,
                         Text { variant: TextVariant::Title, "opennet" }
                         Text { variant: TextVariant::Body, "{TAGLINE}" }
@@ -188,11 +190,13 @@ pub fn AboutScreen() -> Element {
                 }
                 Facts { title: "Our promises", facts: PROMISES }
                 Facts { title: "What's inside", facts: WHATS_IN }
-                Card {
-                    Stack { gap: Space::Sm,
-                        Text { variant: TextVariant::Body, "{RELEASE_MONTHS}" }
-                        Text { variant: TextVariant::Body, "{NEXT}" }
-                        Text { variant: TextVariant::Caption, muted: true, "{HELP}" }
+                Section { title: "What's next",
+                    Card {
+                        Stack { gap: Space::Sm,
+                            Text { variant: TextVariant::Body, "{RELEASE_MONTHS}" }
+                            Text { variant: TextVariant::Body, "{NEXT}" }
+                            Text { variant: TextVariant::Caption, muted: true, "{HELP}" }
+                        }
                     }
                 }
                 Stack { gap: Space::Sm,
@@ -225,27 +229,19 @@ pub fn AboutScreen() -> Element {
     }
 }
 
-/// A titled card of facts: icon, bold headline, one muted line.
+/// A titled card of facts: icon, headline, one line under it.
 #[component]
-fn Facts(title: String, facts: &'static [Fact]) -> Element {
+pub(crate) fn Facts(title: String, facts: &'static [Fact]) -> Element {
     rsx! {
         Section { title,
-            Card {
-                Stack { gap: Space::Md,
-                    for fact in facts.iter() {
-                        div {
-                            key: "{fact.title}",
-                            style: "display:flex;gap:12px;align-items:flex-start",
-                            span { style: "flex:none;color:var(--c-primary);margin-top:2px",
-                                Icon { name: fact.icon, size: 20 }
-                            }
-                            div { style: "display:flex;flex-direction:column;gap:2px;min-width:0",
-                                span { style: "font-weight:600",
-                                    Text { variant: TextVariant::Body, "{fact.title}" }
-                                }
-                                Text { variant: TextVariant::Caption, muted: true, "{fact.line}" }
-                            }
-                        }
+            Card { padded: false,
+                for fact in facts.iter() {
+                    ListRow {
+                        key: "{fact.title}",
+                        title: fact.title,
+                        subtitle: fact.line,
+                        leading: fact.icon,
+                        plain: true,
                     }
                 }
             }

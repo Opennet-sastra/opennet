@@ -61,14 +61,16 @@ here: install the new opennet, sign in again, then uninstall the old one.
 | **Exams** | Upcoming exams and halls |
 | **Courses & syllabus** | This semester's courses with their syllabus PDFs, saved for offline reading; curriculum by semester |
 | **Notifications** | Hostel roll-call reminder (time from your hostel and gender, only if the hostel log doesn't show you in), an evening summary of today's present, absent and not-updated classes, and a heads-up when new marks, exam changes or fee dues arrive |
-| **Campus map** | Offline 3D campus map that knows which building you're in; optional friends on the map, even with the app closed |
+| **Campus map** | Offline 3D campus map (opens tilted, full-screen mode, place search) that knows which building you're in; optional friends on the map, even with the app closed |
 | **Campus life** | Mess menu (next meal on Home), academic calendar, news and circulars, faculty directory |
+| **Friends** | Add friends by register number or QR (up to 5), see their timetables and, if they share, where they are on campus |
+| **Widgets** | Android home-screen widgets: attendance, current class, timetable and mess menu |
 | **You** | Profile, hostel in/out logs, fee dues and receipts |
-| **Made to fit** | Light, Dark and Auto themes; works offline from the last sync |
+| **Made to fit** | Light, Dark and Auto, plus 22 named themes with a live-preview gallery; works offline from the last sync |
 
 ## How it works
 
-<img src=".github/assets/architecture.svg" alt="opennet uses the sastrakit library on the phone to talk to the SASTRA portal; Supabase is only used for the calendar, mess menu and optional friends features" width="100%">
+<img src=".github/assets/architecture.svg" alt="opennet uses the sastrakit library on the phone to talk to the SASTRA portal; Supabase serves the calendar, mess menu, Google sign-in and feedback; friends and campus presence use a small Cloudflare Worker with MongoDB" width="100%">
 
 The app is the UI. Logging in, solving the captcha, scraping and caching all
 live in **[sastrakit](https://github.com/Opennet-sastra/sastrakit)**, an
@@ -78,15 +80,22 @@ open-source Rust library that any SASTRA app can use.
 
 - **Your portal login and data** go only to SASTRA's portal. Never to us.
   The password is kept in the OS credential vault.
-- **Academic calendar and mess menu** are downloaded (read-only) from the
-  project's Supabase backend.
-- **Friends on the map (optional, needs Google sign-in):** the backend stores
-  your Google account (name, email, photo), your friend list and the campus
-  *zone id* you are in (a building, not coordinates). Friends you added see
-  your name, photo and zone, only while sharing is on. Raw GPS coordinates
-  never leave the phone. With the app closed this needs location "Allow all
-  the time"; it only runs inside the campus geofence, and you can turn it off
-  in Settings.
+- **Academic calendar, mess menu and feedback** use the project's Supabase
+  backend. The calendar and menu are downloaded read-only; a problem report
+  contains only what you type, the app version and platform.
+- **Friends and the map (optional, needs Google sign-in with your SASTRA
+  student account):** a small Cloudflare Worker with MongoDB stores your
+  register number (from your email), name and photo, your friends and
+  requests, and the campus *grid spot* you are in (a 30 m square, not
+  coordinates), which expires after 30 minutes. Friends you added see it only
+  while sharing is on, and you can hide it from one friend. Raw GPS
+  coordinates never leave the phone. With the app closed this needs location
+  "Allow all the time"; it only runs inside the campus geofence, and you can
+  turn it off in More → Notifications. Timetables are still read from SASTRA's
+  parent portal on each phone; the server only holds your register number and
+  date of birth sealed so it cannot open them.
+- **Support payments** go from your UPI app straight to opennet's UPI ID;
+  nothing passes through opennet.
 - **Notifications** are worked out on the phone: the background jobs talk
   only to SASTRA's portal (your attendance and hostel log) and the calendar.
 - No ads, no analytics, no third-party trackers.
@@ -101,11 +110,13 @@ src/
 ├── core/          logging, Supabase client config, portal-sync worker thread
 ├── background/    notifications and campus sharing while the app is closed
 └── features/      one folder per feature: attendance/ timetable/ cgpa/ campus_map/ ...
-android/           MainActivity.kt: Google sign-in, PDF, alarms, background jobs, geofence
+android/           MainActivity.kt: Google sign-in, PDF, alarms, background jobs, geofence, UPI;
+                   widgets/ for the home-screen widgets
 assets/            fonts, icons, map renderer (MapLibre) and sample map
 supabase/          database migrations, seed data, RLS tests
-tools/             calendar and mess-menu data pipelines, fetch-map.sh
-docs/              campus map internals, background jobs, releasing
+services/          presence-worker/: Cloudflare Worker + MongoDB for friends and presence
+tools/             calendar and mess-menu data pipelines, UI checks, fetch-map.sh, publish.sh
+docs/              campus map, friends, background jobs, feedback, migrations, releasing
 ```
 
 Each feature folder is split by concern: `model.rs` (types), `logic.rs` (pure,
@@ -172,7 +183,7 @@ opennet was built by:
 |---|---|---|
 | <a href="https://github.com/megabyte44"><img src="https://github.com/megabyte44.png?size=80" width="48" alt="megabyte44"></a> | **[Punith](https://github.com/megabyte44)** | The app, design system, campus map, Supabase backend, Google sign-in, releases |
 | <a href="https://github.com/SURYA-91234"><img src="https://github.com/SURYA-91234.png?size=80" width="48" alt="SURYA-91234"></a> | **[SURYA-91234](https://github.com/SURYA-91234)** | Attendance: hour-wise view, semester progress and the academic calendar data layer, OD / manual-absent marking, streaks and absent dates |
-| <a href="https://github.com/ShrikrishnaKumaran"><img src="https://github.com/ShrikrishnaKumaran.png?size=80" width="48" alt="ShrikrishnaKumaran"></a> | **[Shrikrishna](https://github.com/ShrikrishnaKumaran)** | Co-built [sastrakit](https://github.com/Opennet-sastra/sastrakit), the library opennet runs on: the SASTRA public website scrapers (updates, faculty), the first portal login, session and logout code, and the syllabus PDF store behind Courses → Syllabus |
+| <a href="https://github.com/Indrajitvp"><img src="https://github.com/Indrajitvp.png?size=80" width="48" alt="Indrajitvp"></a> | **[Indrajit](https://github.com/Indrajitvp)** | Android home-screen widgets, the mobile UI refresh (shared sizes and components, every screen and pop-up), the campus map's new look and place search, the mess menu, and the calmer labels and animated bottom bar |
 
 The repository was published as a single `v1.0.0` commit, so GitHub's
 contributor list shows only one author; this table records everyone's work

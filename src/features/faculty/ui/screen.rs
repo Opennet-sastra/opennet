@@ -6,8 +6,8 @@ use dioxus::prelude::*;
 use crate::features::faculty::service::{self, Faculty};
 use crate::ui::layout::{use_toast, Screen, TopBar};
 use crate::ui::primitives::{
-    Avatar, AvatarSize, Badge, Button, ButtonVariant, Card, EmptyState, FieldKind, IconName,
-    ListRow, Sheet, SkeletonRows, Stack, Text, TextField, TextVariant,
+    Avatar, AvatarSize, Button, ButtonVariant, Card, EmptyState, FieldKind, IconName, ListRow,
+    Sheet, SkeletonRows, Stack, Text, TextField, TextVariant,
 };
 use crate::ui::theme::{Space, Tone};
 use crate::ui::{ChipOption, ChipRow};
@@ -37,6 +37,8 @@ pub fn FacultyScreen() -> Element {
     let mut query = use_signal(String::new);
     let mut school = use_signal(|| None::<String>);
     let mut open = use_signal(|| None::<Faculty>);
+    let mut refreshing = use_signal(|| false);
+    let toast = use_toast();
 
     // Foreground fetch: nothing saved yet, or Retry.
     let mut load = move || {
@@ -70,6 +72,29 @@ pub fn FacultyScreen() -> Element {
         }
         Some(_) => {}
     });
+
+    // Pull-to-refresh: the list stays up; a failure keeps the saved copy.
+    let refresh = move |()| {
+        if *refreshing.peek() || *loading.peek() {
+            return;
+        }
+        if all.peek().is_none() {
+            load();
+            return;
+        }
+        refreshing.set(true);
+        spawn(async move {
+            match service::fetch().await {
+                Ok(Some(fresh)) => all.set(Some(fresh.members.as_ref().clone())),
+                Ok(None) => toast.show("Already checking for changes", Tone::Info),
+                Err(e) => {
+                    log::info!("faculty: refresh failed, keeping saved: {e}");
+                    toast.show("Couldn't refresh. Showing the saved list.", Tone::Warning);
+                }
+            }
+            refreshing.set(false);
+        });
+    };
 
     let list = all.read().clone();
     let body = if let Some(list) = list.as_ref() {
@@ -150,6 +175,8 @@ pub fn FacultyScreen() -> Element {
     rsx! {
         Screen {
             header: rsx! { TopBar { title: "Faculty", back: true } },
+            refreshing: refreshing(),
+            on_refresh: refresh,
             Stack { gap: Space::Md,
                 TextField {
                     placeholder: "Search name, subject or school",
@@ -186,7 +213,7 @@ pub(crate) fn FacultyRow(member: Faculty, onopen: EventHandler<Faculty>) -> Elem
 /// Full profile: photo, role, school, contact, qualifications, interests,
 /// ORCID and the page it came from.
 #[component]
-fn FacultySheet(member: Faculty, on_close: EventHandler<()>) -> Element {
+pub(crate) fn FacultySheet(member: Faculty, on_close: EventHandler<()>) -> Element {
     let toast = use_toast();
     let open_url = move |url: String| {
         if webbrowser::open(&url).is_err() {
@@ -238,10 +265,8 @@ fn FacultySheet(member: Faculty, on_close: EventHandler<()>) -> Element {
                 if !member.areas_of_interest.is_empty() {
                     Stack { gap: Space::Xs,
                         Text { variant: TextVariant::Label, muted: true, "Areas of interest" }
-                        div { style: "display:flex;flex-wrap:wrap;gap:var(--space-sm)",
-                            for (i, t) in member.areas_of_interest.iter().enumerate() {
-                                Badge { key: "{i}", label: t.clone(), tone: Tone::Primary }
-                            }
+                        for (i, t) in member.areas_of_interest.iter().enumerate() {
+                            Text { key: "{i}", variant: TextVariant::Body, "{t}" }
                         }
                     }
                 }

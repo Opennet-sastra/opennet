@@ -12,19 +12,12 @@ use super::ui::DetailsRow;
 use crate::features::auth::use_auth;
 use crate::features::syllabus::ui::viewer::PdfView;
 use crate::ui::layout::{Screen, TopBar};
+use crate::ui::patterns::{KeyValue, KeyValueList};
 use crate::ui::primitives::{
     Align, Avatar, AvatarSize, Banner, Button, ButtonSize, ButtonVariant, Card, EmptyState,
-    IconName, ListRow, Section, Skeleton, Stack, Text, TextVariant,
+    IconName, Section, Skeleton, Stack, Text, TextVariant,
 };
 use crate::ui::theme::{Space, Tone};
-
-/// One labelled detail row.
-#[derive(Clone, PartialEq)]
-struct Detail {
-    label: &'static str,
-    value: String,
-    icon: IconName,
-}
 
 #[component]
 pub fn ProfileScreen() -> Element {
@@ -37,7 +30,7 @@ pub fn ProfileScreen() -> Element {
 
 /// Everything the Profile screen shows, without the screen or top bar, so the
 /// Account screen can render it too: avatar, name, details, then the ID card.
-/// The last row is `DetailsRow`: hostel, gender and date of birth, which opens
+/// Under the details is `DetailsRow`: hostel, gender and date of birth, which opens
 /// their editor.
 #[component]
 pub fn ProfileBody() -> Element {
@@ -59,44 +52,48 @@ pub fn ProfileBody() -> Element {
     };
 
     let name = student.name.clone().unwrap_or_else(|| "Student".to_owned());
-    let mut rows = vec![Detail {
-        label: "Register number",
-        value: student.reg_number.clone(),
-        icon: IconName::User,
-    }];
-    let optional = [
-        ("Programme", student.program.clone(), IconName::Book),
-        ("School", student.school.clone(), IconName::Building),
-        ("Department", student.department.clone(), IconName::Building),
-        (
-            "Semester",
-            student.current_semester.map(|s| s.to_string()),
-            IconName::Calendar,
-        ),
-    ];
-    rows.extend(
-        optional
-            .into_iter()
-            .filter_map(|(label, value, icon)| value.map(|value| Detail { label, value, icon })),
-    );
-
     rsx! {
-        Stack { gap: Space::Md, align: Align::Center,
-            Avatar { name: name.clone(), size: AvatarSize::Lg }
-            Text { variant: TextVariant::Heading, "{name}" }
-        }
-        Card { padded: false,
-            for d in rows {
-                ListRow {
-                    key: "{d.label}",
-                    title: d.label,
-                    subtitle: d.value,
-                    leading: d.icon,
-                }
-            }
-            DetailsRow {}
-        }
+        ProfileDetails { name, details: detail_items(&student) }
+        Card { padded: false, DetailsRow {} }
         IdCardSection {}
+    }
+}
+
+/// The portal's details, leaving out what it doesn't have. A long press
+/// copies the register number.
+fn detail_items(student: &sastrakit::Student) -> Vec<KeyValue> {
+    let item = |label: &str, value: String, copyable| KeyValue {
+        label: label.to_owned(),
+        value,
+        tone: Tone::Neutral,
+        copyable,
+    };
+    let optional = [
+        ("Programme", student.program.clone()),
+        ("School", student.school.clone()),
+        ("Department", student.department.clone()),
+        ("Semester", student.current_semester.map(|s| s.to_string())),
+    ];
+    std::iter::once(item("Register number", student.reg_number.clone(), true))
+        .chain(
+            optional
+                .into_iter()
+                .filter_map(|(label, value)| value.map(|v| item(label, v, false))),
+        )
+        .collect()
+}
+
+/// Avatar and name over the label / value list.
+#[component]
+pub(crate) fn ProfileDetails(name: String, details: Vec<KeyValue>) -> Element {
+    rsx! {
+        Stack { gap: Space::Sm, align: Align::Center,
+            Avatar { name: name.clone(), size: AvatarSize::Lg }
+            div { style: "text-align:center;max-width:100%",
+                Text { variant: TextVariant::Title, "{name}" }
+            }
+        }
+        KeyValueList { items: details }
     }
 }
 

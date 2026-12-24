@@ -68,8 +68,7 @@ fn HomeContent(refreshing: bool, on_refresh: EventHandler<()>) -> Element {
     let name = student
         .as_ref()
         .and_then(|s| s.name.as_deref())
-        .and_then(logic::first_name)
-        .unwrap_or_else(|| "Student".to_string());
+        .and_then(logic::first_name);
     let reg = student.as_ref().map(|s| s.reg_number.clone());
     // Once per visit (Home remounts on return), so it clears after Updates.
     let unread = use_hook({
@@ -82,7 +81,7 @@ fn HomeContent(refreshing: bool, on_refresh: EventHandler<()>) -> Element {
 
     let header = rsx! {
         TopBar {
-            title: "Hello, {name}",
+            title: name.map_or_else(|| "Hello".to_owned(), |n| format!("Hello, {n}")),
             subtitle: reg,
             actions: rsx! {
                 CountBadge { count: unread,
@@ -235,14 +234,16 @@ fn AttendanceCard() -> Element {
         .as_ref()
         .and_then(|k| att_service::read_courses(k).ok())
         .unwrap_or_default();
-    let stale = kit
+    let status = kit
         .as_ref()
-        .is_some_and(|k| att_service::portal_status(k).failed);
+        .map(att_service::portal_status)
+        .unwrap_or_default();
+    let synced = logic::synced_line(status.last_success_at, chrono::Utc::now().timestamp());
     let summary = att_logic::summarize_courses(&att_logic::unadjusted_courses(&rows));
     let open = move |_| {
         navigator().push(Route::Attendance {});
     };
-    let banner = stale.then(|| {
+    let banner = status.failed.then(|| {
         rsx! {
             Banner {
                 tone: Tone::Warning,
@@ -281,6 +282,9 @@ fn AttendanceCard() -> Element {
                 Text { variant: TextVariant::Body, "{advice}" }
                 Text { variant: TextVariant::Caption,
                     "{summary.present} present · {summary.absent} absent · {summary.total} total"
+                }
+                if let Some(line) = synced {
+                    Text { variant: TextVariant::Caption, muted: true, "{line}" }
                 }
             }
         }

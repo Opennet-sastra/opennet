@@ -10,7 +10,10 @@ use crate::features::internal_marks::logic::totals::{
 };
 use crate::features::internal_marks::logic::what_if::{missing_mids, predict};
 use crate::features::internal_marks::model::{ComponentKind, CourseMarks, MarkValue, WhatIf};
-use crate::ui::{Axis, Badge, Space, Stack, Stepper, Text, TextVariant, Tone};
+use crate::ui::{Align, Axis, ChipOption, ChipRow, Space, Stack, Stepper, Text, TextVariant};
+
+/// Paper marks offered as one tap; the stepper below them does the rest.
+const QUICK_MARKS: [u8; 5] = [25, 30, 35, 40, 45];
 
 #[component]
 pub fn WhatIfSection(
@@ -38,23 +41,18 @@ pub fn WhatIfSection(
             Text { variant: TextVariant::Heading, "What if" }
             for i in 0..missing {
                 {
-                    let value = inputs.missing_papers.get(i).copied().unwrap_or(0);
                     let base = inputs.clone();
                     rsx! {
-                        Stack { key: "{i}", gap: Space::Xs,
-                            Text { variant: TextVariant::Caption, "What if CIA {written + i + 1} is (out of 50)" }
-                            Stepper {
-                                value: i32::from(value),
-                                min: 0,
-                                max: 50,
-                                label: format!("CIA {} paper mark", written + i + 1),
-                                onchange: move |v: i32| {
-                                    let mut next = base.clone();
-                                    next.missing_papers.resize(missing, 0);
-                                    next.missing_papers[i] = v.clamp(0, 50) as u8;
-                                    on_change.call(next);
-                                },
-                            }
+                        PaperMark {
+                            key: "{i}",
+                            cia: written + i + 1,
+                            value: inputs.missing_papers.get(i).copied().unwrap_or(0),
+                            onchange: move |mark: u8| {
+                                let mut next = base.clone();
+                                next.missing_papers.resize(missing, 0);
+                                next.missing_papers[i] = mark;
+                                on_change.call(next);
+                            },
                         }
                     }
                 }
@@ -78,14 +76,52 @@ pub fn WhatIfSection(
                     }
                 }
             }
-            Stack { axis: Axis::Horizontal,
-                Badge {
-                    label: format!("Predicted internal {} / {}", rounded(predicted), format_mark(predicted.max)),
-                    tone: Tone::Info,
+            if entered {
+                Stack { axis: Axis::Horizontal, align: Align::Between,
+                    Text { variant: TextVariant::Body, "Predicted internal" }
+                    Text { variant: TextVariant::Heading, "{rounded(predicted)} / {format_mark(predicted.max)}" }
                 }
+            } else {
+                Text { variant: TextVariant::Caption, muted: true, "Pick a mark to see the internal it gives." }
             }
             if entered && predicted.max == 50.0 {
                 GradeTargets { internal: predicted.scored, title: "Grade targets with this mark" }
+            }
+        }
+    }
+}
+
+/// The assumed mark of one open paper: a tap for a round mark, the stepper
+/// for the exact one.
+#[component]
+fn PaperMark(cia: usize, value: u8, onchange: EventHandler<u8>) -> Element {
+    let options: Vec<ChipOption> = QUICK_MARKS
+        .iter()
+        .map(|m| ChipOption {
+            key: m.to_string(),
+            label: m.to_string(),
+            count: None,
+        })
+        .collect();
+    rsx! {
+        Stack { gap: Space::Sm,
+            Text { variant: TextVariant::Caption, "What if CIA {cia} is (out of 50)" }
+            ChipRow {
+                options,
+                selected: vec![value.to_string()],
+                wrap: true,
+                onchange: move |keys: Vec<String>| {
+                    if let Some(mark) = keys.first().and_then(|k| k.parse().ok()) {
+                        onchange.call(mark);
+                    }
+                },
+            }
+            Stepper {
+                value: i32::from(value),
+                min: 0,
+                max: 50,
+                label: "CIA {cia} paper mark",
+                onchange: move |v: i32| onchange.call(v.clamp(0, 50) as u8),
             }
         }
     }

@@ -2,12 +2,14 @@
 
 use dioxus::prelude::*;
 
+use super::receipt_filter::ReceiptFilter;
 use super::receipt_row::ReceiptRow;
 use crate::features::fees::logic;
 use crate::features::fees::state::use_fees;
 use crate::ui::primitives::{Card, EmptyState, IconName, Section};
 
-/// Section "Payments" with filtered total in the SectionHeader, a Card of
+/// Section "Payments" with filtered total in the SectionHeader, the category
+/// chips, a Card of
 /// ReceiptRow, or EmptyState("No payments yet").
 #[component]
 pub fn ReceiptList() -> Element {
@@ -21,6 +23,7 @@ pub fn ReceiptList() -> Element {
         .unwrap_or_default();
     if receipts.is_empty() {
         return rsx! {
+            ReceiptFilter {}
             EmptyState {
                 icon: IconName::FileText,
                 title: "No payments yet",
@@ -31,6 +34,7 @@ pub fn ReceiptList() -> Element {
     let total = logic::format_inr(logic::sum(receipts.iter().map(|r| r.amount)));
     rsx! {
         Section { title: "Payments", caption: total,
+            ReceiptFilter {}
             Card { padded: false,
                 for r in receipts {
                     ReceiptRow { key: "{r.id.0}", id: r.id.clone() }

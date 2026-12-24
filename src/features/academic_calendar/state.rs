@@ -39,6 +39,8 @@ pub enum LoadState {
 pub struct CalendarState {
     pub load: Signal<LoadState>,
     pub calendar: Signal<Option<AcademicCalendar>>,
+    /// The programme list could not be loaded (and none is saved).
+    pub tracks_failed: Signal<bool>,
     pub tracks: Signal<Vec<CalendarTrack>>,
     pub notes: Signal<DateNotes>,
     /// The chosen programme (saved pick, else the one the profile implies).
@@ -133,6 +135,7 @@ pub fn use_calendar_provider_with(
             load: Signal::new(load),
             calendar: Signal::new(calendar),
             tracks: Signal::new(Vec::new()),
+            tracks_failed: Signal::new(false),
             notes: Signal::new(notes::load_notes()),
             selected: Signal::new(selected),
             service: Signal::new(service),
@@ -274,12 +277,17 @@ impl CalendarState {
             let Some(service) = state.service.peek().clone() else {
                 return;
             };
+            let mut failed = state.tracks_failed;
+            failed.set(false);
             match service.tracks().await {
                 Ok(all) => {
                     let mut tracks = state.tracks;
                     tracks.set(all);
                 }
-                Err(e) => log::warn!("calendar: track list unavailable: {e:?}"),
+                Err(e) => {
+                    log::warn!("calendar: track list unavailable: {e:?}");
+                    failed.set(true);
+                }
             }
         });
     }

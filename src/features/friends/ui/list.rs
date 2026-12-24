@@ -1,5 +1,5 @@
-//! Friends tab of the timetable screen: "Free right now" card, one row per
-//! friend with what they're doing, and Add friend (mockup 18-friends).
+//! Friends tab of the timetable screen: who is free now, one row per
+//! friend with what they're doing (free ones first), and Add friend (mockup 18-friends).
 
 use dioxus::prelude::*;
 
@@ -48,6 +48,15 @@ fn status_text(now: &FriendNow) -> (String, &'static str, Option<Tone>) {
         ),
         FriendNow::NoClasses => ("No classes today".into(), "Free", Some(Tone::Success)),
         FriendNow::Unknown => ("Day order unknown today".into(), "—", None),
+    }
+}
+
+/// "Nobody is free right now", "Asha is free now", "3 friends are free now".
+fn free_line(free: &[&str]) -> String {
+    match free {
+        [] => "Nobody is free right now".to_owned(),
+        [one] => format!("{one} is free now"),
+        many => format!("{} friends are free now", many.len()),
     }
 }
 
@@ -107,7 +116,7 @@ fn FriendsList(
     let bell = state.bell.read().clone();
     let calendar = state.calendar.read().clone();
     let edits = UserEdits::default();
-    let rows: Vec<(Friend, FriendNow)> = friends
+    let mut rows: Vec<(Friend, FriendNow)> = friends
         .into_iter()
         .map(|f| {
             let today = today_schedule(&bell, &to_timetable(&f), &edits, &calendar, now.date);
@@ -115,17 +124,27 @@ fn FriendsList(
             (f, status)
         })
         .collect();
-    let free_now = rows.iter().filter(|(_, s)| s.is_free()).count();
-    let total = rows.len();
+    // Free friends first; otherwise in the order they were added.
+    rows.sort_by_key(|(_, s)| !s.is_free());
+    let free: Vec<&str> = rows
+        .iter()
+        .filter(|(_, s)| s.is_free())
+        .map(|(f, _)| f.nickname.as_str())
+        .collect();
+    let headline = free_line(&free);
+    let of_total = match rows.len() {
+        1 => "1 friend · from their timetable".to_owned(),
+        n => format!("{n} friends · from their timetables"),
+    };
     rsx! {
         Stack { gap: Space::Md,
             if let Some(e) = store.error.read().clone() {
                 Banner { tone: Tone::Danger, message: e }
             }
-            Card { variant: CardVariant::Tinted,
+            Card { variant: CardVariant::Main,
                 Stack { gap: Space::Xs,
-                    Text { variant: TextVariant::Heading, "Free right now: {free_now}" }
-                    Text { variant: TextVariant::Caption, "of {total} friends · from their timetables" }
+                    Text { variant: TextVariant::Title, "{headline}" }
+                    Text { variant: TextVariant::Caption, "{of_total}" }
                 }
             }
             Card { padded: false,
@@ -157,5 +176,17 @@ fn FriendsList(
                 onclick: move |_| on_add.call(()),
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn headline_names_a_single_free_friend() {
+        assert_eq!(free_line(&[]), "Nobody is free right now");
+        assert_eq!(free_line(&["Asha"]), "Asha is free now");
+        assert_eq!(free_line(&["Asha", "Ravi"]), "2 friends are free now");
     }
 }

@@ -4,21 +4,24 @@
 
 use dioxus::prelude::*;
 
-use crate::features::timetable::logic::{weekday_short, SplitChoice};
+use super::day_note::weekday_name;
+use crate::features::timetable::logic::SplitChoice;
 use crate::ui::theme::Space;
-use crate::ui::{Button, ButtonVariant, Card, Sheet, Stack, Text, TextVariant};
+use crate::ui::{Button, Card, ListRow, Section, Sheet, Stack, Text, TextVariant};
 
-/// "P5-6" / "P5" for the group's periods on its first day.
-pub fn periods_label(group: &SplitChoice) -> String {
+/// "Tuesday, hours 5–6" for the group's first day.
+pub fn when_label(group: &SplitChoice) -> String {
+    let day = weekday_name(group.days[0]);
     match (group.periods.first(), group.periods.last()) {
-        (Some(a), Some(b)) if a != b => format!("P{}-{}", a.0, b.0),
-        (Some(a), _) => format!("P{}", a.0),
-        _ => String::new(),
+        (Some(a), Some(b)) if a != b => format!("{day}, hours {}–{}", a.0, b.0),
+        (Some(a), _) => format!("{day}, hour {}", a.0),
+        _ => day.to_string(),
     }
 }
 
-/// "Tue Physics Lab · Thu Chemistry Lab" for picking `code` on the first day.
-pub fn option_label(group: &SplitChoice, code: &str) -> String {
+/// What picking `code` on the first day means: that lab, then the other
+/// day's ("Physics Lab", "Then Chemistry Lab on Thursday").
+pub fn option_label(group: &SplitChoice, code: &str) -> (String, Option<String>) {
     let name = |c: &str| {
         group
             .courses
@@ -31,14 +34,15 @@ pub fn option_label(group: &SplitChoice, code: &str) -> String {
         .iter()
         .map(|c| c.code.as_str())
         .find(|c| *c != code);
-    let mut parts = vec![format!("{} {}", weekday_short(group.days[0]), name(code))];
-    if let (Some(day), Some(other)) = (group.days.get(1), other) {
-        parts.push(format!("{} {}", weekday_short(*day), name(other)));
-    }
-    parts.join(" \u{b7} ")
+    let then = group
+        .days
+        .get(1)
+        .zip(other)
+        .map(|(day, other)| format!("Then {} on {}", name(other), weekday_name(*day)));
+    (name(code), then)
 }
 
-/// Sheet listing every split group with one button per option.
+/// Sheet listing every split group with one row per option; a tap saves.
 #[component]
 pub fn BatchSheet(
     groups: Vec<SplitChoice>,
@@ -46,7 +50,17 @@ pub fn BatchSheet(
     on_close: EventHandler<()>,
 ) -> Element {
     rsx! {
-        Sheet { open: true, on_close, title: "Your lab batch",
+        Sheet {
+            open: true,
+            on_close,
+            title: "Your lab batch",
+            footer: rsx! {
+                Button {
+                    label: "Done",
+                    full_width: true,
+                    onclick: move |_| on_close.call(()),
+                }
+            },
             Stack { gap: Space::Md,
                 if groups.is_empty() {
                     Text { variant: TextVariant::Body,
@@ -54,27 +68,24 @@ pub fn BatchSheet(
                     }
                 } else {
                     Text { variant: TextVariant::Caption, muted: true,
-                        "Half the class does one lab and half the other, then you swap. Pick what you have on the first day; the other day follows."
+                        "The two halves of the class swap labs. Pick what you have on the first day; the other day follows."
                     }
                 }
                 for (i, group) in groups.into_iter().enumerate() {
-                    Card { key: "{i}",
-                        Stack { gap: Space::Sm,
-                            Text { variant: TextVariant::Heading,
-                                "{weekday_short(group.days[0])} {periods_label(&group)}"
-                            }
+                    Section { key: "{i}", title: when_label(&group),
+                        Card { padded: false,
                             for course in group.courses.clone() {
                                 {
                                     let picked = group.picked_first_day.as_deref() == Some(course.code.as_str());
+                                    let (title, subtitle) = option_label(&group, &course.code);
                                     let g = group.clone();
                                     let code = course.code.clone();
                                     rsx! {
-                                        Button {
+                                        ListRow {
                                             key: "{course.code}",
-                                            label: option_label(&group, &course.code),
-                                            icon: if picked { Some(crate::ui::IconName::Check) } else { None },
-                                            variant: if picked { ButtonVariant::Primary } else { ButtonVariant::Secondary },
-                                            full_width: true,
+                                            title,
+                                            subtitle,
+                                            selected: picked,
                                             onclick: move |_| on_pick.call((g.clone(), code.clone())),
                                         }
                                     }
@@ -112,10 +123,13 @@ mod tests {
             periods: vec![PeriodNo(5), PeriodNo(6)],
             picked_first_day: None,
         };
-        assert_eq!(periods_label(&g), "P5-6");
+        assert_eq!(when_label(&g), "Tuesday, hours 5–6");
         assert_eq!(
             option_label(&g, "PHYL"),
-            "Tue Physics Lab \u{b7} Thu Chemistry Lab"
+            (
+                "Physics Lab".to_string(),
+                Some("Then Chemistry Lab on Thursday".to_string())
+            )
         );
     }
 }

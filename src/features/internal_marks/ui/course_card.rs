@@ -34,15 +34,13 @@ pub fn CourseCard(
     );
     let code = course.code.clone();
 
-    let arrow = if expanded {
-        IconName::Close
-    } else {
-        IconName::ChevronDown
-    };
+    let turn = if expanded { "180deg" } else { "0deg" };
     let trailing = rsx! {
         Stack { axis: Axis::Horizontal, gap: Space::Sm, align: Align::Center,
             Text { variant: TextVariant::Body, "{total}" }
-            Icon { name: arrow, size: 18 }
+            span { style: "display:flex;transform:rotate({turn})",
+                Icon { name: IconName::ChevronDown, size: 18 }
+            }
         }
     };
 
@@ -61,6 +59,7 @@ pub fn CourseCard(
                     trailing,
                     below: new_badge,
                     chevron: false,
+                    expanded: false,
                     onclick: move |_| on_toggle.call(code.clone()),
                 }
             }
@@ -105,6 +104,7 @@ pub fn CourseCard(
                 trailing,
                 below: new_badge,
                 chevron: false,
+                expanded: true,
                 onclick: move |_| on_toggle.call(toggle_code.clone()),
             }
             div { style: "padding:var(--space-xs) var(--space-lg) var(--space-lg)",

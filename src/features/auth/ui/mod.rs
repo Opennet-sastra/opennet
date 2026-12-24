@@ -6,7 +6,7 @@ pub(crate) mod onboarding;
 mod redirect;
 mod screen;
 mod startup_error;
-mod sync_status;
+pub(crate) mod sync_status;
 
 pub use account_switcher::{
     account_subtitle, ordered_accounts, start_add_account, switch_account, AccountSheet,

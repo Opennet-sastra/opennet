@@ -679,6 +679,7 @@ pub fn CampusMap() -> Element {
             crate::features::upi::SupportSheet {
                 open: support_sheet(),
                 on_close: move |()| support_sheet.set(false),
+                reason: "opennet is free, with no ads. Friends and the live map run on servers that cost money every month. Even ₹10 helps.",
             }
             Stack { gap: Space::Md,
                 div { class: if full() { "cm-card cm-card--full" } else { "cm-card" },

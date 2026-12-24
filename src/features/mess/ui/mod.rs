@@ -3,7 +3,7 @@
 //! `MessWeekSheet`. Built on `crate::ui` primitives only.
 
 pub mod card;
-pub mod meal_items;
+pub mod meal_look;
 pub mod mess_picker;
 pub mod week_sheet;
 

@@ -5,7 +5,7 @@ use dioxus::prelude::*;
 
 use crate::features::timetable::model::{Course, SlotOverrideKind};
 use crate::ui::theme::Space;
-use crate::ui::{Icon, IconName, ListRow, Sheet, Stack, Text, TextVariant};
+use crate::ui::{Card, IconName, ListRow, Sheet, Stack, Text, TextVariant};
 
 /// Lists registered courses + "Free"; "Use the portal timetable" when this
 /// slot was changed. Picking one saves it for every week.
@@ -21,17 +21,17 @@ pub fn SlotEditorSheet(
     on_save: EventHandler<Option<SlotOverrideKind>>,
     on_close: EventHandler<()>,
 ) -> Element {
-    let check = || rsx! { Icon { name: IconName::Check, size: 18 } };
     rsx! {
         Sheet {
             open: true,
             on_close,
             title: "Change class",
+            subtitle: slot_label,
             Stack { gap: Space::Sm,
                 Text { variant: TextVariant::Caption,
-                    "{slot_label}. Use this when the portal timetable is wrong; it changes this hour every week."
+                    "Your pick shows in this hour every week, until you undo it here."
                 }
-                div {
+                Card { padded: false,
                     for course in courses {
                         {
                             let code = course.code.clone();
@@ -41,8 +41,7 @@ pub fn SlotEditorSheet(
                                     key: "{code}",
                                     title: course.name.clone(),
                                     subtitle: code.clone(),
-                                    trailing: here.then(check),
-                                    chevron: false,
+                                    selected: here,
                                     onclick: move |_| {
                                         on_save.call(Some(SlotOverrideKind::Course { code: code.clone() }));
                                     },
@@ -53,8 +52,7 @@ pub fn SlotEditorSheet(
                     ListRow {
                         title: "Free",
                         subtitle: "No class in this hour",
-                        trailing: showing.is_none().then(check),
-                        chevron: false,
+                        selected: showing.is_none(),
                         onclick: move |_| on_save.call(Some(SlotOverrideKind::Free)),
                     }
                     if current.is_some() {
@@ -62,6 +60,7 @@ pub fn SlotEditorSheet(
                             title: "Use the portal timetable",
                             subtitle: "Undo your change",
                             leading: IconName::Refresh,
+                            plain: true,
                             chevron: false,
                             onclick: move |_| on_save.call(None),
                         }

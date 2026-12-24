@@ -25,8 +25,8 @@ pub fn distribution(latest: &[CourseAttempt]) -> GradeDistribution {
     GradeDistribution { buckets, max_count }
 }
 
-/// Per-semester grade pills: (grade, count) with count > 0, in `GRADE_ORDER`.
-pub fn semester_pills(semester_attempts: &[CourseAttempt]) -> Vec<(Grade, u32)> {
+/// Grades of one semester: (grade, count) with count > 0, in `GRADE_ORDER`.
+pub fn semester_grades(semester_attempts: &[CourseAttempt]) -> Vec<(Grade, u32)> {
     GRADE_ORDER
         .iter()
         .filter_map(|grade| {
@@ -81,7 +81,7 @@ mod tests {
             att("A3", 1, "", 3, "B"),
             att("A4", 1, "", 3, "W"),
         ];
-        assert_eq!(semester_pills(&rows), vec![(Grade::S, 1), (Grade::B, 2)]);
-        assert!(semester_pills(&[]).is_empty());
+        assert_eq!(semester_grades(&rows), vec![(Grade::S, 1), (Grade::B, 2)]);
+        assert!(semester_grades(&[]).is_empty());
     }
 }

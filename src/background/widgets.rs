@@ -8,7 +8,7 @@ mod state;
 
 use crate::features::attendance::{
     logic,
-    model::{AttendanceRecord, DayRecord},
+    model::{AttendanceRecord, DayRecord, Target},
     overrides::{logic as marks, model::OverrideStore},
     service::{self, PortalStatus},
 };
@@ -35,6 +35,11 @@ fn long_date(date: LocalDate) -> String {
 #[derive(serde::Serialize)]
 pub struct Attendance {
     pub percent: String,
+    /// How much of the gauge is filled, 0 to 100; zero before any class.
+    pub fill: f32,
+    /// The student's own target, marked on the gauge.
+    pub target: u8,
+    pub below: bool,
     pub absent: u32,
     pub updated: String,
 }
@@ -46,6 +51,7 @@ pub fn attendance(
     mut days: Vec<DayRecord>,
     mut edits: OverrideStore,
     status: PortalStatus,
+    target: Target,
     now: i64,
 ) -> Option<Attendance> {
     if courses.is_empty() {
@@ -56,6 +62,9 @@ pub fn attendance(
     let summary = logic::summarize_courses(&logic::adjust_courses(courses, &days));
     Some(Attendance {
         percent: logic::percent_text(summary.percent),
+        fill: summary.percent.unwrap_or(0.0),
+        target: target.0,
+        below: !logic::meets_target(summary.present, summary.total, target),
         absent: summary.absent,
         updated: state::updated(status.last_success_at, now),
     })
@@ -95,8 +104,8 @@ fn timetable(kit: &sastrakit::Sastrakit, now: LocalDateTime) -> Option<Timetable
     };
     Some(Timetable {
         class: class::class_card(&today, now, upcoming.as_ref()),
-        list: list::list_card(&listed, &bell, now.date),
-        change: class::next_change(&today, now).min(list::next_change(now)),
+        list: list::list_card(&listed, &bell, now),
+        change: class::next_change(&today, now).min(list::next_change(&listed, &bell, now)),
     })
 }
 
@@ -229,6 +238,7 @@ pub fn snapshot(system_dark: bool) -> String {
             service::read_days(&kit).unwrap_or_default(),
             edits::load(&kit),
             service::portal_status(&kit),
+            service::load_target(),
             chrono::Utc::now().timestamp(),
         );
         let cards = timetable(&kit, now);
@@ -259,6 +269,7 @@ pub fn snapshot(system_dark: bool) -> String {
         "surface": colors.surface, "primary": colors.primary, "emphasis": colors.emphasis,
         "text": colors.text,
         "muted": colors.text_muted, "secondary": colors.text_secondary, "border": colors.border,
+        "danger": colors.danger,
     });
     snapshot.to_string()
 }
@@ -329,9 +340,11 @@ mod tests {
             last_success_at: Some(10),
             failed: true,
         };
-        let card = attendance(&[course(1, 1)], days, edits, status, 310).unwrap();
+        let card = attendance(&[course(1, 1)], days, edits, status, Target(75), 310).unwrap();
         assert_eq!(card.percent, "66.66%");
         assert_eq!(card.absent, 1);
+        assert!(card.below);
+        assert!((card.fill - 66.66).abs() < 0.01);
         assert_eq!(card.updated, "Updated 5m ago");
     }
 
@@ -343,6 +356,7 @@ mod tests {
                 vec![],
                 OverrideStore::default(),
                 PortalStatus::default(),
+                Target(75),
                 0,
             )
         };
@@ -350,6 +364,10 @@ mod tests {
         let empty = render(&[course(0, 0)]).unwrap();
         assert_eq!(empty.percent, "-");
         assert_eq!(empty.absent, 0);
+        // No classes yet is not a shortage.
+        assert!(!empty.below);
+        // Exactly on the target counts as reaching it.
+        assert!(!render(&[course(3, 1)]).unwrap().below);
         assert_eq!(render(&[course(0, 1)]).unwrap().percent, "0.00%");
     }
 

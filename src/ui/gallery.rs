@@ -7,12 +7,14 @@
 
 use dioxus::prelude::*;
 
+mod popups;
+
 use crate::features::cgpa::logic::attempts::test_util::att;
 use crate::features::cgpa::logic::gpa::semesters;
 use crate::features::cgpa::ui::semester_timeline::SemesterTimeline;
 use crate::ui::primitives::{
-    Align, Axis, Badge, Banner, Button, ButtonVariant, Card, CardVariant, Grid, IconName, ListRow,
-    ProgressBar, SectionHeader, Stack, StatTile, Text, TextVariant,
+    Align, Axis, Badge, Banner, Button, ButtonVariant, Card, CardVariant, CountBadge, Grid,
+    IconName, ListRow, ProgressBar, SectionHeader, Stack, StatTile, Text, TextVariant,
 };
 use crate::ui::theme::{Space, Tone};
 use crate::ui::{LinkGrid, LinkTile};
@@ -37,7 +39,7 @@ fn grades_attempts() -> Vec<crate::features::cgpa::model::CourseAttempt> {
     // Four semesters with four grade kinds each (the screenshot's case).
     #[allow(clippy::type_complexity)]
     let plan: [(u32, &str, &[(&str, u32)]); 4] = [
-        (1, "NOV 2024", &[("A", 3), ("B", 3), ("C", 2)]),
+        (1, "NOV 2024", &[("A", 3), ("B", 3), ("C", 1), ("F", 1)]),
         (2, "MAY 2025", &[("A+", 1), ("A", 2), ("B", 1), ("C", 3)]),
         (3, "MAY 2026", &[("A+", 1), ("A", 2), ("B", 2), ("C", 1)]),
         (4, "MAY 2026", &[("S", 1), ("B", 3), ("C", 2), ("D", 1)]),
@@ -254,6 +256,7 @@ fn now_texts() -> Vec<crate::features::timetable::ui::now_banner::NowText> {
 
 #[component]
 fn Gallery() -> Element {
+    use_context_provider(crate::ui::layout::ToastHandle::new);
     let tiles = vec![
         LinkTile {
             key: "calendar",
@@ -296,10 +299,14 @@ fn Gallery() -> Element {
                 Stack { gap: Space::Sm,
                     Stack { axis: Axis::Horizontal, align: Align::Between,
                         Text { variant: TextVariant::Heading, "Attendance" }
-                        Text { variant: TextVariant::Heading, tone: Tone::Warning, "74.38%" }
+                        Text { variant: TextVariant::Heading, tone: Tone::Danger, "73.02%" }
                     }
-                    ProgressBar { value: 74.38, tone: Tone::Warning, label: "Overall attendance" }
-                    Text { variant: TextVariant::Caption, "1,234 present · 456 absent · 1,690 total" }
+                    ProgressBar { value: 73.02, tone: Tone::Danger, label: "Overall attendance" }
+                    Text { variant: TextVariant::Body,
+                        "{crate::features::attendance::ui::summary_card::advice(1234, 1690, crate::features::attendance::model::Target(75))}"
+                    }
+                    Text { variant: TextVariant::Caption, "1234 present · 456 absent · 1690 total" }
+                    Text { variant: TextVariant::Caption, muted: true, "Updated 5 min ago" }
                 }
             }
             SectionHeader { title: "Quick links" }
@@ -315,8 +322,8 @@ fn Gallery() -> Element {
                     Text { variant: TextVariant::Label, "Total due" }
                     Text { variant: TextVariant::Title, "₹12,34,56,789" }
                     Stack { axis: Axis::Horizontal, gap: Space::Sm, wrap: true,
-                        Badge { label: "₹12,34,567 overdue", tone: Tone::Danger }
-                        Badge { label: "₹1,23,45,678 processing", tone: Tone::Info }
+                        Badge { label: "₹12,34,567 overdue", tone: Tone::Danger, fill: crate::ui::primitives::BadgeFill::Outline }
+                        Badge { label: "₹1,23,45,678 processing", tone: Tone::Info, fill: crate::ui::primitives::BadgeFill::Outline }
                     }
                     Text { variant: TextVariant::Caption, "Oldest due date: 12 Aug 2026" }
                     Button { label: "Go to Webstream", variant: ButtonVariant::Primary, full_width: true, onclick: |_| {} }
@@ -330,15 +337,15 @@ fn Gallery() -> Element {
                     subtitle: "12 Aug 2026 · Overdue by 132 days",
                     trailing: rsx! { Text { variant: TextVariant::Body, "₹1,23,45,678" } },
                     below: rsx! {
-                        Badge { label: "Overdue", tone: Tone::Danger }
-                        Badge { label: "Updated", tone: Tone::Primary, solid: true }
+                        Badge { label: "Overdue", tone: Tone::Danger, fill: crate::ui::primitives::BadgeFill::Outline }
+                        Badge { label: "Updated", tone: Tone::Primary, solid: true, fill: crate::ui::primitives::BadgeFill::Outline }
                     },
                 }
                 ListRow {
                     title: "Hostel",
                     subtitle: "No due date",
                     trailing: rsx! { Text { variant: TextVariant::Body, "₹98,500" } },
-                    below: rsx! { Badge { label: "Processing", tone: Tone::Info } },
+                    below: rsx! { Badge { label: "Processing", tone: Tone::Info, fill: crate::ui::primitives::BadgeFill::Outline } },
                 }
             }
         }
@@ -454,21 +461,15 @@ fn Gallery() -> Element {
                 on_swipe: |_| {},
             }
         }
-        Specimen { name: "mess",
-            crate::features::mess::ui::meal_items::MealItems {
-                items: ["Idli", "Sambar", "Coconut chutney", "Medu vada with extra crispy onion filling", "Tea / Coffee / Milk", "Banana"]
-                    .iter()
-                    .map(|n| crate::features::mess::model::MenuItem { name: (*n).to_string(), diet: crate::features::mess::model::Diet::Veg })
-                    .collect::<Vec<_>>(),
-                limit: 4,
-            }
+        Specimen { name: "count-badge",
+            CountBadge { count: 12, Button { icon: IconName::Bell, aria_label: "Updates", variant: ButtonVariant::Ghost, onclick: |_| {} } }
         }
         Specimen { name: "topbar",
             crate::ui::layout::TopBar {
                 title: "Hello, Venkatasubramanian",
                 subtitle: "123456789012",
                 actions: rsx! {
-                    Button { icon: IconName::Bell, aria_label: "Updates", variant: ButtonVariant::Ghost, onclick: |_| {} }
+                    CountBadge { count: 0, Button { icon: IconName::Bell, aria_label: "Updates", variant: ButtonVariant::Ghost, onclick: |_| {} } }
                     Button { icon: IconName::User, aria_label: "Account", variant: ButtonVariant::Ghost, onclick: |_| {} }
                 },
             }
@@ -522,9 +523,11 @@ fn Gallery() -> Element {
                         div { class: "ex-item",
                             div { class: "ex-item__head", span { class: "ex-item__title", "Engineering Thermodynamics and Heat Transfer Laboratory" } }
                             div { class: "ex-item__tags",
-                                span { class: "ex-item__code", "MEC301R01" }
-                                Badge { label: "End semester", tone: Tone::Primary }
-                                Badge { label: "Date set by you", tone: Tone::Neutral, icon: IconName::Pencil }
+                                span { class: "ex-item__code", "MEC301R01 · End semester" }
+                                span { class: "ex-item__own",
+                                    crate::ui::primitives::Icon { name: IconName::Pencil, size: 14 }
+                                    "Date set by you"
+                                }
                             }
                             div { class: "ex-item__line", crate::ui::primitives::Icon { name: IconName::Clock, size: 16 } span { "9:30 AM – 12:30 PM (3 hours)" } }
                             div { class: "ex-item__line", crate::ui::primitives::Icon { name: IconName::Map, size: 16 } span { "Vasishta-Kalpana-Jayanthi Block, Second Floor, Room 304B" } }
@@ -582,7 +585,15 @@ fn Gallery() -> Element {
         }
         ComponentSpecimens {}
         ScreenRowSpecimens {}
+        PeopleSpecimens {}
+        HostelSpecimens {}
+        SettingsSpecimens {}
         MapSpecimens {}
+        popups::MessPopups {}
+        popups::TimetablePopups {}
+        popups::AttendancePopups {}
+        popups::CalendarPopups {}
+        popups::OtherPopups {}
         Specimen { name: "rows",
             Card { padded: false,
                 ListRow { title: "Register number", value: "1234567890123", leading: IconName::User }
@@ -594,10 +605,57 @@ fn Gallery() -> Element {
 }
 
 /// Shared pieces no other specimen shows.
+/// One day with every hour-chip state: present, absent, OD, absent not posted
+/// yet, lunch, free hour, and a timetabled class that isn't marked yet.
+fn hour_chips_day() -> crate::features::attendance::model::DayRecord {
+    use crate::features::attendance::model::{
+        DayRecord, HourCell, HourOverride, HourStatus, LocalDate, PlannedSlot,
+    };
+    use crate::features::timetable::model::PeriodNo;
+    let hour = |n: u8, status, kind, planned| HourCell {
+        period: PeriodNo(n),
+        raw: status,
+        effective: status,
+        override_kind: kind,
+        portal_od: false,
+        course_code: None,
+        course_name: None,
+        time_label: None,
+        planned,
+    };
+    let none = HourOverride::None;
+    let unmarked = HourStatus::NotScheduled;
+    DayRecord {
+        date: LocalDate {
+            year: 2026,
+            month: 12,
+            day: 22,
+        },
+        follows: None,
+        hours: vec![
+            hour(1, HourStatus::Present, none, PlannedSlot::Unknown),
+            hour(2, HourStatus::Absent, none, PlannedSlot::Unknown),
+            hour(
+                3,
+                HourStatus::Present,
+                HourOverride::Od,
+                PlannedSlot::Unknown,
+            ),
+            hour(4, unmarked, none, PlannedSlot::Lunch),
+            hour(5, unmarked, none, PlannedSlot::Free),
+            hour(6, unmarked, none, PlannedSlot::Class("OS".into())),
+            hour(7, unmarked, none, PlannedSlot::Unknown),
+        ],
+    }
+}
+
 #[component]
 fn ComponentSpecimens() -> Element {
     use crate::ui::primitives::{EmptyState, SkeletonRows};
     rsx! {
+        Specimen { name: "hour-chips",
+            crate::features::attendance::ui::day_card::DayCard { day: hour_chips_day(), on_tap: None }
+        }
         Specimen { name: "main-card",
             Card { variant: CardVariant::Main,
                 Stack { gap: Space::Sm,
@@ -631,7 +689,7 @@ fn ComponentSpecimens() -> Element {
     }
 }
 
-/// Rows that Mess and Faculty style themselves, with made-up people and food.
+/// The row Faculty styles itself, with a made-up person.
 #[component]
 fn ScreenRowSpecimens() -> Element {
     let member = crate::features::faculty::service::Faculty {
@@ -653,34 +711,187 @@ fn ScreenRowSpecimens() -> Element {
                 crate::features::faculty::ui::screen::FacultyRow { member, onopen: |_| {} }
             }
         }
-        Specimen { name: "mess-week",
-            div { class: "mw-strip",
-                for (wd, num) in [("Mon", 21), ("Tue", 22), ("Wed", 23), ("Thu", 24), ("Fri", 25), ("Sat", 26), ("Sun", 27)] {
-                    button { key: "{wd}", class: if num == 23 { "mw-day mw-day--on" } else { "mw-day" },
-                        span { class: "mw-day__wd ui-fit", "{wd}" }
-                        span { class: "mw-day__num ui-fit", "{num}" }
-                    }
+    }
+}
+
+/// Friends, profile and About pieces, with made-up people.
+#[component]
+fn PeopleSpecimens() -> Element {
+    use crate::features::friends::remote::RemoteFriend;
+    use crate::features::friends::state::Person;
+    use crate::ui::KeyValue;
+    let friend = |n: u8, name: &str, ghost: bool| Person {
+        key: format!("u:{n}"),
+        name: name.into(),
+        account: (n < 3).then(|| RemoteFriend {
+            id: n.to_string(),
+            name: name.into(),
+            avatar_url: None,
+            reg_no: None,
+            zone_id: None,
+            updated_at: None,
+            ghost,
+            i_share_zone: true,
+        }),
+        timetable: None,
+    };
+    let people = vec![
+        friend(1, "Example Friend", false),
+        friend(2, "Venkatasubramanian Example Longname", true),
+        friend(3, "Third Friend", false),
+    ];
+    let item = |label: &str, value: &str| KeyValue {
+        label: label.into(),
+        value: value.into(),
+        tone: Tone::Neutral,
+        copyable: false,
+    };
+    rsx! {
+        Specimen { name: "friends",
+            crate::features::friends::ui::people::FriendRows { people, now: 0, empty: "", onopen: |_| {} }
+        }
+        Specimen { name: "friends-none",
+            crate::features::friends::ui::people::FriendRows {
+                people: Vec::new(),
+                now: 0,
+                empty: "No friends yet. Scan a friend's QR or type their reg no.",
+                onopen: |_| {},
+            }
+        }
+        Specimen { name: "profile",
+            crate::features::student_details::profile::ProfileDetails {
+                name: "Venkatasubramanian Example Longname",
+                details: vec![
+                    item("Register number", "1234567890123"),
+                    item("Programme", "B.Tech. Electronics and Communication Engineering (Cyber Physical Systems)"),
+                    item("School", "School of Electrical and Electronics Engineering"),
+                    item("Semester", "5"),
+                ],
+            }
+        }
+        Specimen { name: "about",
+            crate::features::about::Facts { title: "Our promises", facts: crate::features::about::PROMISES }
+        }
+    }
+}
+
+/// The hostel screen's leading card in each state, and one month.
+#[component]
+fn HostelSpecimens() -> Element {
+    use crate::features::attendance::hostel::model::{
+        HostelDetails, HostelLogEntry, HostelStatus, MonthGroup,
+    };
+    use crate::features::attendance::hostel::ui::details_header::HostelHeader;
+    use crate::features::attendance::hostel::ui::month_section::HostelMonthSection;
+    use crate::features::attendance::model::LocalDate;
+    let on = |day| LocalDate {
+        year: 2026,
+        month: 12,
+        day,
+    };
+    let entry = |day, time: &str, status, raw: &str| HostelLogEntry {
+        date: on(day),
+        log_time: time.into(),
+        status,
+        raw_status: raw.into(),
+    };
+    let details = HostelDetails {
+        hostel_name: Some("EXAMPLE HOSTEL FOR SENIOR RESIDENTS BLOCK II".into()),
+        room_no: Some("B-204".into()),
+        mess_name: Some("NORTH MESS".into()),
+        allocated_on: chrono::NaiveDate::from_ymd_opt(2026, 7, 12),
+    };
+    let entries = vec![
+        entry(23, "21:42", HostelStatus::Present, "In"),
+        entry(22, "", HostelStatus::Absent, "Absent"),
+        entry(21, "20:58", HostelStatus::Permission, "Permission"),
+        entry(20, "18:05", HostelStatus::Other, "Out"),
+    ];
+    rsx! {
+        Specimen { name: "hostel",
+            HostelHeader { details: details.clone(), latest: entries[0].clone(), today: on(23) }
+            HostelMonthSection { group: MonthGroup { year: 2026, month: 12, entries: entries.clone() }, today: on(23) }
+        }
+        Specimen { name: "hostel-states",
+            HostelHeader { latest: entries[1].clone(), today: on(23) }
+            HostelHeader { latest: entries[2].clone(), today: on(23) }
+            HostelHeader { details, today: on(23) }
+        }
+    }
+}
+
+/// Notifications, Account, Support and Sync status pieces.
+#[component]
+fn SettingsSpecimens() -> Element {
+    use crate::background::campus_health::{Action, Check, Level, Report};
+    use crate::features::auth::ui::sync_status::{StatusRow, SyncSummary, TimingCard};
+    use crate::features::fundraiser::ui::SupportPitch;
+    use crate::features::settings::ui::campus_check::ReportRows;
+    use crate::features::student_details::ui::Choice;
+    let check = |title: &str, detail: &str, level, action| Check {
+        title: title.into(),
+        detail: detail.into(),
+        level,
+        action,
+    };
+    let sync = |resource: &str, status: &str| StatusRow {
+        resource: resource.into(),
+        status: status.into(),
+        rows: "12".into(),
+    };
+    let options = |list: &[&str]| {
+        list.iter()
+            .map(|o| ((*o).to_string(), (*o).to_string()))
+            .collect::<Vec<_>>()
+    };
+    rsx! {
+        Specimen { name: "campus-check",
+            Card { padded: false,
+                ReportRows {
+                    report: Report {
+                        level: Level::Fail,
+                        summary: "Fix the items marked below.".into(),
+                        checks: vec![
+                            check("Location permission", "Allowed only while the app is open", Level::Fail, Some(Action::AppSettings)),
+                            check("Phone location", "On", Level::Ok, None),
+                            check("Last share", "Didn't go through, 12 minutes ago", Level::Warn, None),
+                        ],
+                    },
+                    on_action: |_| {},
                 }
             }
-            div { class: "mw-date",
-                span { "Wednesday, 23 December" }
-                Badge { label: "Today", tone: Tone::Primary }
-            }
-            section { class: "mw-meal mw-meal--now",
-                div { class: "mw-meal__head",
-                    span { class: "mw-meal__name", "Breakfast" }
-                    span { class: "mw-meal__time", "7:00 AM – 9:00 AM" }
-                    Badge { label: "Now", tone: Tone::Success }
-                }
-                ul { class: "mw-items",
-                    for item in ["Idli", "Medu vada with extra crispy onion filling"] {
-                        li { key: "{item}", class: "mw-item",
-                            span { class: "mw-dot", style: "background:var(--c-success)" }
-                            "{item}"
-                        }
-                    }
+            Card { padded: false,
+                ReportRows {
+                    report: Report { level: Level::Ok, summary: "Campus sharing is working.".into(), checks: vec![] },
+                    on_action: |_| {},
                 }
             }
+        }
+        Specimen { name: "details-choices",
+            Choice {
+                label: "Where do you stay?",
+                options: options(&["Hostel", "Day scholar"]),
+                selected: Some("Hostel".to_string()),
+                error: None,
+                onchange: |_| {},
+            }
+            Choice {
+                label: "Appearance",
+                options: options(&["Light", "Dark", "Auto"]),
+                selected: None,
+                error: Some("Choose one".to_string()),
+                onchange: |_| {},
+            }
+        }
+        Specimen { name: "support", SupportPitch { on_support: |()| {} } }
+        Specimen { name: "sync-status",
+            SyncSummary { rows: vec![sync("internal_marks", "ok"), sync("fees", "error")] }
+            SyncSummary { rows: vec![sync("internal_marks", "ok"), sync("fees", "ok")] }
+            TimingCard { report: crate::features::auth::timing::Report::default(), on_reload: |()| {} }
+        }
+        Specimen { name: "banner-actions",
+            Banner { tone: Tone::Danger, message: "Couldn't save the theme: the disk is full. The previous choice is kept.", on_close: |()| {} }
+            Banner { tone: Tone::Info, message: "A new version is ready", action_label: "Update", on_action: |()| {}, on_close: |()| {} }
         }
     }
 }
@@ -773,6 +984,7 @@ fn ui_gallery() {
     // Global styles plus the ones screens inject themselves.
     let css = [
         crate::ui::stylesheet::full_stylesheet().as_str(),
+        crate::features::cgpa::ui::combination_table::CSS,
         crate::features::exam_schedule::ui::timeline::CSS,
         crate::features::academic_calendar::ui::CSS,
         crate::features::mess::ui::week_sheet::CSS,
@@ -782,7 +994,7 @@ fn ui_gallery() {
     ]
     .concat();
     let gallery = page(
-        &css,
+        &[css.as_str(), popups::EXTRA_CSS].concat(),
         &render(Gallery),
         "html,body{height:auto;overflow:auto}.gal{background:var(--c-bg);color:var(--c-text)}\
          .gal-spec{border-bottom:4px dashed #f0f;padding-bottom:8px}\

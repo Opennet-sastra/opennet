@@ -3,7 +3,7 @@
 //! with a URL built in (the Release workflow's `OPENNET_PRESENCE_URL`).
 //! Dev builds can change it under Settings → Developer tools → Presence
 //! server URL (`off`: Supabase). Design and API:
-//! `docs/presence-service.md`, `services/presence/README.md`.
+//! `docs/presence-service.md`, `services/presence-worker/README.md`.
 //!
 //! With a URL set:
 //! - **My spot** goes to `PUT /v1/me/spot` as one packed integer (see
@@ -434,7 +434,7 @@ mod tests {
 
     #[test]
     fn packs_like_the_service() {
-        // The example in services/presence/src/spot.rs.
+        // The example in services/presence-worker/src/spot.ts.
         assert_eq!(pack("g30:41:17:21"), Some(2_687_255));
         assert_eq!(unpack(2_687_255).as_deref(), Some("g30:41:17:21"));
         for code in ["g30:0:0:00", "g30:4095:4095:22", "g30:90:70:12"] {

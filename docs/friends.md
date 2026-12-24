@@ -1,9 +1,11 @@
 # Friends
 
-> **Dev builds with a presence server URL** use a different Friends, on the
-> MongoDB service: student Google accounts only, friends by reg no with
-> requests. See [MongoDB mode](#mongodb-mode-dev-builds) at the end. The rest
-> of this page is the official app (Supabase).
+> **Shipped builds run Friends on the Cloudflare Worker** (MongoDB): student
+> Google accounts only, friends by reg no with requests, at most 5 friends.
+> See [Friends on the Worker](#friends-on-the-worker) at the end. The rest of
+> this page describes the original Supabase flow (invite code and QR), which
+> the app still uses only when no presence server URL is set (a local build
+> without one, or a dev build with it set to `off`).
 
 One friends list for the whole app. Before this there were two unrelated
 ones: map friends (an invite code, on Supabase) and timetable friends (reg no
@@ -110,11 +112,20 @@ ui/         hub (Friends screen), setup (account + DOB), my_qr, person,
 New friend features (exam schedules, "meet me at", groups) add a half to
 `Person` and a share switch. The add flow, list and permissions stay the same.
 
-## MongoDB mode (dev builds)
+## Friends on the Worker
 
-When Settings → Developer tools → Presence server URL is set (or built into a
-dev build), Friends runs on the MongoDB service
-(`services/presence-worker`). Supabase is used only for Google sign-in.
+Release builds have the Worker's URL built in (`OPENNET_PRESENCE_URL` in the
+Release workflow), so Friends runs on the MongoDB service
+(`services/presence-worker`). Dev builds can change it under More → Developer
+tools → Presence server URL (`off` = Supabase). Supabase is used only for
+Google sign-in.
+
+- **Limit:** at most 5 friends (`friends/limit.rs`; the Worker enforces it
+  too, `MAX_FRIENDS`). People who already had more keep them; only adding is
+  blocked. At the limit the Friends screen shows a card that opens the
+  **Support opennet** screen (More → Friends → limit card), which pays by UPI
+  (`src/features/upi/`: amount picker, opens the phone's UPI app) or falls back
+  to <https://opennet.punith.tech/support/>.
 
 - **Students only.** Sign-in keeps only `<reg no>@sastra.ac.in` accounts
   (`account::state::sign_in`); the service refuses any other token. Faculty

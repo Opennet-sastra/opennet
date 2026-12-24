@@ -9,7 +9,8 @@
 use dioxus::prelude::*;
 
 use super::limit_card::LimitCard;
-use super::person::{spot_line, PersonSheet};
+use super::people::FriendRows;
+use super::person::PersonSheet;
 use super::setup::DobForm;
 use super::FriendsStore;
 use crate::features::account::state::{use_account, AccountState};
@@ -294,17 +295,60 @@ pub fn CloudFriendsScreen() -> Element {
         Screen {
             header: rsx! { TopBar { title: "Friends", back: true } },
             Stack { gap: Space::Lg,
-                // Me, and the ways to add.
-                Card {
-                    Stack { gap: Space::Md,
-                        ListRow {
-                            title: display_name.clone(),
-                            subtitle: format!("You · {my_reg}"),
-                            initial: presence::initial(&display_name),
+                if let Some(e) = store.remote_error.read().clone() {
+                    Banner {
+                        tone: Tone::Warning,
+                        message: e,
+                        action_label: "Retry",
+                        on_action: move |()| { spawn(async move { refresh(account, store, toast).await }); },
+                    }
+                }
+                if let Some(e) = store.error.read().clone() {
+                    Banner { tone: Tone::Danger, message: e }
+                }
+
+                if !cloud_state.incoming.is_empty() {
+                    Section { title: format!("Requests ({})", cloud_state.incoming.len()),
+                        Card { padded: false,
+                            for r in cloud_state.incoming.iter().cloned() {
+                                {request_row(r, true)}
+                            }
                         }
-                        if at_limit {
-                            LimitCard {}
-                        } else {
+                    }
+                }
+
+                if !has_dob {
+                    Card {
+                        DobForm {
+                            reg_no: my_reg.clone(),
+                            intro: if cloud_state.owe_cards > 0 {
+                                format!("{} friend(s) are waiting for your timetable. Add your date of birth: the parent portal checks it, and only your friends' phones can read it.", cloud_state.owe_cards)
+                            } else {
+                                "Add your date of birth so friends can see your timetable. The parent portal checks it, and only your friends' phones can read it.".to_owned()
+                            },
+                            error: None,
+                        }
+                    }
+                }
+
+                FriendRows {
+                    people: people.clone(),
+                    now,
+                    empty: if cloud_state.loaded {
+                        "No friends yet. Scan a friend's QR or type their reg no."
+                    } else {
+                        "Loading…"
+                    },
+                    onopen: move |key: String| open.set(Some(Open::Person(key))),
+                }
+
+                // Me, and the ways to add (or how to get more room).
+                if at_limit {
+                    LimitCard {}
+                    Text { variant: TextVariant::Caption, muted: true, "You: {display_name} · {my_reg}" }
+                } else {
+                    Card {
+                        Stack { gap: Space::Md,
                             div { style: "display:flex;gap:var(--space-sm)",
                                 div { style: "flex:1",
                                     Button {
@@ -355,42 +399,7 @@ pub fn CloudFriendsScreen() -> Element {
                                     }
                                 },
                             }
-                        }
-                    }
-                }
-
-                if let Some(e) = store.remote_error.read().clone() {
-                    Banner {
-                        tone: Tone::Warning,
-                        message: e,
-                        action_label: "Retry",
-                        on_action: move |()| { spawn(async move { refresh(account, store, toast).await }); },
-                    }
-                }
-                if let Some(e) = store.error.read().clone() {
-                    Banner { tone: Tone::Danger, message: e }
-                }
-
-                if !has_dob {
-                    Card {
-                        DobForm {
-                            reg_no: my_reg.clone(),
-                            intro: if cloud_state.owe_cards > 0 {
-                                format!("{} friend(s) are waiting for your timetable. Add your date of birth: the parent portal checks it, and only your friends' phones can read it.", cloud_state.owe_cards)
-                            } else {
-                                "Add your date of birth so friends can see your timetable. The parent portal checks it, and only your friends' phones can read it.".to_owned()
-                            },
-                            error: None,
-                        }
-                    }
-                }
-
-                if !cloud_state.incoming.is_empty() {
-                    Section { title: format!("Requests ({})", cloud_state.incoming.len()),
-                        Card { padded: false,
-                            for r in cloud_state.incoming.iter().cloned() {
-                                {request_row(r, true)}
-                            }
+                            Text { variant: TextVariant::Caption, muted: true, "You: {display_name} · {my_reg}" }
                         }
                     }
                 }
@@ -421,46 +430,6 @@ pub fn CloudFriendsScreen() -> Element {
                                 onchange: set_ghost,
                             }
                         },
-                    }
-                }
-                Section { title: limit::section_title(people.len()),
-                    if people.is_empty() {
-                        Text { variant: TextVariant::Caption, muted: true,
-                            if cloud_state.loaded {
-                                "No friends yet. Scan a friend's QR or type their reg no."
-                            } else {
-                                "Loading…"
-                            }
-                        }
-                    } else {
-                        Card { padded: false,
-                            for p in people.iter().cloned() {
-                                {
-                                    let subtitle = match (&p.account, &p.timetable) {
-                                        (Some(a), _) => spot_line(a, now),
-                                        (None, Some(_)) => "Timetable only (added on this phone)".to_owned(),
-                                        _ => String::new(),
-                                    };
-                                    let value = match (&p.account, &p.timetable) {
-                                        (Some(_), Some(t)) if !t.timetable.slots.is_empty() => "Map · Timetable",
-                                        (Some(_), _) => "Map",
-                                        _ => "Timetable",
-                                    };
-                                    let key = p.key.clone();
-                                    rsx! {
-                                        ListRow {
-                                            key: "{p.key}",
-                                            title: p.name.clone(),
-                                            subtitle,
-                                            initial: presence::initial(&p.name),
-                                            value: value.to_owned(),
-                                            chevron: true,
-                                            onclick: move |_| open.set(Some(Open::Person(key.clone()))),
-                                        }
-                                    }
-                                }
-                            }
-                        }
                     }
                 }
             }

@@ -8,7 +8,9 @@ use dioxus::prelude::*;
 use crate::features::about::WEBSITE_URL;
 use crate::features::app_update::LATEST_APK_URL;
 use crate::ui::layout::{use_toast, Screen, TopBar};
-use crate::ui::primitives::{Button, ButtonVariant, Card, IconName, Stack, Text, TextVariant};
+use crate::ui::primitives::{
+    Button, ButtonVariant, Card, IconName, Section, Stack, Text, TextVariant,
+};
 use crate::ui::theme::{Space, Tone};
 
 /// The message friends receive.
@@ -83,9 +85,6 @@ pub fn ShareScreen() -> Element {
                 Card {
                     Stack { gap: Space::Md,
                         Text { variant: TextVariant::Heading, "Scan to download" }
-                        Text { variant: TextVariant::Caption, muted: true,
-                            "Your friend points their phone camera at this code and the newest opennet APK downloads. Works for every future version too."
-                        }
                         if let Some(svg) = qr {
                             div {
                                 class: "ui-qr",
@@ -93,18 +92,21 @@ pub fn ShareScreen() -> Element {
                                 dangerous_inner_html: "{svg}",
                             }
                         }
+                        Text { variant: TextVariant::Caption, muted: true,
+                            "Your friend points their phone camera at the code and the newest opennet for Android downloads. The code never changes."
+                        }
                     }
                 }
                 Stack { gap: Space::Sm,
                     Button {
                         label: "Share on WhatsApp",
-                        icon: IconName::Users,
+                        icon: IconName::Message,
                         full_width: true,
                         onclick: move |_| open(wa.clone()),
                     }
                     Button {
                         label: "Share on Telegram",
-                        icon: IconName::Users,
+                        icon: IconName::Share,
                         variant: ButtonVariant::Secondary,
                         full_width: true,
                         onclick: move |_| open(tg.clone()),
@@ -120,10 +122,11 @@ pub fn ShareScreen() -> Element {
                         },
                     }
                 }
-                Card {
-                    Stack { gap: Space::Xs,
-                        Text { variant: TextVariant::Label, muted: true, "Message" }
-                        Text { variant: TextVariant::Body, "{message}" }
+                Section { title: "What your friend gets",
+                    Card {
+                        div { style: "white-space:pre-line",
+                            Text { variant: TextVariant::Body, "{message}" }
+                        }
                     }
                 }
             }

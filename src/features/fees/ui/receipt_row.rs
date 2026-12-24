@@ -8,7 +8,7 @@ use crate::features::fees::logic;
 use crate::features::fees::model::ReceiptId;
 use crate::features::fees::service::today_ist;
 use crate::features::fees::state::use_fees;
-use crate::ui::primitives::{Align, Axis, Badge, ListRow, Stack, Text, TextVariant};
+use crate::ui::primitives::{Align, Axis, Badge, BadgeFill, ListRow, Stack, Text, TextVariant};
 use crate::ui::theme::{Space, Tone};
 
 /// ListRow: particulars, subtitle = date + "Receipt <no>", value = amount;
@@ -40,7 +40,7 @@ pub fn ReceiptRow(id: ReceiptId) -> Element {
             Text { variant: TextVariant::Body, "{amount}" }
             if unseen || focused {
                 Stack { axis: Axis::Horizontal, gap: Space::Xs,
-                    Badge { label: "New", tone: Tone::Primary, solid: focused }
+                    Badge { label: "New", tone: Tone::Primary, solid: focused, fill: BadgeFill::Outline }
                 }
             }
         }

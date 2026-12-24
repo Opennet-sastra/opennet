@@ -31,13 +31,13 @@ pub fn SgpaTrend(semesters: Vec<SemesterResult>, on_select: EventHandler<u32>) -
                 Text { variant: TextVariant::Heading, "SGPA trend" }
                 div {
                     style: "display:flex;align-items:flex-end;gap:{Space::Sm.var()};height:{PLOT_HEIGHT + 40.0}px",
-                    role: "list",
+                    role: "group",
+                    "aria-label": "SGPA by semester",
                     for (semester , value) in bars {
                         button {
                             key: "{semester}",
                             class: "ui-press",
                             r#type: "button",
-                            role: "listitem",
                             "aria-label": "Semester {semester}, SGPA {format_gpa(value, 2)}",
                             style: "flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:{Space::Xs.var()};height:100%",
                             onclick: move |_| on_select.call(semester),

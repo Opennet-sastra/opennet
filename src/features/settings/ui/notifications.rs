@@ -1,11 +1,11 @@
 use dioxus::prelude::*;
 
-use super::super::model::SectionSpec;
 use super::super::state::SettingsState;
 use super::campus_check::CampusCheck;
 use crate::background::prefs::{self, BackgroundPrefs, RollCall};
 use crate::features::account::use_account;
-use crate::features::student_details::use_details;
+use crate::features::student_details::{model::StudentDetails, use_details};
+use crate::ui::layout::Route;
 use crate::ui::primitives::{Card, ListRow, Section, Switch};
 use crate::ui::theme::Tone;
 use crate::ui::IconName;
@@ -15,7 +15,7 @@ use crate::ui::IconName;
 /// for friends. Each change is saved, handed to Android and, the first time,
 /// asks for the permission it needs.
 #[component]
-pub fn NotificationsSection(spec: SectionSpec, state: SettingsState) -> Element {
+pub fn NotificationsSection(state: SettingsState) -> Element {
     let account = use_account();
     let details = use_details();
     let for_student = details
@@ -37,33 +37,14 @@ pub fn NotificationsSection(spec: SectionSpec, state: SettingsState) -> Element 
         prefs::push_schedule(next, account.signed_in());
     };
     let current = bg();
-    let rollcall_note = match (details.get(), for_student) {
-        (_, Some(rc)) => format!(
-            "Before the {} roll call ({}), if the hostel log doesn't show you in",
-            rc.label(),
-            if rc == RollCall::Girls {
-                "girls' hostels"
-            } else {
-                "boys' hostels"
-            }
-        ),
-        (Some(d), None) if d.residence == Some(sastrakit::Residence::DayScholar) => {
-            "Day scholars have no roll call".to_owned()
-        }
-        _ => "Needs hostel and gender: Account → Hostel, gender & date of birth".to_owned(),
-    };
-    let presence_note = if account.signed_in() {
-        "Friends see your 30 m spot on campus, even with the app closed (a notification shows while you are on campus)"
-    } else {
-        "Sign in with Google (in Account) first"
-    };
+    let signed_in = account.signed_in();
 
     rsx! {
-        Section { title: spec.title,
+        Section { title: "Reminders",
             Card { padded: false,
                 ListRow {
                     title: "Hostel roll call",
-                    subtitle: rollcall_note,
+                    subtitle: rollcall_note(details.get().as_ref(), for_student),
                     leading: IconName::Building,
                     trailing: rsx! {
                         Switch {
@@ -76,7 +57,7 @@ pub fn NotificationsSection(spec: SectionSpec, state: SettingsState) -> Element 
                 }
                 ListRow {
                     title: "Daily attendance",
-                    subtitle: "Present, absent and not updated, between 5:30 and 6 PM",
+                    subtitle: "The day's summary, by 6 PM",
                     leading: IconName::Bell,
                     trailing: rsx! {
                         Switch {
@@ -88,7 +69,7 @@ pub fn NotificationsSection(spec: SectionSpec, state: SettingsState) -> Element 
                 }
                 ListRow {
                     title: "Exam reminders",
-                    subtitle: "The evening before an exam and 3 days ahead, including dates you set",
+                    subtitle: "3 days ahead and the evening before",
                     leading: IconName::Clipboard,
                     trailing: rsx! {
                         Switch {
@@ -100,7 +81,7 @@ pub fn NotificationsSection(spec: SectionSpec, state: SettingsState) -> Element 
                 }
                 ListRow {
                     title: "Fee reminders",
-                    subtitle: "In the evening when a fee is due within 2 days or overdue",
+                    subtitle: "Due within 2 days, or overdue",
                     leading: IconName::Alert,
                     trailing: rsx! {
                         Switch {
@@ -110,23 +91,39 @@ pub fn NotificationsSection(spec: SectionSpec, state: SettingsState) -> Element 
                         }
                     },
                 }
-                ListRow {
-                    title: "Share my building on campus",
-                    subtitle: presence_note,
-                    leading: IconName::Map,
-                    trailing: rsx! {
-                        Switch {
-                            checked: current.campus_presence,
-                            label: "Share my building on campus",
-                            disabled: !account.signed_in(),
-                            onchange: move |v: bool| update(&|p| p.campus_presence = v),
-                        }
-                    },
+            }
+        }
+        Section { title: "Campus sharing",
+            Card { padded: false,
+                if signed_in {
+                    ListRow {
+                        title: "Share my building on campus",
+                        subtitle: "Friends see your 30 m spot on campus, even with the app closed. A notification shows while you are there.",
+                        leading: IconName::Map,
+                        trailing: rsx! {
+                            Switch {
+                                checked: current.campus_presence,
+                                label: "Share my building on campus",
+                                onchange: move |v: bool| update(&|p| p.campus_presence = v),
+                            }
+                        },
+                    }
+                } else {
+                    ListRow {
+                        title: "Share my building on campus",
+                        subtitle: if current.campus_presence {
+                            "On, but paused. It starts again when you sign in with Google."
+                        } else {
+                            "Sign in with Google in Account first"
+                        },
+                        leading: IconName::Map,
+                        onclick: move |_| { navigator().push(Route::Account {}); },
+                    }
                 }
-                if current.campus_presence && account.signed_in() {
+                if current.campus_presence && signed_in {
                     ListRow {
                         title: "Check campus sharing",
-                        subtitle: "Permissions, phone location, geofence and the last share",
+                        subtitle: "Permissions, location and the last share",
                         leading: IconName::Check,
                         value: if checking() { "Hide" } else { "Check" },
                         chevron: false,
@@ -138,5 +135,41 @@ pub fn NotificationsSection(spec: SectionSpec, state: SettingsState) -> Element 
                 }
             }
         }
+    }
+}
+
+/// What the roll-call reminder does, or why its switch is off. Missing
+/// details are asked for by `DetailsPrompt`, which covers this screen.
+fn rollcall_note(details: Option<&StudentDetails>, roll_call: Option<RollCall>) -> String {
+    match (details, roll_call) {
+        (_, Some(rc)) => format!(
+            "Before the {} roll call ({}), if you aren't checked in",
+            rc.label(),
+            if rc == RollCall::Girls {
+                "girls' hostels"
+            } else {
+                "boys' hostels"
+            }
+        ),
+        (Some(d), None) if d.residence == Some(sastrakit::Residence::DayScholar) => {
+            "Day scholars have no roll call".to_owned()
+        }
+        _ => "Needs your hostel and gender, in Account".to_owned(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn roll_call_row_says_why_it_is_off() {
+        let mut d = StudentDetails::default();
+        assert!(rollcall_note(None, None).contains("in Account"));
+        assert!(rollcall_note(Some(&d), None).contains("in Account"));
+        d.residence = Some(sastrakit::Residence::DayScholar);
+        assert!(rollcall_note(Some(&d), None).starts_with("Day scholars"));
+        let boys = rollcall_note(Some(&d), Some(RollCall::Boys));
+        assert!(boys.contains(RollCall::Boys.label()) && boys.contains("boys' hostels"));
     }
 }

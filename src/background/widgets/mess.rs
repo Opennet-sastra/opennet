@@ -20,6 +20,8 @@ pub struct MessCard {
     pub state: &'static str,
     /// The meal ("Lunch"), or the card's name when there is no meal to show.
     pub title: String,
+    /// The chosen mess, beside the meal; empty when there is no menu to show.
+    pub place: String,
     pub items: Vec<String>,
     /// The day's highlight line, when the menu has one.
     pub special: String,
@@ -72,6 +74,7 @@ fn message(state: &'static str, title: &str, text: &str, tap: &str) -> MessCard 
     MessCard {
         state,
         title: title.into(),
+        place: String::new(),
         items: Vec::new(),
         special: String::new(),
         message: text.into(),
@@ -88,21 +91,21 @@ pub fn mess_card(now: LocalDateTime, source: &Source) -> MessCard {
             "home",
         );
     }
-    if source.mess.is_none() {
+    let Some(place) = source.mess else {
         return message(
             "no_mess",
             "Mess menu",
-            "Open app to choose your mess",
+            "Open the app to choose your mess",
             "mess:picker",
         );
-    }
+    };
     let date: LocalDate = now.date;
     let tap = format!("mess:{}", date_key(date));
     let Some(menu) = source.menu else {
         return message(
             "no_menu",
             "Mess menu",
-            "Open app to download the menu",
+            "Open the app to download the menu",
             "home",
         );
     };
@@ -118,6 +121,7 @@ pub fn mess_card(now: LocalDateTime, source: &Source) -> MessCard {
     MessCard {
         state,
         title: kind.label().into(),
+        place: place.into(),
         items,
         special: day.and_then(|d| d.special.clone()).unwrap_or_default(),
         message: if state == "empty" {
@@ -247,6 +251,7 @@ mod tests {
         assert!(breakfast.items[0].ends_with("Mon Breakfast"));
         assert!(lunch.items[0].ends_with("Mon Lunch"));
         assert_eq!(lunch.state, "ready");
+        assert_eq!(lunch.place, "Boys Mess");
         assert_eq!(lunch.tap, "mess:2026-12-14");
     }
 

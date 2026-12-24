@@ -74,6 +74,7 @@ pub fn AddFriendSheet(store: FriendsStore, on_close: EventHandler<()>) -> Elemen
             on_close,
             title: "Add friend",
             dismissible: !busy(),
+            unsaved: [nickname(), reg_no(), dob_text()].iter().any(|t| !t.trim().is_empty()),
             footer: rsx! {
                 Button {
                     label: if busy() { "Fetching timetable…" } else { "Add friend" },
@@ -87,7 +88,7 @@ pub fn AddFriendSheet(store: FriendsStore, on_close: EventHandler<()>) -> Elemen
                     "Their timetable is read from SASTRA's parent portal by this phone and stored only here. Their date of birth is kept so you can refresh with one tap."
                 }
                 TextField {
-                    label: "Name",
+                    label: "Name (optional)",
                     placeholder: "What you call them",
                     value: nickname(),
                     disabled: busy(),

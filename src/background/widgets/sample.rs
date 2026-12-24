@@ -9,6 +9,9 @@ use crate::features::timetable::model::LocalDateTime;
 pub fn attendance() -> Attendance {
     Attendance {
         percent: "86.42%".into(),
+        fill: 86.42,
+        target: 75,
+        below: false,
         absent: 11,
         updated: "Sample data".into(),
     }
@@ -17,36 +20,48 @@ pub fn attendance() -> Attendance {
 pub fn class(now: LocalDateTime) -> ClassCard {
     ClassCard {
         header: long_date(now.date),
+        label: "Now",
         title: "Operating Systems".into(),
-        time: "9:45 AM - 10:45 AM".into(),
+        time: "9:45 - 10:45 AM".into(),
         venue: "VKJ 204".into(),
-        next: "Next: Computer Networks @ 11:00 AM".into(),
-        tone: "accent",
+        note: "",
+        next: "Computer Networks".into(),
+        next_at: "11:00 AM".into(),
     }
 }
 
 pub fn list(now: LocalDateTime) -> list::ListCard {
-    let row = |start: &str, end: &str, title: &str, detail: &str| list::Row {
+    let row = |state, start: &str, end: &str, title: &str, detail: &str| list::Row {
         start: start.into(),
         end: end.into(),
         title: title.into(),
         detail: detail.into(),
+        state,
+        pause: detail.is_empty(),
     };
     list::ListCard {
-        header: long_date(list::target_date(now)),
+        day: "Today",
+        header: long_date(now.date),
         rows: vec![
-            row("08:45", "09:45", "Database Management Systems", "VKJ 204"),
-            row("09:45", "10:45", "Operating Systems", "VKJ 204"),
-            row("11:00", "12:00", "Computer Networks", "VKJ 112"),
-            row("12:00", "01:00", "🍽️ Lunch Break", ""),
-            row("01:00", "02:00", "🆓 Free Hour", ""),
             row(
+                "past",
+                "08:45",
+                "09:45",
+                "Database Management Systems",
+                "VKJ 204",
+            ),
+            row("now", "09:45", "10:45", "Operating Systems", "VKJ 204"),
+            row("later", "11:00", "12:00", "Computer Networks", "VKJ 112"),
+            row("later", "12:00", "01:00", "Lunch", ""),
+            row("later", "01:00", "02:00", "Free", ""),
+            row(
+                "later",
                 "02:00",
                 "03:00",
                 "Design and Analysis of Algorithms",
                 "LTC 3",
             ),
-            row("03:15", "04:15", "Networks Lab", "CSE Lab 2"),
+            row("later", "03:15", "04:15", "Networks Lab", "CSE Lab 2"),
         ],
         empty: None,
     }
@@ -71,6 +86,7 @@ pub fn mess() -> MessCard {
     MessCard {
         state: "ready",
         title: "Lunch".into(),
+        place: "Sample mess".into(),
         items: items.iter().map(|s| (*s).to_string()).collect(),
         special: "Special: Payasam".into(),
         message: String::new(),

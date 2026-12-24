@@ -12,45 +12,92 @@
     <LinearLayout
         android:id="@+id/widget_content"
         android:layout_width="match_parent" android:layout_height="match_parent"
-        android:orientation="vertical" android:padding="8dp">
+        android:orientation="vertical" android:padding="14dp">
 
         <LinearLayout
+            android:id="@+id/widget_header"
             android:layout_width="match_parent" android:layout_height="wrap_content"
             android:orientation="horizontal" android:gravity="center_vertical">
 
             <ImageView
                 android:id="@+id/widget_icon"
-                android:layout_width="20dp" android:layout_height="20dp"
+                android:layout_width="18dp" android:layout_height="18dp"
                 android:src="@drawable/widget_mess" android:layout_marginEnd="8dp"
                 android:importantForAccessibility="no" />
 
             <TextView
                 android:id="@+id/widget_title"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:textColor="@color/widget_text" android:textSize="16sp"
+                android:maxLines="1" android:ellipsize="end"
+                android:fontFamily="sans-serif-medium"
+                android:text="@string/widget_mess_title" />
+
+            <TextView
+                android:id="@+id/widget_sub"
                 android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
-                android:text="@string/widget_mess_title"
-                android:textColor="@color/widget_primary" android:textSize="14sp" android:textStyle="bold"
-                android:fontFamily="sans-serif-medium" android:letterSpacing="0.05"
-                android:maxLines="1" android:ellipsize="end" />
+                android:textColor="@color/widget_text_muted" android:textSize="12sp"
+                android:maxLines="1" android:ellipsize="end"
+                android:layout_marginStart="8dp" />
 
             <ImageView
                 android:id="@+id/widget_logo"
-                android:layout_width="18dp" android:layout_height="18dp"
-                android:src="@drawable/widget_logo"
-                android:scaleType="fitCenter" android:importantForAccessibility="no" />
+                android:layout_width="16dp" android:layout_height="16dp"
+                android:src="@drawable/widget_logo" android:layout_marginStart="8dp"
+                android:importantForAccessibility="no" />
         </LinearLayout>
-
-        <ImageView
-            android:id="@+id/widget_divider"
-            android:layout_width="match_parent" android:layout_height="1dp"
-            android:background="@color/widget_border"
-            android:layout_marginTop="6dp" android:layout_marginBottom="6dp"
-            android:importantForAccessibility="no" />
 
         <ListView
             android:id="@+id/widget_items"
             android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
-            android:divider="@null" android:dividerHeight="0dp"
-            android:scrollbars="vertical" android:fadeScrollbars="true"
-            android:requiresFadingEdge="vertical" android:fadingEdgeLength="24dp" />
+            android:layout_marginTop="6dp" android:divider="@null" android:dividerHeight="0dp"
+            android:scrollbars="none" android:clipToPadding="false" android:listSelector="@android:color/transparent"
+            android:requiresFadingEdge="vertical" android:fadingEdgeLength="20dp" />
+
+        <LinearLayout
+            android:id="@+id/widget_empty"
+            android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+            android:orientation="vertical" android:gravity="center" android:visibility="gone">
+
+            <TextView
+                android:id="@+id/widget_empty_emoji"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:textColor="@color/widget_text" android:textSize="30sp"
+                android:maxLines="1" android:ellipsize="end"
+                android:importantForAccessibility="no" />
+
+            <TextView
+                android:id="@+id/widget_empty_title"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:textColor="@color/widget_text" android:textSize="15sp"
+                android:maxLines="2" android:ellipsize="end"
+                android:gravity="center" android:layout_marginTop="4dp" android:fontFamily="sans-serif-medium" />
+
+            <TextView
+                android:id="@+id/widget_empty_subtitle"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:textColor="@color/widget_text_muted" android:textSize="12sp"
+                android:maxLines="2" android:ellipsize="end"
+                android:gravity="center" android:layout_marginTop="2dp" />
+        </LinearLayout>
+
+        <FrameLayout
+            android:id="@+id/widget_strip"
+            android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp">
+
+            <ImageView
+                android:id="@+id/widget_strip_bg"
+                android:layout_width="match_parent" android:layout_height="match_parent"
+                android:src="@drawable/widget_tint" android:scaleType="fitXY"
+                android:importantForAccessibility="no" />
+
+            <TextView
+                android:id="@+id/widget_special"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:textColor="@color/widget_text" android:textSize="12sp"
+                android:maxLines="1" android:ellipsize="end"
+                android:fontFamily="sans-serif-medium"
+                android:paddingStart="10dp" android:paddingEnd="10dp" android:paddingTop="6dp" android:paddingBottom="6dp" />
+        </FrameLayout>
     </LinearLayout>
 </FrameLayout>

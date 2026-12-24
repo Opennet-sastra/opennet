@@ -1,12 +1,10 @@
-//! One component row: label + "14 / 20" pill, "Absent" / "Not entered" badges.
+//! One component row: label + "14 / 20", or "Absent" / "Not entered".
 
 use dioxus::prelude::*;
 
 use crate::features::internal_marks::logic::totals::format_mark;
 use crate::features::internal_marks::model::{Component, MarkValue};
-use crate::ui::{
-    Align, Axis, Badge, BadgeFill, ProgressBar, Space, Stack, Text, TextVariant, Tone,
-};
+use crate::ui::{Align, Axis, Badge, ProgressBar, Space, Stack, Text, TextVariant, Tone};
 
 #[component]
 pub fn BreakdownRow(component: Component) -> Element {
@@ -27,7 +25,7 @@ pub fn BreakdownRow(component: Component) -> Element {
                         Badge { label: "Absent", tone: Tone::Danger }
                     },
                     MarkValue::NotEntered => rsx! {
-                        Badge { label: "Not entered", tone: Tone::Neutral, fill: BadgeFill::Soft }
+                        Text { variant: TextVariant::Caption, "Not entered" }
                     },
                 }
             }

@@ -99,7 +99,8 @@ pub fn Button(
 pub(crate) const CSS: &str = ".ui-btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-sm);max-width:100%;border-radius:var(--radius-full);font-weight:600;line-height:1.2;text-align:center;transition:transform 120ms ease,background 160ms ease,opacity 160ms ease}\
 .ui-btn__label{min-width:0;overflow-wrap:break-word}\
 .ui-btn:disabled{opacity:0.5;cursor:default}\
-.ui-btn--sm{min-height:32px;padding:var(--space-xs) var(--space-md);font-size:var(--fs-sm)}\
+.ui-btn--sm:not(.ui-btn--icon)::after{content:'';position:absolute;inset:-7px -1px}\
+.ui-btn--sm{position:relative;min-height:32px;padding:var(--space-xs) var(--space-md);font-size:var(--fs-sm)}\
 .ui-btn--md{min-height:48px;padding:var(--space-xs) var(--space-lg);font-size:var(--fs-md)}\
 .ui-btn--lg{min-height:56px;padding:var(--space-xs) var(--space-xl);font-size:var(--fs-md)}\
 .ui-btn--icon{padding:0;width:48px;height:48px;min-height:0;flex:none}\

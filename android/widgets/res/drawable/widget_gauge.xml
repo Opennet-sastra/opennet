@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The empty gauge, until the first real one is drawn. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="120dp" android:height="92dp" android:viewportWidth="200" android:viewportHeight="154">
+    <path android:pathData="M21.2,145.5 A91,91 0 1,1 178.8,145.5"
+        android:strokeColor="@color/widget_border" android:strokeWidth="17" android:strokeLineCap="round" />
+</vector>

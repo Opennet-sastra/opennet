@@ -133,6 +133,7 @@ pub fn PersonSheet(store: FriendsStore, person: Person, on_close: EventHandler<(
                     ListRow {
                         title: "On the map",
                         leading: IconName::Map,
+                        plain: true,
                         subtitle: match &person.account {
                             Some(a) => spot_line(a, now),
                             None => "Not friends on the map. Scan each other's QR to add it.".to_owned(),
@@ -145,6 +146,7 @@ pub fn PersonSheet(store: FriendsStore, person: Person, on_close: EventHandler<(
                     ListRow {
                         title: "Timetable",
                         leading: IconName::Clock,
+                        plain: true,
                         subtitle: if person.timetable.is_some() {
                             "See their week and when you're both free".to_owned()
                         } else {

@@ -110,7 +110,7 @@ pub(crate) fn append_css(css: &mut String) {
     }
     css.push_str(
         ".ui-theme,.ui-theme-preview{font-family:var(--theme-font,Urbanist),system-ui,sans-serif}\
-         .ui-text--title,.ui-text--heading,.ui-topbar__title,.ui-sheet__title,.ui-dialog__title{font-family:var(--theme-heading,Urbanist),system-ui,sans-serif;font-synthesis:none}\
+         .ui-text--title,.ui-text--heading,.ui-topbar__title,.ui-sheet__title{font-family:var(--theme-heading,Urbanist),system-ui,sans-serif;font-synthesis:none}\
          .ui-text--label,.ui-stat__label,.ui-topbar__subtitle,.ui-bar__caption,time{font-family:var(--theme-label,Urbanist),system-ui,sans-serif;font-synthesis:none}",
     );
 }

@@ -10,9 +10,10 @@ use serde::Deserialize;
 
 use crate::features::auth::use_auth;
 use crate::features::syllabus::service;
+use crate::features::timetable::logic::title_case;
 use crate::ui::layout::{Screen, TopBar};
 use crate::ui::primitives::{
-    Banner, Button, ButtonVariant, Card, EmptyState, IconName, Skeleton, Stack, Text,
+    Banner, Button, ButtonVariant, Card, EmptyState, IconName, Skeleton, Stack, Text, TextVariant,
 };
 use crate::ui::theme::{Space, Tone};
 
@@ -44,6 +45,13 @@ pub fn SyllabusViewerScreen(code: String) -> Element {
     let mut load = use_signal(|| Load::Loading);
     let mut downloading = use_signal(|| false);
 
+    // The course's name, when the portal's course list has it.
+    let name = use_hook(|| {
+        let courses = crate::features::courses::service::read(&auth.kit()?).ok()?;
+        let course = courses.into_iter().find(|c| c.course_code == code)?;
+        course.course_title.as_deref().map(title_case)
+    });
+
     let read_code = code.clone();
     let mut read = move || {
         let Some(kit) = auth.kit() else {
@@ -68,6 +76,7 @@ pub fn SyllabusViewerScreen(code: String) -> Element {
         move || read()
     });
 
+    let mut retry = read.clone();
     let dl_code = code.clone();
     let mut download = move |()| {
         let Some(kit) = auth.kit() else { return };
@@ -97,6 +106,16 @@ pub fn SyllabusViewerScreen(code: String) -> Element {
                 title: "Couldn't open the syllabus",
                 message: e,
                 tone: Tone::Danger,
+                action_label: "Retry",
+                on_action: move |()| retry(),
+            }
+        },
+        Load::Missing(_) if downloading() => rsx! {
+            Card {
+                Stack { gap: Space::Md,
+                    Text { variant: TextVariant::Body, "Downloading the syllabus…" }
+                    Skeleton { height: 48, lines: 4 }
+                }
             }
         },
         Load::Missing(err) => rsx! {
@@ -107,7 +126,7 @@ pub fn SyllabusViewerScreen(code: String) -> Element {
                     "Syllabi download after your courses sync. Download it now to keep it offline.".into()
                 }),
                 tone: Tone::Neutral,
-                action_label: if downloading() { "Downloading…" } else { "Download" },
+                action_label: "Download",
                 on_action: move |()| {
                     if !*downloading.peek() {
                         download(());
@@ -126,7 +145,7 @@ pub fn SyllabusViewerScreen(code: String) -> Element {
 
     rsx! {
         Screen {
-            header: rsx! { TopBar { title: "{code}", back: true } },
+            header: rsx! { TopBar { title: "{code}", subtitle: name, back: true } },
             {body}
         }
     }
@@ -220,7 +239,7 @@ fn AndroidPages(path: String, info: String) -> Element {
     rsx! {
         Stack { gap: Space::Md,
             div { style: "display:flex;align-items:center;justify-content:space-between;gap:12px",
-                Text { muted: true, "{info}" }
+                Text { variant: TextVariant::Caption, muted: true, "{info}" }
                 Button {
                     variant: ButtonVariant::Secondary,
                     label: if zoomed() { "Fit width" } else { "Zoom" },
@@ -256,7 +275,7 @@ fn DesktopOpen(path: String, info: String) -> Element {
         Stack { gap: Space::Md,
             Card {
                 Stack { gap: Space::Sm,
-                    Text { muted: true, "{info}" }
+                    Text { variant: TextVariant::Caption, muted: true, "{info}" }
                     Button {
                         label: "Open PDF",
                         icon: IconName::FileText,

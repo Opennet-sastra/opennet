@@ -108,7 +108,7 @@ pub fn BunkCard(
                 target.0
             );
             let hint = if ready {
-                "No teaching hours left in this semester's plan. Check Adjust hours and Recalibrate."
+                "No teaching hours left in this semester's plan. Check Adjust hours and Working days."
             } else {
                 "The semester budget needs the academic calendar and your timetable."
             };
@@ -131,7 +131,7 @@ pub fn BunkCard(
                         onclick: move |_| on_adjust.call(()),
                     }
                     Button {
-                        label: "Recalibrate",
+                        label: "Working days",
                         variant: ButtonVariant::Secondary,
                         full_width: true,
                         disabled: !ready,

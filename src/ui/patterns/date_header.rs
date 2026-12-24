@@ -45,7 +45,7 @@ pub fn DateHeader(
                 div { class: "ui-dhead__line",
                     span { class: "ui-dhead__title", "{title}" }
                     if today {
-                        Badge { label: "Today", tone: Tone::Primary, solid: true }
+                        Badge { label: "Today", tone: Tone::Primary }
                     }
                 }
                 if let Some(n) = &note {

@@ -1,14 +1,15 @@
-//! Bottom `Sheet` with one semester's courses: code, name, credits, grade badge,
-//! re-attempt marker, CIA mark; footer shows credits and credit-points.
+//! Bottom `Sheet` with one semester's courses: code, name, credits, grade,
+//! re-attempt marker, CIA mark; the SGPA, credits and credit points lead.
 
 use dioxus::prelude::*;
 
-use super::{grade_tone, plural};
+use super::{plural, GradeText};
 use crate::features::cgpa::logic::attempts::{format_exam_month, latest_per_course};
 use crate::features::cgpa::logic::gpa::format_gpa;
-use crate::features::cgpa::logic::grade::{label, points};
+use crate::features::cgpa::logic::grade::points;
 use crate::features::cgpa::model::{CourseAttempt, SemesterResult};
-use crate::ui::primitives::{Badge, Card, ListRow, Sheet, Text, TextVariant};
+use crate::ui::primitives::{Card, Grid, ListRow, Sheet, Stack, StatTile, Text, TextVariant};
+use crate::ui::theme::{Space, Tone};
 
 /// How a listed sitting relates to the counted one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -88,41 +89,36 @@ pub fn SemesterSheet(semester: Option<SemesterResult>, on_close: EventHandler<()
         };
     };
     let rows = sheet_rows(&s);
-    let footer = {
-        let sgpa = s
-            .sgpa()
-            .map_or_else(|| "–".to_owned(), |v| format_gpa(v, 2));
-        format!(
-            "{} · {} credit points · SGPA {sgpa}",
-            plural(s.credits_registered, "credit"),
-            credit_points(&s)
-        )
-    };
+    let sgpa = s
+        .sgpa()
+        .map_or_else(|| "–".to_owned(), |v| format_gpa(v, 2));
     rsx! {
         Sheet {
             open: true,
             on_close,
             title: "Semester {s.semester}",
-            footer: rsx! {
-                Text { variant: TextVariant::Caption, "{footer}" }
-            },
             if rows.is_empty() {
                 Text { variant: TextVariant::Caption, "No course results published for this semester." }
             } else {
-                Card { padded: false,
-                    for (i , r) in rows.into_iter().enumerate() {
-                        ListRow {
-                            key: "{i}",
-                            title: r.attempt.name.clone(),
-                            subtitle: row_subtitle(&r),
-                            disabled: r.mark == Mark::EarlierAttempt,
-                            trailing: rsx! {
-                                Badge {
-                                    label: label(&r.attempt.grade).to_owned(),
-                                    tone: grade_tone(&r.attempt.grade),
-                                    solid: r.mark != Mark::EarlierAttempt,
-                                }
-                            },
+                Stack { gap: Space::Md,
+                    Grid { columns: 3, min_col_em: 5.0,
+                        StatTile { value: sgpa, label: "SGPA", tone: Tone::Primary }
+                        StatTile { value: s.credits_registered.to_string(), label: "Credits" }
+                        StatTile { value: credit_points(&s).to_string(), label: "Credit points" }
+                    }
+                    Card { padded: false,
+                        for (i , r) in rows.into_iter().enumerate() {
+                            ListRow {
+                                key: "{i}",
+                                title: r.attempt.name.clone(),
+                                subtitle: row_subtitle(&r),
+                                disabled: r.mark == Mark::EarlierAttempt,
+                                trailing: rsx! {
+                                    GradeText {
+                                        grade: r.attempt.grade.clone(),
+                                    }
+                                },
+                            }
                         }
                     }
                 }

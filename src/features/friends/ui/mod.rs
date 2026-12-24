@@ -8,6 +8,7 @@ mod hub;
 mod limit_card;
 mod list;
 mod my_qr;
+pub(crate) mod people;
 mod person;
 mod setup;
 

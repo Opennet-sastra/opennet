@@ -2,7 +2,7 @@
 //! Components read `state::use_exam_schedule()` instead of prop-drilling.
 
 pub mod banners; // stale / session-expired notices
-pub mod cells; // kind tone, venue text, countdown badge
+pub mod cells; // venue text, countdown
 pub mod date_sheet; // set the date of an exam announced by circular
 pub mod hero; // "Next exam · 8 days" countdown card
 pub mod screen; // ExamScheduleScreen

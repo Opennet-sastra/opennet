@@ -352,10 +352,10 @@ pub fn AttendanceScreen() -> Element {
                 "Sign in to see attendance",
                 "Your portal session isn't available.".to_string(),
             ),
-            Some(e) => (
-                "Couldn't load attendance",
-                format!("Check your connection and try again. ({e:?})"),
-            ),
+            Some(e) => ("Couldn't load attendance", {
+                log::warn!("attendance: could not load: {e:?}");
+                "Check your connection and try again.".to_string()
+            }),
             None => (
                 "No attendance yet",
                 "Nothing has been posted for this semester.".to_string(),
@@ -453,8 +453,8 @@ pub fn AttendanceScreen() -> Element {
                     left: left_for(&course.record.course_code),
                     on_close: move |()| detail_for.set(None),
                     on_absent_dates: move |()| {
+                        // Opens over this one: closing it comes back here.
                         absent_for.set(detail_for());
-                        detail_for.set(None);
                     },
                 }
             }

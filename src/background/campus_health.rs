@@ -328,8 +328,8 @@ fn share_check(
 fn finish(checks: Vec<Check>) -> Report {
     let level = checks.iter().map(|c| c.level).max().unwrap_or(Level::Ok);
     let summary = match level {
-        Level::Fail => "Campus sharing can't work until the items marked below are fixed.",
-        Level::Warn => "Campus sharing works, with warnings.",
+        Level::Fail => "Fix the items marked below.",
+        Level::Warn => "It works, but check the items below.",
         Level::Ok | Level::Info => "Campus sharing is working.",
     }
     .to_owned();

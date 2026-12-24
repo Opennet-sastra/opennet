@@ -9,10 +9,10 @@ use dioxus::prelude::*;
 pub fn CountBadge(count: u32, #[props(default = 9)] max: u32, children: Element) -> Element {
     let label = count_label(count, max);
     rsx! {
-        span { class: "ui-count",
+        span { class: "ui-countbadge",
             {children}
             if count > 0 {
-                span { class: "ui-count__dot", "aria-label": "{count} unread", "{label}" }
+                span { class: "ui-countbadge__dot", "aria-label": "{count} unread", "{label}" }
             }
         }
     }
@@ -27,11 +27,18 @@ pub fn count_label(count: u32, max: u32) -> String {
     }
 }
 
-pub(crate) const CSS: &str = ".ui-count{position:relative;display:inline-flex}.ui-count__dot{position:absolute;top:-2px;right:-2px;min-width:16px;height:16px;padding:0 4px;border-radius:var(--radius-full);background:var(--c-danger);color:var(--c-bg);font-size:var(--fs-xs);font-weight:700;line-height:16px;text-align:center;pointer-events:none}";
+pub(crate) const CSS: &str = ".ui-countbadge{position:relative;display:inline-flex}.ui-countbadge__dot{position:absolute;top:-2px;right:-2px;min-width:16px;height:16px;padding:0 4px;border-radius:var(--radius-full);background:var(--c-danger);color:var(--c-bg);font-size:var(--fs-xs);font-weight:700;line-height:16px;text-align:center;pointer-events:none}";
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `.ui-count` belongs to the count-up numbers, whose `::before` prints a
+    /// counter: sharing the name put a stray "0" beside the bell.
+    #[test]
+    fn class_is_not_the_count_up_one() {
+        assert!(!CSS.contains(".ui-count{") && !CSS.contains(".ui-count_"));
+    }
 
     #[test]
     fn label_caps_at_max() {

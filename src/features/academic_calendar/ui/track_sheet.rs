@@ -3,7 +3,8 @@
 use dioxus::prelude::*;
 
 use crate::features::academic_calendar::model::{CalendarTrack, Campus, TrackId};
-use crate::ui::{Card, Icon, IconName, ListRow, Section, Sheet, Text, TextVariant};
+use crate::ui::theme::Tone;
+use crate::ui::{Card, EmptyState, Icon, IconName, ListRow, Section, Sheet, Text, TextVariant};
 
 fn campus_name(campus: Campus) -> &'static str {
     match campus {
@@ -37,15 +38,18 @@ fn groups(tracks: &[CalendarTrack]) -> Vec<(String, Vec<&CalendarTrack>)> {
 
 /// `Sheet` listing tracks grouped by campus, then `audience` (`Section`
 /// per group, `ListRow` per track, check icon on the selected one).
-/// Not dismissible when `selected` is `None` (first run).
+/// Not dismissible when `selected` is `None` (first run), unless the list
+/// `failed` to load: then it offers Retry and can be closed.
 #[component]
 pub fn TrackSheet(
     tracks: Vec<CalendarTrack>,
     selected: Option<TrackId>,
+    #[props(default)] failed: bool,
+    on_retry: EventHandler<()>,
     on_pick: EventHandler<TrackId>,
     on_close: EventHandler<()>,
 ) -> Element {
-    let dismissible = selected.is_some();
+    let dismissible = selected.is_some() || failed;
     rsx! {
         Sheet {
             open: true,
@@ -53,7 +57,18 @@ pub fn TrackSheet(
             dismissible,
             on_close,
             if tracks.is_empty() {
-                Text { variant: TextVariant::Caption, "Loading programmes…" }
+                if failed {
+                    EmptyState {
+                        icon: IconName::Offline,
+                        tone: Tone::Danger,
+                        title: "Couldn't load the programmes",
+                        message: "Check your connection and try again.",
+                        action_label: "Retry",
+                        on_action: move |()| on_retry.call(()),
+                    }
+                } else {
+                    Text { variant: TextVariant::Caption, "Loading programmes…" }
+                }
             }
             for (heading, list) in groups(&tracks) {
                 Section { key: "{heading}", title: heading.clone(),

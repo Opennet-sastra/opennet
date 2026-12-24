@@ -15,7 +15,11 @@ use dioxus::prelude::*;
 /// - `lead`: custom start column (a class time) instead of a circle.
 /// - `status_tone`: colours `value` (trailing status text, semibold).
 /// - `trailing`: custom right element (Badge, Switch); overrides `value`.
-/// - `below`: full-width line under title/subtitle (badge rows); wraps.
+/// - `below`: full-width line under title/subtitle (status labels); wraps.
+/// - `selected`: one choice in a list: a check when true, announced as pressed
+///   or not, and no chevron.
+/// - `expanded`: for a row that opens and closes what is under it: tells
+///   screen readers which.
 /// - `chevron`: show a ›; defaults to `true` when `onclick` is set.
 /// - `disabled`.
 /// - `onclick`: makes the row pressable.
@@ -32,12 +36,14 @@ pub fn ListRow(
     status_tone: Option<Tone>,
     trailing: Option<Element>,
     below: Option<Element>,
+    selected: Option<bool>,
+    expanded: Option<bool>,
     chevron: Option<bool>,
     #[props(default)] disabled: bool,
     onclick: Option<EventHandler<MouseEvent>>,
 ) -> Element {
     let pressable = onclick.is_some() && !disabled;
-    let show_chevron = chevron.unwrap_or(onclick.is_some());
+    let show_chevron = chevron.unwrap_or(onclick.is_some() && selected.is_none());
     let mut class = String::from("ui-row");
     if subtitle.is_some() {
         class.push_str(" ui-row--two-line");
@@ -58,6 +64,8 @@ pub fn ListRow(
         div {
             class,
             role: if pressable { "button" },
+            "aria-pressed": selected.filter(|_| pressable).map(|on| if on { "true" } else { "false" }),
+            "aria-expanded": expanded.map(|on| if on { "true" } else { "false" }),
             "aria-disabled": if disabled { "true" },
             onclick: move |e| {
                 if disabled {
@@ -88,6 +96,10 @@ pub fn ListRow(
                 }
                 if let Some(t) = trailing {
                     div { class: "ui-row__trailing", {t} }
+                } else if selected == Some(true) {
+                    div { class: "ui-row__trailing",
+                        Icon { name: IconName::Check, size: 20, tone: Tone::Primary }
+                    }
                 } else if let Some(v) = &value {
                     span {
                         class: if status_tone.is_some() { "ui-row__value ui-row__value--status" } else { "ui-row__value" },
@@ -123,5 +135,5 @@ pub(crate) const CSS: &str = ".ui-row{position:relative;display:flex;align-items
 .ui-row__value{flex:0 1 auto;min-width:0;margin-left:auto;font-size:var(--fs-md);color:var(--c-text-secondary);text-align:end;overflow-wrap:anywhere}\
 .ui-row__trailing{flex:0 1 auto;min-width:0;max-width:100%;margin-left:auto;display:flex;align-items:center;justify-content:flex-end}\
 .ui-row__trailing .ui-stack--h{flex-wrap:wrap;justify-content:flex-end}\
-.ui-row__below{flex:1 0 100%;min-width:0;display:flex;flex-wrap:wrap;gap:var(--space-xs);padding-top:2px}.ui-row__below .ui-badge{padding:0 var(--space-sm)}\
+.ui-row__below{flex:1 0 100%;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-xs) var(--space-md);padding-top:2px}.ui-row__below:has(>.ui-badge:not(.ui-badge--quiet)){gap:var(--space-xs)}.ui-row__below .ui-badge:not(.ui-badge--quiet){padding:0 var(--space-sm)}\
 .ui-row__chevron{flex:none;color:var(--c-text-muted);margin-inline-end:calc(-1 * var(--space-xs))}";

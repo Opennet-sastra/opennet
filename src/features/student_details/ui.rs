@@ -13,7 +13,7 @@ use crate::features::friends::identity;
 use crate::features::friends::service::{check_dob, DobCheck};
 use crate::ui::layout::use_toast;
 use crate::ui::primitives::{
-    Button, ButtonVariant, FieldKind, IconName, ListRow, Sheet, Stack, Text, TextField, TextVariant,
+    Button, FieldKind, IconName, ListRow, Sheet, Stack, Text, TextField, TextVariant,
 };
 use crate::ui::theme::{Space, Tone};
 
@@ -113,23 +113,16 @@ fn DetailsForm(current: StudentDetails, first_time: bool) -> Element {
             open: true,
             title: if first_time { "A few details about you" } else { "Your details" },
             dismissible: !first_time && !busy(),
+            unsaved: residence() != current.residence || gender() != current.gender || !dob().is_empty(),
             on_close: move |()| close(),
             footer: rsx! {
-                if !first_time {
-                    Button {
-                        label: "Cancel",
-                        variant: ButtonVariant::Ghost,
-                        disabled: busy(),
-                        onclick: move |_| close(),
-                    }
-                }
-                Button { label: "Save", loading: busy(), onclick: save }
+                Button { label: "Save", full_width: true, loading: busy(), onclick: save }
             },
             Stack { gap: Space::Lg,
                 if first_time {
                     Text {
                         variant: TextVariant::Caption,
-                        "Needed for hostel roll-call reminders, your mess menu and friends features. You can change them any time in Settings."
+                        "Needed for hostel roll-call reminders, your mess menu and friends features. You can change them any time in Account."
                     }
                 }
                 Choice {
@@ -165,7 +158,7 @@ fn DetailsForm(current: StudentDetails, first_time: bool) -> Element {
 
 /// Labelled single-choice pill group (same look as the theme picker).
 #[component]
-fn Choice(
+pub(crate) fn Choice(
     label: String,
     options: Vec<(String, String)>,
     selected: Option<String>,
@@ -174,7 +167,7 @@ fn Choice(
 ) -> Element {
     rsx! {
         Stack { gap: Space::Xs,
-            Text { "{label}" }
+            span { class: "ui-field__label", "{label}" }
             div { class: "ui-segmented", role: "radiogroup", "aria-label": "{label}",
                 for (key, text) in options {
                     button {

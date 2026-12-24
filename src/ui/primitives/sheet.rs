@@ -88,6 +88,8 @@ pub fn OverlayRegistration(on_close: Option<EventHandler<()>>) -> Element {
 /// - `placement`.
 /// - `dismissible`: allow scrim/close button to close (default true; false for
 ///   blocking flows).
+/// - `unsaved`: something typed would be lost: every way of closing asks
+///   "Discard your changes?" first.
 /// - `footer`: optional pinned action row (Buttons).
 /// - `children`: scrollable body.
 /// Android back closes the topmost dismissible sheet (`OverlayStack`); on a
@@ -102,6 +104,7 @@ pub fn Sheet(
     subtitle: Option<String>,
     #[props(default)] placement: SheetPlacement,
     #[props(default = true)] dismissible: bool,
+    #[props(default)] unsaved: bool,
     footer: Option<Element>,
     children: Element,
 ) -> Element {
@@ -112,6 +115,29 @@ pub fn Sheet(
     let was_open = use_hook(|| Rc::new(Cell::new(open)));
     let round = use_hook(|| Rc::new(Cell::new(0u64)));
     let mut leaving = use_signal(|| false);
+    // Close button, scrim, swipe, Escape and Android back all come through here.
+    let mut asking = use_signal(|| false);
+    // It checks `dismissible` itself: that can change while the sheet is open
+    // (a list that fails to load, a save in flight), and Android back and the
+    // swipe keep the handler they were given when it opened.
+    let request_close = use_callback(move |()| {
+        if !dismissible {
+            return;
+        }
+        if !unsaved {
+            on_close.call(());
+        } else {
+            // Closing again while asked means "keep editing".
+            let asked = *asking.peek();
+            asking.set(!asked);
+        }
+    });
+    // Undoing the edit by hand answers the question too.
+    use_effect(use_reactive!(|unsaved| {
+        if !unsaved && *asking.peek() {
+            asking.set(false);
+        }
+    }));
     {
         let was_open = was_open.clone();
         use_effect(use_reactive!(|open| {
@@ -140,21 +166,23 @@ pub fn Sheet(
     // Swipe-to-close runs in the page (like pull-to-refresh): a round trip to
     // Rust per finger move lags on phones. Rust only hears "dismiss".
     // Attached on every mount: a reopened sheet is a new element.
-    let swipe = placement == SheetPlacement::Bottom && dismissible;
-    let swipe_script = swipe.then(|| swipe_js(&drag_id));
+    let bottom = placement == SheetPlacement::Bottom;
+    let swipe = bottom && dismissible;
+    let swipe_script = bottom.then(|| swipe_js(&drag_id));
+    let focus_id = drag_id.clone();
     let placement_class = match placement {
         SheetPlacement::Bottom => "ui-sheet--bottom",
         SheetPlacement::Center => "ui-sheet--center",
     };
     rsx! {
         if open {
-            OverlayRegistration { on_close: dismissible.then_some(on_close) }
+            OverlayRegistration { on_close: request_close }
         }
         div {
             class: if open { "ui-sheet__scrim" } else { "ui-sheet__scrim ui-sheet__scrim--closing" },
             onclick: move |_| {
-                if dismissible && open {
-                    on_close.call(());
+                if open {
+                    request_close.call(());
                 }
             },
             div {
@@ -162,6 +190,7 @@ pub fn Sheet(
                 class: "ui-sheet {placement_class}{closing}",
                 role: "dialog",
                 "aria-modal": "true",
+                "aria-label": title.clone(),
                 tabindex: "-1",
                 onclick: move |e| e.stop_propagation(),
                 onmounted: move |e| {
@@ -175,7 +204,7 @@ pub fn Sheet(
                 onkeydown: move |e| {
                     if e.key() == Key::Escape && dismissible && open {
                         e.stop_propagation();
-                        on_close.call(());
+                        request_close.call(());
                     }
                 },
                 if swipe {
@@ -188,7 +217,7 @@ pub fn Sheet(
                         "aria-hidden": "true",
                         onclick: move |_| {
                             if open {
-                                on_close.call(());
+                                request_close.call(());
                             }
                         },
                     }
@@ -208,15 +237,47 @@ pub fn Sheet(
                                 icon: IconName::Close,
                                 aria_label: "Close",
                                 variant: ButtonVariant::Ghost,
-                                onclick: move |_| on_close.call(()),
+                                onclick: move |_| request_close.call(()),
                             }
                         }
                     }
                 }
                 div { class: "ui-sheet__body", {children} }
-                if let Some(f) = footer {
+                if asking() && unsaved && dismissible {
+                    DiscardQuestion {
+                        on_keep: move |()| {
+                            asking.set(false);
+                            // The pressed button is gone: keep Escape working.
+                            document::eval(&format!("document.getElementById('{focus_id}')?.focus()"));
+                        },
+                        on_discard: move |()| {
+                            asking.set(false);
+                            on_close.call(());
+                        },
+                    }
+                } else if let Some(f) = footer {
                     div { class: "ui-sheet__footer", {f} }
                 }
+            }
+        }
+    }
+}
+
+/// Takes the footer's place when closing would lose something typed.
+#[component]
+pub(crate) fn DiscardQuestion(on_keep: EventHandler<()>, on_discard: EventHandler<()>) -> Element {
+    rsx! {
+        div { class: "ui-sheet__footer ui-sheet__ask", role: "alert",
+            span { class: "ui-sheet__question", "Discard your changes?" }
+            Button {
+                label: "Keep editing",
+                variant: ButtonVariant::Secondary,
+                onclick: move |_| on_keep.call(()),
+            }
+            Button {
+                label: "Discard",
+                variant: ButtonVariant::Danger,
+                onclick: move |_| on_discard.call(()),
             }
         }
     }
@@ -234,11 +295,12 @@ fn swipe_js(id: &str) -> String {
   if (!sheet || sheet.__swipe) return;
   sheet.__swipe = true;
   const body = sheet.querySelector('.ui-sheet__body');
-  const dismiss = sheet.querySelector('.ui-sheet__dismiss');
   let y0 = null, t0 = 0, dy = 0, dragging = false, lastY = 0, lastT = 0, v = 0;
   const reset = () => {{ y0 = null; dy = 0; dragging = false; }};
   sheet.addEventListener('touchstart', (e) => {{
     if (e.touches.length !== 1) {{ reset(); return; }}
+    // Only there while the sheet may be closed; that can change.
+    if (!sheet.querySelector('.ui-sheet__dismiss')) {{ reset(); return; }}
     const t = e.target;
     const fromTop = t.closest('.ui-sheet__handle, .ui-sheet__header');
     const inBody = body && body.contains(t);
@@ -276,7 +338,7 @@ fn swipe_js(id: &str) -> String {
       setTimeout(() => {{ sheet.style.transition = ''; }}, 280);
     }};
     if (far || flick) {{
-      dismiss.click();                         // Rust closes; the exit animation continues from here
+      sheet.querySelector('.ui-sheet__dismiss')?.click();                         // Rust closes; the exit animation continues from here
       // A sheet that refuses to close (busy) springs back instead of staying dragged.
       setTimeout(() => {{
         if (sheet.isConnected && !sheet.classList.contains('ui-sheet--closing')) back();
@@ -304,7 +366,7 @@ pub(crate) const CSS: &str = ".ui-sheet__scrim{position:fixed;inset:0;z-index:10
 .ui-sheet--bottom.ui-sheet--closing{animation:ui-sheet-down 300ms var(--ease-in) forwards}\
 .ui-sheet--center{margin:auto;width:min(calc(100% - 2 * var(--space-xl)),360px);border-radius:var(--radius-lg);animation:ui-dialog-in 360ms var(--ease-out)}\
 .ui-sheet--center.ui-sheet--closing{animation:ui-dialog-out 240ms var(--ease-in) forwards}\
-.ui-sheet__header{display:flex;align-items:center;justify-content:space-between;gap:var(--space-sm);padding:var(--space-sm) var(--space-sm) 0 var(--space-xl)}.ui-sheet__titles{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.ui-sheet__subtitle{font-size:var(--fs-md);line-height:1.35;color:var(--c-text-secondary);overflow-wrap:anywhere}.ui-sheet__title{min-width:0;overflow-wrap:anywhere;font-size:var(--fs-title);line-height:1.25;font-weight:700}.ui-sheet__body>*+.ui-section{margin-top:var(--space-xl)}.ui-sheet__body{padding:var(--space-lg) var(--space-xl);overflow-y:auto;min-height:0}.ui-sheet__footer{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:var(--space-sm);padding:var(--space-lg) var(--space-xl) var(--space-xl)}\
+.ui-sheet__header{display:flex;align-items:center;justify-content:space-between;gap:var(--space-sm);padding:var(--space-sm) var(--space-sm) 0 var(--space-xl)}.ui-sheet__titles{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.ui-sheet__subtitle{font-size:var(--fs-md);line-height:1.35;color:var(--c-text-secondary);overflow-wrap:anywhere}.ui-sheet__title{min-width:0;overflow-wrap:anywhere;font-size:var(--fs-title);line-height:1.25;font-weight:700}.ui-sheet__body>*+.ui-section{margin-top:var(--space-xl)}.ui-sheet__body{padding:var(--space-lg) var(--space-xl);overflow-y:auto;min-height:0}.ui-sheet__body .ui-card--plain{background:none;border-radius:0;overflow:visible}.ui-sheet__body .ui-card--plain:not(.ui-card--padded){margin-inline:calc(-1 * var(--space-lg))}.ui-sheet__body .ui-card--plain.ui-card--padded{padding:0}.ui-sheet__body .ui-card--plain .ui-row::before{right:var(--space-lg)}.ui-sheet__body .ui-section-header{padding-inline:0}.ui-sheet__body .ui-stat{padding:0;background:none}.ui-sheet__footer>.ui-stack--v{flex:1 1 100%}.ui-sheet__ask{border-top:1px solid var(--c-border);align-items:center}.ui-sheet__question{flex:1 1 100%;font-size:var(--fs-row);font-weight:600}.ui-sheet__ask .ui-btn{flex:1 1 auto}.ui-sheet__footer{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:var(--space-sm);padding:var(--space-lg) var(--space-xl) var(--space-xl)}\
 @keyframes ui-sheet-fade{from{opacity:0}}@keyframes ui-sheet-fade-out{to{opacity:0}}\
 @keyframes ui-sheet-up{from{transform:translateY(100%)}}@keyframes ui-sheet-down{to{transform:translateY(100%)}}\
 @keyframes ui-dialog-in{from{opacity:0;transform:scale(.94)}}@keyframes ui-dialog-out{to{opacity:0;transform:scale(.96)}}";

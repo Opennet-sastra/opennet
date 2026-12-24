@@ -12,18 +12,18 @@ you added.
 
 ## What the user sees
 
-Tapping **🗺️ Map** in the tab bar opens the map full screen. It works both
-logged in and logged out.
+The **Map** tab shows the map in a card; the full-screen button opens it over
+the whole app. It works both logged in and logged out. It opens tilted (55°)
+and facing slightly west of north.
 
 | Element | What it does |
 |---|---|
-| **← Back** | Leaves the map (goes back to the Updates tab). |
-| **SIM badge** | Orange `SIM` next to Back while the location is simulated. Never shown for real GPS. |
+| **SIM badge** | Orange `SIM` in the header while the location is simulated (dev builds only). Never shown for real GPS. |
 | **📍 header** | The *confirmed* zone you're in, e.g. "SOC". Off campus it shows the distance, e.g. "Off campus · ~312 km from SASTRA"; before any fix, "Off campus / unknown". |
 | **Status line** | The latest raw fix: source (GPS/sim), accuracy, and where it fell, e.g. `GPS ±9 m · 4 m from New Canopy`. A real fix off campus adds a hint to try the simulator. |
 | **Map** | 2.5D campus with extruded buildings, roads, green areas and labels. Your zone is highlighted in blue. A blue dot and an accuracy circle show your position. |
 | **Zoom / compass** (top right) | MapLibre navigation control. Drag the compass to tilt. |
-| **🧪** | Opens the location simulator sheet (orange while simulating). See [Testing without being on campus](#testing-without-being-on-campus). |
+| **🧪** | Dev builds only, when the simulator is switched on in More → Developer tools. Opens the location simulator sheet (orange while simulating). See [Testing without being on campus](#testing-without-being-on-campus). |
 | **👥** | Shows or hides demo friends (orange initials) on their zones. |
 | **🗺️** | Fits the whole campus back into view. |
 | **◎** | Centres on your last position. |
@@ -169,8 +169,8 @@ shows the raw fix, which makes debugging easy.
 pairs. It has the same shape a future "who's where" query would return. The 👥
 button resolves the names to zone ids and calls `setFriends([...])`.
 
-The screen uses `position: fixed; inset: 0; z-index: 1000` to cover the app's
-own header and tab bar. It also respects `env(safe-area-inset-*)` for notches.
+Full-screen mode uses `position: fixed; inset: 0; z-index: 1000` to cover the
+app's own header and tab bar. It also respects `env(safe-area-inset-*)` for notches.
 
 ---
 
@@ -248,7 +248,7 @@ These came out of testing on real phones:
 - **A `ResizeObserver`** keeps the canvas matched to its container. The map
   can be created before layout settles.
 - **Panning is bounded** to the campus ±0.01° (`maxBounds`). Pitch starts at
-  40° (max 65°).
+  55° (max 60°).
 
 ---
 

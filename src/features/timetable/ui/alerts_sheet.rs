@@ -11,13 +11,13 @@ use crate::features::timetable::logic::{format_hm, weekday_short};
 use crate::features::timetable::model::{ClockTime, TEACHING_DAYS};
 use crate::ui::theme::{Space, Tone};
 use crate::ui::{
-    Align, Axis, Button, ButtonVariant, Card, CardVariant, ChipOption, ChipRow, EmptyState, Icon,
-    IconName, ListRow, Sheet, Stack, Switch, Text, TextField, TextVariant,
+    Align, Axis, Button, ButtonVariant, Card, CardVariant, ChipOption, ChipRow, ConfirmDialog,
+    EmptyState, Icon, IconName, ListRow, Sheet, Stack, Switch, Text, TextField, TextVariant,
 };
 
 /// The alert being edited; `id` is None for a new one.
 #[derive(Clone, Debug, PartialEq)]
-struct Draft {
+pub(crate) struct Draft {
     id: Option<u32>,
     code: Option<String>,
     days: Vec<u8>,
@@ -36,7 +36,7 @@ impl Draft {
         }
     }
 
-    fn from(alert: &ClassAlert) -> Self {
+    pub(crate) fn from(alert: &ClassAlert) -> Self {
         Self {
             id: Some(alert.id),
             code: Some(alert.code.clone()),
@@ -58,6 +58,13 @@ pub fn ClassAlertsSheet(
     on_close: EventHandler<()>,
 ) -> Element {
     let mut draft = use_signal(|| None::<Draft>);
+    // The draft as it was opened, to tell whether closing would lose anything.
+    let mut opened = use_signal(|| None::<Draft>);
+    let mut deleting = use_signal(|| false);
+    let mut edit = move |d: Draft| {
+        opened.set(Some(d.clone()));
+        draft.set(Some(d));
+    };
     // Back / ✕ in the editor returns to the list.
     let close = move |()| {
         if draft.peek().is_some() {
@@ -111,7 +118,8 @@ pub fn ClassAlertsSheet(
         };
         let delete = {
             let alerts = alerts.clone();
-            move |_| {
+            move |()| {
+                deleting.set(false);
                 if let Some(id) = draft.peek().as_ref().and_then(|d| d.id) {
                     on_save.call(alerts.iter().filter(|a| a.id != id).cloned().collect());
                 }
@@ -123,14 +131,8 @@ pub fn ClassAlertsSheet(
                 Button {
                     label: "Delete",
                     variant: ButtonVariant::Ghost,
-                    onclick: delete,
+                    onclick: move |_| deleting.set(true),
                 }
-            }
-            div { style: "flex:1" }
-            Button {
-                label: "Cancel",
-                variant: ButtonVariant::Secondary,
-                onclick: move |_| draft.set(None),
             }
             Button {
                 label: "Save",
@@ -144,8 +146,21 @@ pub fn ClassAlertsSheet(
                 open: true,
                 on_close: close,
                 title: if editing { "Edit alert" } else { "New alert" },
+                unsaved: draft() != opened(),
                 footer,
                 AlertEditor { draft: d, courses, on_change: move |d| draft.set(Some(d)) }
+            }
+            ConfirmDialog {
+                open: deleting(),
+                title: "Delete this alert?",
+                message: course.map_or_else(
+                    || "It is removed from this phone.".to_owned(),
+                    |c| format!("You won't be alerted before {} any more.", c.name),
+                ),
+                confirm_label: "Delete",
+                destructive: true,
+                on_confirm: delete,
+                on_cancel: move |()| deleting.set(false),
             }
         };
     }
@@ -156,7 +171,7 @@ pub fn ClassAlertsSheet(
             icon: IconName::Plus,
             full_width: true,
             disabled: courses.is_empty(),
-            onclick: move |_| draft.set(Some(Draft::new())),
+            onclick: move |_| edit(Draft::new()),
         }
     };
     rsx! {
@@ -173,7 +188,7 @@ pub fn ClassAlertsSheet(
                 }
             } else {
                 Stack { gap: Space::Md,
-                    Card { variant: CardVariant::Outlined, padded: false,
+                    Card { padded: false,
                         for a in alerts.iter() {
                             {
                                 let alert = a.clone();
@@ -200,7 +215,6 @@ pub fn ClassAlertsSheet(
                                 rsx! {
                                     ListRow {
                                         key: "{a.id}",
-                                        leading: IconName::Bell,
                                         title: a.name.clone(),
                                         subtitle,
                                         chevron: false,
@@ -211,14 +225,14 @@ pub fn ClassAlertsSheet(
                                                 onchange: toggle,
                                             }
                                         },
-                                        onclick: move |_| draft.set(Some(Draft::from(&alert))),
+                                        onclick: move |_| edit(Draft::from(&alert)),
                                     }
                                 }
                             }
                         }
                     }
                     Text { variant: TextVariant::Caption,
-                        "Tap an alert to change it. Alerts follow the academic calendar, so none go out on holidays or cancelled days, and they work with the app closed."
+                        "Tap an alert to change it. None go out on holidays or cancelled days."
                     }
                 }
             }
@@ -228,7 +242,7 @@ pub fn ClassAlertsSheet(
 
 /// The editor body: class, days, how early, message, and a preview.
 #[component]
-fn AlertEditor(
+pub(crate) fn AlertEditor(
     draft: Draft,
     courses: Vec<CourseChoice>,
     on_change: EventHandler<Draft>,
@@ -280,7 +294,7 @@ fn AlertEditor(
         Stack { gap: Space::Lg,
             Stack { gap: Space::Sm,
                 Text { variant: TextVariant::Label, "Class" }
-                Card { variant: CardVariant::Outlined, padded: false,
+                Card { padded: false,
                     for c in courses.iter() {
                         {
                             let picked = draft.code.as_deref() == Some(c.code.as_str());
@@ -289,9 +303,6 @@ fn AlertEditor(
                                 .iter()
                                 .map(|(d, s)| format!("{} {}", weekday_short(*d), format_hm(*s)))
                                 .collect();
-                            let check = picked.then(|| rsx! {
-                                Icon { name: IconName::Check, tone: Tone::Primary }
-                            });
                             let pick = {
                                 let draft = draft.clone();
                                 let c = c.clone();
@@ -309,8 +320,7 @@ fn AlertEditor(
                                     key: "{c.code}",
                                     title: c.name.clone(),
                                     subtitle: when.join(" · "),
-                                    chevron: false,
-                                    trailing: check,
+                                    selected: picked,
                                     onclick: pick,
                                 }
                             }
@@ -344,7 +354,7 @@ fn AlertEditor(
                     }
                 }
                 Stack { gap: Space::Sm,
-                    Text { variant: TextVariant::Label, "Alert me" }
+                    Text { variant: TextVariant::Label, "How long before" }
                     ChipRow {
                         options: lead_options,
                         selected: vec![draft.lead.to_string()],
@@ -357,9 +367,6 @@ fn AlertEditor(
                                 }
                             }
                         },
-                    }
-                    Text { variant: TextVariant::Caption,
-                        if draft.lead == 0 { "When the class starts." } else { "Before the class starts." }
                     }
                 }
                 Stack { gap: Space::Sm,

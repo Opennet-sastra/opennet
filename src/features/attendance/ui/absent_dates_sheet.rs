@@ -2,16 +2,14 @@
 
 use dioxus::prelude::*;
 
-use super::course_row::hours;
-use super::day_card::day_label;
 use crate::features::attendance::logic::course_absences;
 use crate::features::attendance::model::{
     DayRecord, HourCell, HourOverride, HourStatus, LocalDate,
 };
 use crate::features::attendance::overrides::logic::{absence_counts, reason_text};
 use crate::features::attendance::overrides::model::{AbsenceReason, HourKey};
-use crate::ui::patterns::{StatGrid, StatItem};
-use crate::ui::primitives::{Card, Chip, IconName, ListRow, Sheet, Stack, Text, TextVariant};
+use crate::features::timetable::logic::short_date_label;
+use crate::ui::primitives::{Chip, Icon, IconName, Sheet, Stack, Text, TextVariant};
 use crate::ui::theme::{Space, Tone};
 
 /// Words and colour for one listed hour.
@@ -31,12 +29,40 @@ pub fn hour_line(cell: &HourCell) -> String {
     }
 }
 
+/// The totals on top: (number, what it counts). On duty only when there is any.
+fn totals(absent: u32, days: u32, od: u32) -> Vec<(u32, &'static str)> {
+    let mut out = vec![
+        (
+            absent,
+            if absent == 1 {
+                "hour missed"
+            } else {
+                "hours missed"
+            },
+        ),
+        (days, if days == 1 { "day" } else { "days" }),
+    ];
+    if od > 0 {
+        out.push((od, "on duty"));
+    }
+    out
+}
+
+/// A picture for the status, so it does not rest on colour.
+fn status_icon(cell: &HourCell) -> IconName {
+    match (cell.effective, cell.override_kind) {
+        (HourStatus::Present, HourOverride::Od) => IconName::Check,
+        (HourStatus::Absent, HourOverride::ManualAbsent) => IconName::Clock,
+        _ => IconName::Close,
+    }
+}
+
 /// Sheet listing one course's missed hours (and OD-covered ones), newest day
 /// first, with header counts (absent hours, days, OD hours). `days` is the
 /// hour-wise grid with the student's marks applied. With `on_od`, each hour
 /// the portal marked absent has a "Mark OD" chip; tapping an OD chip undoes it.
 /// With `on_reason`, tapping an absent hour asks why (`reasons` shows the
-/// saved ones under each hour).
+/// saved ones under each hour). One card of hours per date.
 #[component]
 pub fn AbsentDatesSheet(
     course_code: String,
@@ -49,121 +75,129 @@ pub fn AbsentDatesSheet(
 ) -> Element {
     let missed = course_absences(&days, &course_code);
     let (absent_hours, absent_days, od_hours) = absence_counts(&missed);
-    let stats = vec![
-        StatItem {
-            key: "hours",
-            value: absent_hours.to_string(),
-            label: "Absent hours".to_string(),
-            hint: None,
-            icon: Some(IconName::Alert),
-            tone: if absent_hours == 0 {
-                Tone::Neutral
-            } else {
-                Tone::Danger
-            },
-        },
-        StatItem {
-            key: "days",
-            value: absent_days.to_string(),
-            label: "Days".to_string(),
-            hint: None,
-            icon: None,
-            tone: Tone::Neutral,
-        },
-        StatItem {
-            key: "od",
-            value: od_hours.to_string(),
-            label: "On duty".to_string(),
-            hint: Some(hours(od_hours)),
-            icon: None,
-            tone: Tone::Neutral,
-        },
-    ];
-    let rows: Vec<(LocalDate, String, HourCell)> = missed
-        .iter()
-        .flat_map(|d| {
-            let label = day_label(d.date);
-            d.hours
-                .iter()
-                .map(move |h| (d.date, label.clone(), h.clone()))
-        })
-        .collect();
     rsx! {
+        style { "{CSS}" }
         Sheet { open: true, on_close, title: "Absent dates", subtitle: course_name,
-            Stack { gap: Space::Md,
-                StatGrid { items: stats, columns: 3 }
-                if rows.is_empty() {
-                    Text { variant: TextVariant::Caption, "No absences for this course. Keep it up!" }
-                } else {
-                    Card { padded: false,
-                        for (i , (date , label , cell)) in rows.into_iter().enumerate() {
-                            {
-                                let (status, tone) = absence_status(&cell);
-                                let od = cell.override_kind == HourOverride::Od;
-                                // OD is for hours the portal marked absent, not
-                                // ones you marked absent yourself.
-                                let chip = on_od
-                                    .filter(|_| od || cell.override_kind == HourOverride::None)
-                                    .map(|h| {
-                                        let cell = cell.clone();
-                                        rsx! {
-                                            Chip {
-                                                label: if od { "OD" } else { "Mark OD" },
-                                                icon: od.then_some(IconName::Check),
-                                                selected: od,
-                                                tone: Tone::Success,
-                                                onclick: move |_| h.call((date, cell.clone())),
-                                            }
-                                        }
-                                    });
-                                // The chip takes the value's place: say the status under it.
-                                let mut subtitle = if chip.is_some() {
-                                    format!("{} · {status}", hour_line(&cell))
-                                } else {
-                                    hour_line(&cell)
-                                };
-                                let key = HourKey { date, period: cell.period };
-                                if let Some((_, r)) = reasons.iter().find(|(k, _)| *k == key) {
-                                    subtitle.push_str(&format!(" · {}", reason_text(r)));
-                                }
-                                // Only real absences get a reason (not OD hours).
-                                let onclick = on_reason
-                                    .filter(|_| cell.effective == HourStatus::Absent)
-                                    .map(|h| {
-                                        let cell = cell.clone();
-                                        EventHandler::new(move |_: MouseEvent| h.call((date, cell.clone())))
-                                    });
-                                rsx! {
-                                    ListRow {
-                                        key: "{i}",
-                                        title: label,
-                                        subtitle,
-                                        initial: cell.period.0.to_string(),
-                                        value: status.to_string(),
-                                        status_tone: tone,
-                                        trailing: chip,
-                                        chevron: false,
-                                        onclick,
-                                    }
+            Stack { gap: Space::Lg,
+                div { class: "ab-sum",
+                    for (n, what) in totals(absent_hours, absent_days, od_hours) {
+                        div { key: "{what}", class: "ab-sum__item",
+                            span { class: "ab-sum__num", "{n}" }
+                            span { class: "ab-sum__what", "{what}" }
+                        }
+                    }
+                }
+                for day in missed {
+                    section { key: "{day.date:?}", class: "ab-day",
+                        h3 { class: "ab-day__date", "{short_date_label(day.date)}" }
+                        div { class: "ab-hours",
+                            for cell in day.hours {
+                                Hour {
+                                    key: "{cell.period.0}",
+                                    date: day.date,
+                                    reason: reasons
+                                        .iter()
+                                        .find(|(k, _)| k.date == day.date && k.period == cell.period)
+                                        .map(|(_, r)| reason_text(r).to_string()),
+                                    cell,
+                                    on_od,
+                                    on_reason,
                                 }
                             }
                         }
                     }
-                    if on_od.is_some() {
-                        Text { variant: TextVariant::Caption,
-                            "Mark OD on hours you were on duty: they count as present in your numbers until the portal catches up."
-                        }
-                    }
-                    if on_reason.is_some() {
-                        Text { variant: TextVariant::Caption,
-                            "Tap an absent hour to note why you missed it. Only you see it."
-                        }
+                }
+                if od_hours > 0 {
+                    Text { variant: TextVariant::Caption,
+                        "On duty (OD) hours count as present here until the portal catches up."
                     }
                 }
             }
         }
     }
 }
+
+/// One missed hour: tap the text to note why, the chip to mark on duty.
+#[component]
+fn Hour(
+    date: LocalDate,
+    cell: HourCell,
+    reason: Option<String>,
+    on_od: Option<EventHandler<(LocalDate, HourCell)>>,
+    on_reason: Option<EventHandler<(LocalDate, HourCell)>>,
+) -> Element {
+    let (status, tone) = absence_status(&cell);
+    let od = cell.override_kind == HourOverride::Od;
+    // OD is for hours the portal marked absent, not ones you marked yourself.
+    let on_od = on_od.filter(|_| od || cell.override_kind == HourOverride::None);
+    // Only real absences get a reason (not OD hours).
+    let on_reason = on_reason.filter(|_| cell.effective == HourStatus::Absent);
+    let text = rsx! {
+        span { class: "ab-hour__top",
+            span { class: "ab-hour__name", "Hour {cell.period.0}" }
+            if let Some(time) = &cell.time_label {
+                span { class: "ab-hour__time", "{time}" }
+            }
+        }
+        span { class: "ab-hour__sub",
+            span { style: "color:{tone.text_var()}", "{status}" }
+            if let Some(reason) = &reason {
+                " · {reason}"
+            } else if on_reason.is_some() {
+                " · "
+                span { class: "ab-hour__add", "Add reason" }
+            }
+        }
+    };
+    let for_reason = cell.clone();
+    rsx! {
+        div { class: "ab-hour",
+            span {
+                class: "ab-hour__icon",
+                style: "color:{tone.var()};background:var(--c-{tone.class()}-tint)",
+                "aria-hidden": "true",
+                Icon { name: status_icon(&cell), size: 18 }
+            }
+            if let Some(h) = on_reason {
+                button {
+                    class: "ab-hour__text ui-press",
+                    onclick: move |_| h.call((date, for_reason.clone())),
+                    {text}
+                }
+            } else {
+                div { class: "ab-hour__text", {text} }
+            }
+            if let Some(h) = on_od {
+                Chip {
+                    label: if od { "OD" } else { "Mark OD" },
+                    icon: od.then_some(IconName::Check),
+                    selected: od,
+                    tone: Tone::Success,
+                    onclick: move |_| h.call((date, cell.clone())),
+                }
+            }
+        }
+    }
+}
+
+const CSS: &str = "\
+.ab-sum{display:flex;padding:var(--space-md) 0;border-radius:var(--radius-md);background:var(--c-surface-alt)}\
+.ab-sum__item{flex:1 1 0;min-width:0;padding:0 var(--space-xs);display:flex;flex-direction:column;align-items:center;text-align:center}\
+.ab-sum__item+.ab-sum__item{border-left:1px solid var(--c-border)}\
+.ab-sum__num{font-size:var(--fs-title);font-weight:700;line-height:1.2}\
+.ab-sum__what{font-size:var(--fs-sm);color:var(--c-text-secondary)}\
+.ab-day{display:flex;flex-direction:column;gap:var(--space-sm)}\
+.ab-day__date{margin:0;font-size:var(--fs-row);font-weight:700}\
+.ab-hours{padding:0 var(--space-md);border-radius:var(--radius-md);background:var(--c-surface-alt)}\
+.ab-hour{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-xs) var(--space-md);padding:var(--space-md) 0}\
+.ab-hour+.ab-hour{border-top:1px solid var(--c-border)}\
+.ab-hour__icon{flex:none;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center}\
+.ab-hour__text{flex:1 1 6em;min-width:0;min-height:44px;padding:0;display:flex;flex-direction:column;justify-content:center;gap:2px;border:0;background:none;color:var(--c-text);font:inherit;text-align:start}\
+button.ab-hour__text{cursor:pointer}\
+.ab-hour__top{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 var(--space-sm)}\
+.ab-hour__name{font-size:var(--fs-row);font-weight:600}\
+.ab-hour__time,.ab-hour__sub{font-size:var(--fs-sm);color:var(--c-text-secondary);overflow-wrap:anywhere}\
+.ab-hour__add{font-weight:700;color:var(--c-emphasis)}";
 
 #[cfg(test)]
 mod tests {
@@ -183,6 +217,15 @@ mod tests {
             time_label: time.map(str::to_string),
             planned: PlannedSlot::Unknown,
         }
+    }
+
+    #[test]
+    fn totals_name_one_and_many_and_hide_no_duty() {
+        assert_eq!(
+            totals(3, 1, 1),
+            [(3, "hours missed"), (1, "day"), (1, "on duty")]
+        );
+        assert_eq!(totals(1, 2, 0), [(1, "hour missed"), (2, "days")]);
     }
 
     #[test]

@@ -3,7 +3,7 @@
 //! generic row patterns.
 
 mod account;
-mod campus_check;
+pub(crate) mod campus_check;
 mod confirm;
 mod dev_tools;
 mod notifications;

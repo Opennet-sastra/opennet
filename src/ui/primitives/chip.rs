@@ -45,6 +45,8 @@ pub fn Chip(
             "aria-pressed": if selected { "true" } else { "false" },
             onclick: move |e| {
                 if let Some(h) = &onclick {
+                    // Not the row or card the chip sits in.
+                    e.stop_propagation();
                     h.call(e);
                 }
             },
@@ -73,4 +75,4 @@ pub fn Chip(
     }
 }
 
-pub(crate) const CSS: &str = ".ui-chip{position:relative;flex:none;display:inline-flex;align-items:center;gap:var(--space-xs);height:32px;padding:0 var(--space-md);border-radius:var(--radius-full);border:1px solid var(--c-border);color:var(--c-text);font-size:var(--fs-sm);font-weight:600;white-space:nowrap}.ui-chip::after{content:\"\";position:absolute;inset:-6px 0}.ui-chip--on{background:var(--t);border-color:var(--t);color:var(--tf,var(--c-bg))}.ui-chip__count{opacity:.8;font-weight:500}.ui-chip__remove{display:inline-flex;align-items:center;margin-right:-4px}";
+pub(crate) const CSS: &str = ".ui-chip{position:relative;flex:none;display:inline-flex;align-items:center;gap:var(--space-xs);height:32px;padding:0 var(--space-md);border-radius:var(--radius-full);border:1px solid var(--c-border);color:var(--c-text);font-size:var(--fs-sm);font-weight:600;white-space:nowrap}.ui-chip::after{content:\"\";position:absolute;inset:-7px -1px}.ui-chip--on{background:var(--t);border-color:var(--t);color:var(--tf,var(--c-bg))}.ui-chip__count{opacity:.8;font-weight:500}.ui-chip__remove{display:inline-flex;align-items:center;margin-right:-4px}";

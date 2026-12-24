@@ -1,11 +1,12 @@
-//! Hostel attendance screen: header card, then month sections; pull to refresh.
+//! Hostel attendance screen: last check-in, then month sections; pull to refresh.
 
 use dioxus::prelude::*;
 
-use super::details_header::HostelDetailsHeader;
+use super::details_header::HostelHeader;
 use super::month_section::HostelMonthSection;
-use crate::features::attendance::hostel::logic::group_by_month;
+use crate::features::attendance::hostel::logic::{group_by_month, latest};
 use crate::features::attendance::hostel::state::{refresh, use_hostel_state};
+use crate::features::attendance::semester_progress::service::today;
 use crate::features::attendance::state::LoadState;
 use crate::features::student_details::use_details;
 use crate::ui::layout::{Screen, TopBar};
@@ -34,7 +35,7 @@ pub fn HostelAttendanceScreen() -> Element {
             EmptyState {
                 icon: IconName::Building,
                 title: "No hostel record",
-                message: "Hostel attendance is only for hostel residents. You are set as a day scholar in Settings.",
+                message: "Hostel attendance is only for hostel residents. You are set as a day scholar in Account.",
             }
         }
     } else if log.is_empty() && matches!(load, LoadState::Loading | LoadState::Idle) {
@@ -59,9 +60,7 @@ pub fn HostelAttendanceScreen() -> Element {
         };
         rsx! {
             Stack { gap: Space::Md,
-                if let Some(details) = hostel.clone() {
-                    HostelDetailsHeader { details }
-                }
+                HostelHeader { details: hostel.clone(), today: today() }
                 EmptyState {
                     icon: IconName::Building,
                     title,
@@ -88,13 +87,12 @@ pub fn HostelAttendanceScreen() -> Element {
                         },
                     }
                 }
-                if let Some(details) = hostel.clone() {
-                    HostelDetailsHeader { details }
-                }
+                HostelHeader { details: hostel.clone(), latest: latest(&log, today()).cloned(), today: today() }
                 for group in groups {
                     HostelMonthSection {
                         key: "{group.year}-{group.month}",
                         group,
+                        today: today(),
                     }
                 }
             }

@@ -7,7 +7,7 @@ use crate::features::fees::service::{open_payment_portal, today_ist};
 use crate::features::fees::state::use_fees;
 use crate::ui::layout::use_toast;
 use crate::ui::primitives::{
-    Axis, Badge, Button, ButtonVariant, Card, CardVariant, Stack, Text, TextVariant,
+    Axis, Badge, BadgeFill, Button, ButtonVariant, Card, CardVariant, Stack, Text, TextVariant,
 };
 use crate::ui::theme::{Space, Tone};
 
@@ -43,12 +43,14 @@ pub fn BalanceCard() -> Element {
                         Badge {
                             label: format!("{} overdue", logic::format_inr(totals.overdue)),
                             tone: Tone::Danger,
+                            fill: BadgeFill::Outline,
                         }
                     }
                     if totals.processing.0 > 0 {
                         Badge {
                             label: format!("{} processing", logic::format_inr(totals.processing)),
                             tone: Tone::Info,
+                            fill: BadgeFill::Outline,
                         }
                     }
                 }

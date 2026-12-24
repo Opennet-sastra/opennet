@@ -81,9 +81,9 @@ pub fn CourseDetailSheet(
                 StatGrid { items: course_stats(present, absent, od, left), columns: 2 }
                 Text { variant: TextVariant::Caption,
                     if left.is_some() {
-                        "Class hours; on-duty hours count as present. Left counts the hours still on your timetable after today, by the academic calendar."
+                        "In class hours. On duty counts as present. Left is what your timetable still has after today."
                     } else {
-                        "Class hours; on-duty hours count as present. Left needs the academic calendar and your timetable; open the Timetable tab once to load them."
+                        "In class hours. On duty counts as present. Open the Timetable tab once to see how many are left."
                     }
                 }
             }

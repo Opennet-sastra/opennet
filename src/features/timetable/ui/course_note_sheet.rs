@@ -5,7 +5,7 @@ use dioxus::prelude::*;
 
 use crate::features::timetable::logic::COURSE_NOTE_MAX_LEN;
 use crate::ui::theme::Space;
-use crate::ui::{Button, ButtonVariant, IconName, Sheet, Stack, Text, TextField, TextVariant};
+use crate::ui::{Button, Card, IconName, ListRow, Sheet, Stack, Text, TextField, TextVariant};
 
 /// Single text field with a length counter; saves on "Save", not per key.
 /// `on_change_slot` adds "Change this class" (the slot editor).
@@ -23,24 +23,19 @@ pub fn CourseNoteSheet(
     let mut text = use_signal(|| initial.clone());
     let count = text.read().chars().count();
     let too_long = count > COURSE_NOTE_MAX_LEN;
+    let changed = *text.read() != initial;
     rsx! {
         Sheet {
             open: true,
             on_close,
             title: "Class note",
             subtitle: course_name,
+            unsaved: changed,
             footer: rsx! {
-                if let Some(change) = on_change_slot {
-                    Button {
-                        label: "Change this class",
-                        icon: IconName::Pencil,
-                        variant: ButtonVariant::Secondary,
-                        onclick: move |_| change.call(()),
-                    }
-                }
                 Button {
                     label: "Save note",
-                    disabled: too_long || *text.read() == initial,
+                    full_width: true,
+                    disabled: too_long || !changed,
                     onclick: move |_| on_save.call(text()),
                 }
             },
@@ -58,6 +53,24 @@ pub fn CourseNoteSheet(
                             on_save.call(text());
                         }
                     },
+                }
+                if let Some(change) = on_change_slot {
+                    Card { padded: false,
+                        ListRow {
+                            title: "Change this class",
+                            subtitle: "When the portal has the wrong one",
+                            leading: IconName::Pencil,
+                            plain: true,
+                            disabled: too_long,
+                            onclick: move |_| {
+                                // The next pop-up replaces this one: keep what was typed.
+                                if changed {
+                                    on_save.call(text());
+                                }
+                                change.call(());
+                            },
+                        }
+                    }
                 }
             }
         }

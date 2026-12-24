@@ -70,7 +70,7 @@ stops them and clears your building. What keeps it working:
   also restarts lost location updates.
 - **Every result recorded** (`CampusState`): registered, errors such as
   "location is off" (`GEOFENCE_NOT_AVAILABLE`), the last enter/exit, the last
-  fix. Settings → Notifications → **Check campus sharing** shows them with
+  fix. More → Notifications → **Check campus sharing** shows them with
   the live permission, location, Play services and battery state, and a
   button that fixes each failed item.
 - **Missed exits:** a fix outside the circle by more than its accuracy is
@@ -92,7 +92,7 @@ fix.
 
 ## Checking it
 
-On the phone: Settings → App → Developer tools → Show →
+On a dev build: More → App → Developer tools → Show →
 **Test roll-call reminder** / **Test daily attendance**. A "Test running…"
 notification appears at once and is replaced by the result (or by why the
 real job would stay quiet). If it never changes, tap again after 3 minutes:

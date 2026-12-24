@@ -59,40 +59,45 @@ pub fn CalculatorRow(
     rsx! {
         Stack { gap: Space::Sm,
             Stack { axis: Axis::Horizontal, gap: Space::Md, align: Align::Between,
-                Stack { gap: Space::Xs,
-                    if manual {
-                        TextField {
-                            placeholder: "Course name",
-                            value: row.name.clone(),
-                            oninput: {
-                                let row = row.clone();
-                                move |name: String| on_change.call(CalcRow { name, ..row.clone() })
-                            },
+                // The name gives way, never the switch.
+                div { style: "flex:1;min-width:0",
+                    Stack { gap: Space::Xs,
+                        if manual {
+                            TextField {
+                                placeholder: "Course name",
+                                value: row.name.clone(),
+                                oninput: {
+                                    let row = row.clone();
+                                    move |name: String| on_change.call(CalcRow { name, ..row.clone() })
+                                },
+                            }
+                        } else {
+                            Text { variant: TextVariant::Body, muted: dim, "{title}" }
                         }
-                    } else {
-                        Text { variant: TextVariant::Body, muted: dim, truncate: true, "{title}" }
-                    }
-                    if let Some(h) = hint {
-                        Text { variant: TextVariant::Caption, "{h}" }
+                        if let Some(h) = hint {
+                            Text { variant: TextVariant::Caption, "{h}" }
+                        }
                     }
                 }
-                Stack { axis: Axis::Horizontal, gap: Space::Sm, align: Align::Center,
-                    if manual {
-                        Button {
-                            icon: IconName::Close,
-                            aria_label: "Remove course",
-                            variant: ButtonVariant::Ghost,
-                            size: ButtonSize::Sm,
-                            onclick: move |_| on_remove.call(id),
+                div { style: "flex:none",
+                    Stack { axis: Axis::Horizontal, gap: Space::Sm, align: Align::Center,
+                        if manual {
+                            Button {
+                                icon: IconName::Close,
+                                aria_label: "Remove course",
+                                variant: ButtonVariant::Ghost,
+                                size: ButtonSize::Sm,
+                                onclick: move |_| on_remove.call(id),
+                            }
                         }
-                    }
-                    Switch {
-                        checked: row.included,
-                        label: "Include {title} in SGPA",
-                        onchange: {
-                            let row = row.clone();
-                            move |included: bool| on_change.call(CalcRow { included, ..row.clone() })
-                        },
+                        Switch {
+                            checked: row.included,
+                            label: "Include {title} in SGPA",
+                            onchange: {
+                                let row = row.clone();
+                                move |included: bool| on_change.call(CalcRow { included, ..row.clone() })
+                            },
+                        }
                     }
                 }
             }
@@ -113,7 +118,9 @@ pub fn CalculatorRow(
                     },
                 }
             } else if let Some(c) = row.credits {
-                Badge { label: if c == 1 { "1 credit".to_owned() } else { format!("{c} credits") }, tone: Tone::Neutral, fill: BadgeFill::Soft }
+                Stack { axis: Axis::Horizontal,
+                    Badge { label: if c == 1 { "1 credit".to_owned() } else { format!("{c} credits") }, tone: Tone::Neutral, fill: BadgeFill::Soft }
+                }
             }
             Stack { axis: Axis::Horizontal, gap: Space::Sm, wrap: true,
                 for g in PICKABLE {

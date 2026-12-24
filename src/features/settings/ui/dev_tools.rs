@@ -5,7 +5,8 @@ use super::super::state::SettingsState;
 use super::row::SettingRow;
 use crate::features::campus_map::ui::sim_sheet::{set_simulator_enabled, simulator_enabled};
 use crate::features::campus_map::{live, presence_server};
-use crate::ui::primitives::{Card, IconName, ListRow, Section, Switch, TextField};
+use crate::ui::primitives::{Card, IconName, ListRow, Section, Stack, Switch, TextField};
+use crate::ui::theme::Space;
 
 /// Developer tools body: the spec's developer rows (sync status, notification
 /// tests), the map's location-simulator switch, widget samples and the live
@@ -18,7 +19,7 @@ pub fn DevToolsSection(spec: SectionSpec, state: SettingsState) -> Element {
     let mut live_url = use_signal(live::saved_text);
     let mut presence_url = use_signal(presence_server::saved_text);
     rsx! {
-        Section { title: spec.title,
+        Section { title: "Tools",
             Card { padded: false,
                 for row in spec.rows.iter().copied() {
                     SettingRow { key: "{row.title}", spec: row, state }
@@ -56,14 +57,17 @@ pub fn DevToolsSection(spec: SectionSpec, state: SettingsState) -> Element {
                     },
                 }
             }
+        }
+        Section { title: "Servers",
             Card {
+              Stack { gap: Space::Lg,
                 TextField {
                     label: "Live map URL",
                     placeholder: "https://…",
                     value: live_url(),
                     error: (!live_url().trim().is_empty() && live::normalize(&live_url()).is_none())
                         .then(|| "Must start with https://".to_string()),
-                    helper: "The Map tab loads map.js and campus.geojson from here instead of the built-in map, so map changes show without a new build. Leave empty to use the built-in map.",
+                    helper: "Loads map.js and campus.geojson from here, so map changes show without a new build. Leave empty for the built-in map.",
                     oninput: move |v: String| {
                         live::set_url(&v);
                         live_url.set(v);
@@ -78,15 +82,16 @@ pub fn DevToolsSection(spec: SectionSpec, state: SettingsState) -> Element {
                         && live::normalize(&presence_url()).is_none())
                         .then(|| "Must start with https://, or be off".to_string()),
                     helper: if presence_server::built_in().is_some() {
-                        "Experiment: friends' places on the map go through the MongoDB presence service shown above (built into this build). Type off to use Supabase, or another URL. Friends must use the same server to see each other."
+                        "Experiment. Empty uses the server built into this build; type off for Supabase, or another URL. Friends must use the same one to see each other."
                     } else {
-                        "Experiment: friends' places on the map go through this MongoDB presence service instead of Supabase. Friends must use it too to see each other. Leave empty to use Supabase."
+                        "Experiment. Friends' places go through this MongoDB service; leave empty for Supabase. Friends must use the same one to see each other."
                     },
                     oninput: move |v: String| {
                         presence_server::set_url(&v);
                         presence_url.set(v);
                     },
                 }
+              }
             }
         }
     }

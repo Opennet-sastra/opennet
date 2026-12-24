@@ -8,18 +8,25 @@ use crate::features::attendance::model::{
 use crate::ui::primitives::{Badge, BadgeFill};
 use crate::ui::theme::Tone;
 
-/// Colour role of an hour: present green, absent red, no class grey.
-pub fn hour_tone(status: HourStatus) -> Tone {
-    match status {
+/// Colour role of an hour: present green, absent red, a break (lunch, free
+/// hour, no timetable) warning yellow, a class not marked yet neutral. An
+/// absence the student marked before the portal posted it looks like a class
+/// not marked yet (neutral); the hover text still says what it is.
+pub fn hour_tone(cell: &HourCell) -> Tone {
+    if cell.override_kind == HourOverride::ManualAbsent {
+        return Tone::Neutral;
+    }
+    match cell.effective {
         HourStatus::Present => Tone::Success,
         HourStatus::Absent => Tone::Danger,
-        HourStatus::NotScheduled => Tone::Neutral,
+        HourStatus::NotScheduled if is_unmarked_class(cell) => Tone::Neutral,
+        HourStatus::NotScheduled => Tone::Warning,
     }
 }
 
-/// Solid for what the portal posted; outlined for the student's own marks
-/// (OD = green outline, absent-not-posted-yet = red outline), so the two are
-/// never confused.
+/// Solid for what the portal posted; not solid for the student's own marks
+/// (OD = green outline; absent-not-posted-yet = the neutral circle of a class
+/// not marked yet), so they're never confused with portal values.
 pub fn hour_solid(cell: &HourCell) -> bool {
     cell.effective != HourStatus::NotScheduled
         && !matches!(
@@ -28,21 +35,25 @@ pub fn hour_solid(cell: &HourCell) -> bool {
         )
 }
 
-/// Background of an hour: light sage for anything that is neither present
-/// nor absent (free hour, lunch, not marked yet, no class). Present /
-/// absent are solid, so the fill doesn't apply to them.
+/// Look of an hour that isn't solid: a yellow dotted circle for breaks
+/// (lunch, free hour, no timetable; like the calendar's "No classes"), a
+/// thin neutral circle for a timetabled class the portal hasn't marked yet
+/// (also for an absence the student marked before it was posted). Present /
+/// absent are solid, so the fill doesn't apply to them (outline for OD).
 pub fn hour_fill(cell: &HourCell) -> BadgeFill {
+    if cell.override_kind == HourOverride::ManualAbsent {
+        return BadgeFill::Plain;
+    }
     match cell.effective {
-        HourStatus::NotScheduled => BadgeFill::Soft,
+        HourStatus::NotScheduled if is_unmarked_class(cell) => BadgeFill::Plain,
+        HourStatus::NotScheduled => BadgeFill::Dotted,
         _ => BadgeFill::Outline,
     }
 }
 
-/// True when the hour had no class at all (free hour, lunch, nothing
-/// scheduled); the chip is crossed out. A planned class that just hasn't
-/// been marked yet is not crossed out.
-pub fn is_no_class(cell: &HourCell) -> bool {
-    cell.effective == HourStatus::NotScheduled && !matches!(cell.planned, PlannedSlot::Class(_))
+/// A class on the timetable that the portal hasn't marked yet.
+fn is_unmarked_class(cell: &HourCell) -> bool {
+    cell.effective == HourStatus::NotScheduled && matches!(cell.planned, PlannedSlot::Class(_))
 }
 
 /// Words for an hour, shown in the expanded day card and as hover /
@@ -92,7 +103,7 @@ pub fn HourChip(
     /// In an edit mode: called on tap (the card doesn't expand then).
     on_tap: Option<EventHandler<HourCell>>,
 ) -> Element {
-    let tone = hour_tone(cell.effective);
+    let tone = hour_tone(&cell);
     let solid = hour_solid(&cell);
     let title = hour_description(&cell);
     let tap_cell = cell.clone();
@@ -113,7 +124,6 @@ pub fn HourChip(
                 tone,
                 solid,
                 fill: hour_fill(&cell),
-                struck: is_no_class(&cell),
             }
         }
     }
@@ -139,41 +149,29 @@ mod tests {
     }
 
     #[test]
-    fn quiet_hours_are_soft_sage() {
+    fn fills_by_kind_of_hour() {
         let mut c = cell(HourStatus::NotScheduled, HourOverride::None, None);
-        for planned in [
-            PlannedSlot::Free,
-            PlannedSlot::Lunch,
-            PlannedSlot::Class("OS".into()),
-            PlannedSlot::Unknown,
-        ] {
-            c.planned = planned;
-            assert_eq!(hour_fill(&c), BadgeFill::Soft);
-        }
-        // Present / absent stay solid, the fill doesn't apply.
-        let p = cell(HourStatus::Present, HourOverride::None, None);
-        assert_eq!(hour_fill(&p), BadgeFill::Outline);
-    }
-
-    #[test]
-    fn only_hours_without_a_class_are_crossed_out() {
-        let mut c = cell(HourStatus::NotScheduled, HourOverride::None, None);
+        // Breaks and "no timetable": yellow dotted circle.
         for planned in [PlannedSlot::Free, PlannedSlot::Lunch, PlannedSlot::Unknown] {
             c.planned = planned;
-            assert!(is_no_class(&c));
+            assert_eq!(hour_fill(&c), BadgeFill::Dotted);
+            assert_eq!(hour_tone(&c), Tone::Warning);
         }
+        // A timetabled class not marked yet: thin neutral circle.
         c.planned = PlannedSlot::Class("OS".into());
-        assert!(!is_no_class(&c));
-        assert!(!is_no_class(&cell(
-            HourStatus::Present,
-            HourOverride::None,
-            None
-        )));
-        assert!(!is_no_class(&cell(
-            HourStatus::Absent,
-            HourOverride::None,
-            None
-        )));
+        assert_eq!(hour_fill(&c), BadgeFill::Plain);
+        assert_eq!(hour_tone(&c), Tone::Neutral);
+        // Present / absent keep their solid colours; the fill doesn't apply.
+        let p = cell(HourStatus::Present, HourOverride::None, None);
+        assert_eq!(hour_fill(&p), BadgeFill::Outline);
+        assert_eq!(hour_tone(&p), Tone::Success);
+        let a = cell(HourStatus::Absent, HourOverride::None, None);
+        assert_eq!(hour_fill(&a), BadgeFill::Outline);
+        assert_eq!(hour_tone(&a), Tone::Danger);
+        // Absent marked by the student, not posted yet: same as not marked.
+        let m = cell(HourStatus::Absent, HourOverride::ManualAbsent, None);
+        assert_eq!(hour_fill(&m), BadgeFill::Plain);
+        assert_eq!(hour_tone(&m), Tone::Neutral);
     }
 
     #[test]
@@ -194,13 +192,6 @@ mod tests {
             HourOverride::None,
             None
         )));
-    }
-
-    #[test]
-    fn tones_follow_status() {
-        assert_eq!(hour_tone(HourStatus::Present), Tone::Success);
-        assert_eq!(hour_tone(HourStatus::Absent), Tone::Danger);
-        assert_eq!(hour_tone(HourStatus::NotScheduled), Tone::Neutral);
     }
 
     #[test]

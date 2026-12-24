@@ -1,7 +1,7 @@
 //! The schedule as a vertical timeline: one block per date (big day number on
-//! the left, that day's exams as cards on the right). Today is filled with the
-//! primary colour, the next exam day is tinted, past days are dimmed. Cards
-//! are plain (no accent strip); the kind shows as a badge. TBA exams, which
+//! the left, that day's exams as cards on the right). Today and the next exam
+//! day are tinted, today's cards are outlined, past days are dimmed. Cards
+//! are plain (no accent strip); the kind shows beside the code. TBA exams, which
 //! the portal never dates (labs and others come by circular), get a "Set
 //! date" action (`date_sheet`).
 
@@ -11,11 +11,11 @@ use crate::features::exam_schedule::logic;
 use crate::features::exam_schedule::model::{ExamGroup, ExamRow, ExamStatus, Session};
 use crate::features::exam_schedule::state::{use_exam_schedule, LoadState};
 use crate::ui::{
-    Badge, Button, ButtonSize, ButtonVariant, Card, EmptyState, Icon, IconName, Skeleton, Space,
-    Stack, Text, TextVariant, Tone,
+    Button, ButtonSize, ButtonVariant, Card, EmptyState, Icon, IconName, Skeleton, Space, Stack,
+    Text, TextVariant,
 };
 
-use super::cells::{kind_tone, venue_text, CountdownBadge};
+use super::cells::{venue_text, CountdownBadge};
 
 fn status_class(status: ExamStatus) -> &'static str {
     match status {
@@ -95,7 +95,6 @@ fn ExamItem(row: ExamRow) -> Element {
     let (state, _) = use_exam_schedule();
     let mut editing = state.editing;
     let exam = &row.exam;
-    let tone = kind_tone(exam.key.kind);
     let range = logic::time_range_label(&exam.time);
     let session = match exam.time.session {
         Session::Forenoon if exam.set_by_you => "Forenoon (FN)",
@@ -120,10 +119,12 @@ fn ExamItem(row: ExamRow) -> Element {
                 span { class: "ex-item__title", "{exam.course_name}" }
             }
             div { class: "ex-item__tags",
-                span { class: "ex-item__code", "{exam.key.course_code}" }
-                Badge { label: logic::kind_label(exam.key.kind), tone }
+                span { class: "ex-item__code", "{exam.key.course_code} · {logic::kind_label(exam.key.kind)}" }
                 if exam.set_by_you {
-                    Badge { label: "Date set by you", tone: Tone::Neutral, icon: IconName::Pencil }
+                    span { class: "ex-item__own",
+                        Icon { name: IconName::Pencil, size: 14 }
+                        "Date set by you"
+                    }
                 }
             }
             div { class: "ex-item__line",
@@ -172,17 +173,17 @@ pub const CSS: &str = "\
 .ex-day{display:flex;gap:var(--space-md);align-items:flex-start}\
 .ex-day--past{opacity:.6}\
 .ex-day__date{flex:none;width:56px;display:flex;flex-direction:column;align-items:center;padding:var(--space-sm) 0;border-radius:var(--radius-md);background:var(--c-surface);color:var(--c-text);position:sticky;top:var(--space-sm)}\
-.ex-day--next .ex-day__date{background:var(--c-primary-tint);color:var(--c-emphasis)}\
-.ex-day--today .ex-day__date{background:var(--c-primary);color:var(--c-on-primary)}\
+.ex-day--next .ex-day__date,.ex-day--today .ex-day__date{background:var(--c-primary-tint);color:var(--c-emphasis)}\
 .ex-day__wd,.ex-day__mon{font-size:var(--fs-xs);font-weight:700;text-transform:uppercase;letter-spacing:.06em;opacity:.8}\
 .ex-day__num{font-size:var(--fs-figure);font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}\
-.ex-day__num--tba{font-size:var(--fs-md)}\
+.ex-day__num--tba{max-width:100%;font-size:var(--fs-sm);text-align:center}\
 .ex-day__list{flex:1;min-width:0;display:flex;flex-direction:column;gap:var(--space-sm)}\
 .ex-day__when{display:flex;min-height:22px;align-items:center}\
-.ex-item{display:flex;flex-direction:column;gap:6px;padding:var(--space-md) var(--space-lg);border-radius:var(--radius-md);background:var(--c-surface);border:1px solid var(--c-border)}\
-.ex-day--today .ex-item{border-color:var(--c-primary)}\
+.ex-item{display:flex;flex-direction:column;gap:6px;padding:var(--space-md) var(--space-lg);border-radius:var(--radius-md);background:var(--c-surface)}\
+.ex-day--today .ex-item{box-shadow:inset 0 0 0 1px var(--c-primary)}\
 .ex-item__actions{display:flex;justify-content:flex-end;margin-top:2px}\
 .ex-item__title{font-size:var(--fs-row);font-weight:700;line-height:1.3;overflow-wrap:anywhere}\
-.ex-item__tags{display:flex;align-items:center;gap:var(--space-sm);flex-wrap:wrap}\
+.ex-item__tags{display:flex;align-items:center;gap:var(--space-xs) var(--space-md);flex-wrap:wrap}\
+.ex-item__own{display:inline-flex;align-items:center;gap:var(--space-xs);font-size:var(--fs-sm);color:var(--c-text-secondary)}\
 .ex-item__code{font-size:var(--fs-sm);font-weight:600;color:var(--c-text-secondary);letter-spacing:.02em}\
 .ex-item__line{display:flex;align-items:center;gap:6px;font-size:var(--fs-md);color:var(--c-text-secondary)}";

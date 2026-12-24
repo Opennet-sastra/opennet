@@ -6,16 +6,17 @@ use sastrakit::Sastrakit;
 use crate::features::auth::{timing, use_auth};
 use crate::ui::layout::{Screen, TopBar};
 use crate::ui::primitives::{
-    Banner, Button, ButtonVariant, Card, EmptyState, IconName, ListRow, Stack,
+    Banner, Button, ButtonSize, ButtonVariant, Card, CardVariant, EmptyState, IconName, ListRow,
+    Section, Stack, Text, TextVariant,
 };
 use crate::ui::theme::{Space, Tone};
 
 /// One resource: name, last status, stored row count.
 #[derive(Clone, PartialEq)]
-struct StatusRow {
-    resource: String,
-    status: String,
-    rows: String,
+pub(crate) struct StatusRow {
+    pub resource: String,
+    pub status: String,
+    pub rows: String,
 }
 
 impl StatusRow {
@@ -48,6 +49,42 @@ impl StatusRow {
             ("never", _) => "Not synced yet".to_owned(),
             (_, "-") => "Stored".to_owned(),
             (_, n) => format!("Stored, {n} rows"),
+        }
+    }
+}
+
+/// What the screen opens with: ("2 failed", "9 of 12 synced", tone).
+/// `sync_error`: the sync just run failed as a whole, so the stored rows are
+/// from an earlier one.
+fn summary(rows: &[StatusRow], sync_error: bool) -> (String, String, Tone) {
+    let ok = rows.iter().filter(|r| r.is_ok()).count();
+    let never = rows.iter().filter(|r| r.status == "never").count();
+    let failed = rows.len() - ok - never;
+    let (title, tone) = if sync_error {
+        ("Didn't finish".to_owned(), Tone::Danger)
+    } else if failed > 0 {
+        (format!("{failed} failed"), Tone::Danger)
+    } else if ok == 0 {
+        ("Nothing synced yet".to_owned(), Tone::Neutral)
+    } else if never > 0 {
+        (format!("{never} not synced yet"), Tone::Neutral)
+    } else {
+        ("All synced".to_owned(), Tone::Success)
+    };
+    (title, format!("{ok} of {} synced", rows.len()), tone)
+}
+
+/// The leading card: the result of the last sync in words.
+#[component]
+pub(crate) fn SyncSummary(rows: Vec<StatusRow>, #[props(default)] sync_error: bool) -> Element {
+    let (title, detail, tone) = summary(&rows, sync_error);
+    rsx! {
+        Card { variant: CardVariant::Main,
+            Stack { gap: Space::Xs,
+                Text { variant: TextVariant::Caption, "Last sync" }
+                Text { variant: TextVariant::Title, tone, "{title}" }
+                Text { variant: TextVariant::Body, "{detail}" }
+            }
         }
     }
 }
@@ -85,6 +122,7 @@ pub fn SyncStatus() -> Element {
     let auth = use_auth();
     let mut rows = use_signal(Vec::<StatusRow>::new);
     let mut message = use_signal(|| None::<String>);
+    let mut sync_error = use_signal(|| false);
     let mut busy = use_signal(|| false);
     let mut timing = use_signal(timing::report);
 
@@ -100,7 +138,9 @@ pub fn SyncStatus() -> Element {
         message.set(None);
         spawn(async move {
             let options = crate::features::auth::service::general_sync(&kit, true);
-            let text = match crate::core::sync_worker::sync(&kit, options).await {
+            let result = crate::core::sync_worker::sync(&kit, options).await;
+            sync_error.set(result.is_err());
+            let text = match result {
                 Ok(r) => format!(
                     "Sync done: {} updated, {} failed, {} skipped",
                     r.updated.len(),
@@ -120,9 +160,12 @@ pub fn SyncStatus() -> Element {
         Screen {
             header: rsx! { TopBar { title: "Sync status", back: true } },
             Stack { gap: Space::Md,
+                if !rows().is_empty() {
+                    SyncSummary { rows: rows(), sync_error: sync_error() }
+                }
                 Button { label: "Sync now", full_width: true, loading: busy(), onclick: sync_now }
                 if let Some(message) = message() {
-                    Banner { tone: Tone::Info, message }
+                    Banner { tone: if sync_error() { Tone::Danger } else { Tone::Info }, message }
                 }
                 if rows().is_empty() {
                     EmptyState {
@@ -159,7 +202,7 @@ fn secs(ms: u128) -> String {
 /// TEMPORARY (see `timing`): how long each item of the last sync took,
 /// slowest first.
 #[component]
-fn TimingCard(report: timing::Report, on_reload: EventHandler<()>) -> Element {
+pub(crate) fn TimingCard(report: timing::Report, on_reload: EventHandler<()>) -> Element {
     let mut entries = report.entries.clone();
     entries.sort_by_key(|e| std::cmp::Reverse(e.ms));
     let total = match (report.total_ms, entries.is_empty()) {
@@ -168,32 +211,61 @@ fn TimingCard(report: timing::Report, on_reload: EventHandler<()>) -> Element {
         (None, true) => "No sync timed yet. Tap Sync now.".to_owned(),
     };
     rsx! {
-        Card { padded: false,
-            ListRow { title: "Sync timing (temporary)", subtitle: total }
-            if let Some(ms) = report.login_ms {
-                ListRow { title: "Login + captcha", value: secs(ms) }
-            }
-            for e in entries {
-                ListRow {
-                    key: "{e.resource}",
-                    title: e.resource.clone(),
-                    subtitle: if e.ok { "ok" } else { "failed" },
-                    value: secs(e.ms),
+        Section {
+            title: "Sync timing",
+            caption: total,
+            action: rsx! {
+                Button {
+                    label: "Reload",
+                    variant: ButtonVariant::Ghost,
+                    size: ButtonSize::Sm,
+                    onclick: move |_| on_reload.call(()),
+                }
+            },
+            if report.login_ms.is_some() || !entries.is_empty() {
+                Card { padded: false,
+                    if let Some(ms) = report.login_ms {
+                        ListRow { title: "Login + captcha", value: secs(ms) }
+                    }
+                    for e in entries {
+                        ListRow {
+                            key: "{e.resource}",
+                            title: label(&e.resource),
+                            subtitle: (!e.ok).then(|| "Failed".to_owned()),
+                            value: secs(e.ms),
+                        }
+                    }
                 }
             }
-        }
-        Button {
-            label: "Reload timings",
-            variant: ButtonVariant::Ghost,
-            full_width: true,
-            onclick: move |_| on_reload.call(()),
         }
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::label;
+    use super::{label, summary, StatusRow};
+
+    fn rows(statuses: &[&str]) -> Vec<StatusRow> {
+        statuses
+            .iter()
+            .map(|s| StatusRow {
+                resource: "marks".into(),
+                status: (*s).into(),
+                rows: "-".into(),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn summary_leads_with_what_went_wrong() {
+        let title = |s: &[&str]| summary(&rows(s), false).0;
+        assert_eq!(title(&["ok", "error", "never"]), "1 failed");
+        assert_eq!(title(&["ok", "success"]), "All synced");
+        assert_eq!(title(&["ok", "never"]), "1 not synced yet");
+        assert_eq!(title(&["never", "never"]), "Nothing synced yet");
+        assert_eq!(summary(&rows(&["ok", "error"]), false).1, "1 of 2 synced");
+        assert_eq!(summary(&rows(&["ok", "ok"]), true).0, "Didn't finish");
+    }
 
     #[test]
     fn labels_resources() {
