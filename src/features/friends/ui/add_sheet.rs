@@ -41,7 +41,7 @@ pub fn AddFriendSheet(store: FriendsStore, on_close: EventHandler<()>) -> Elemen
             return;
         }
         if flow::blocked(store, &reg) {
-            error.set(Some(limit::LIMIT_MESSAGE.into()));
+            error.set(Some(limit::limit_message(limit::cap())));
             return;
         }
         let name = if name.is_empty() { reg.clone() } else { name };

@@ -47,10 +47,17 @@
                 android:importantForAccessibility="no" />
         </LinearLayout>
 
+        <ImageView
+            android:id="@+id/widget_divider"
+            android:layout_width="match_parent" android:layout_height="1dp"
+            android:src="@drawable/widget_line" android:scaleType="fitXY"
+            android:layout_marginTop="8dp"
+            android:importantForAccessibility="no" />
+
         <ListView
             android:id="@+id/widget_items"
             android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
-            android:layout_marginTop="6dp" android:divider="@null" android:dividerHeight="0dp"
+            android:layout_marginTop="4dp" android:divider="@null" android:dividerHeight="0dp"
             android:scrollbars="none" android:clipToPadding="false" android:listSelector="@android:color/transparent"
             android:requiresFadingEdge="vertical" android:fadingEdgeLength="20dp" />
 

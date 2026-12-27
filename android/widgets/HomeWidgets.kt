@@ -173,9 +173,11 @@ abstract class HomeWidget : AppWidgetProvider() {
         setInt(R.id.widget_logo, "setColorFilter", colors.primary)
     }
 
-    /** A scrolling card's heading: what it shows, then a quiet detail. */
+    /** A scrolling card's heading: what it shows, then a quiet detail, over a
+     * hairline. */
     protected fun RemoteViews.heading(colors: WidgetColors, title: String, detail: String) {
-        text(R.id.widget_title, title, colors.text)
+        setInt(R.id.widget_divider, "setColorFilter", colors.faint)
+        text(R.id.widget_title, title, colors.emphasis)
         text(R.id.widget_sub, detail, colors.secondary)
     }
 
@@ -234,6 +236,11 @@ class WidgetColors(private val context: Context, private val colors: JSONObject?
     val tint = over(primary, 0.14f)
     /** The same for neutral shapes: gauge tracks, strips and quiet pills. */
     val faint = over(text, 0.08f)
+
+    /** Row bars: the accent for what is ahead, neutral for breaks and what is
+     * done. Only the class that is on gets `primary` in full. */
+    val soft = over(primary, 0.45f)
+    val quiet = over(text, 0.2f)
 
     /** [color] at [alpha] over the surface, as one opaque colour, because a
      * colour filter on an opaque shape would blend with the shape instead. */
@@ -342,7 +349,7 @@ class AttendanceWidget : HomeWidget() {
         return RemoteViews(context.packageName, layout).apply {
             setOnClickPendingIntent(R.id.widget_root, open(context, "attendance"))
             base(colors)
-            text(R.id.widget_title, "Attendance", if (layout == R.layout.widget_attendance) colors.text else colors.secondary)
+            text(R.id.widget_title, "Attendance", colors.emphasis)
             text(R.id.widget_percent, percent, colors.text)
             // Falling short is said in words too, never by colour alone.
             val short = "Below ${card?.optInt("target")}%"
@@ -601,9 +608,7 @@ private class ListRows(context: Context, intent: Intent) : Rows<JSONObject>(cont
         val line = state == "past" || row.optBoolean("pause")
         val (start, detail) = row.getString("start") to row.getString("detail")
         return RemoteViews(context.packageName, if (line) R.layout.widget_list_line else R.layout.widget_list_row).apply {
-            setViewVisibility(R.id.row_bg, if (now) View.VISIBLE else View.GONE)
-            setInt(R.id.row_bg, "setColorFilter", colors.tint)
-            setInt(R.id.row_accent, "setColorFilter", if (line && !now) colors.secondary else colors.primary)
+            setInt(R.id.row_accent, "setColorFilter", if (now) colors.primary else if (line) colors.quiet else colors.soft)
             setTextViewText(R.id.row_start, start)
             setTextViewText(R.id.row_title, row.getString("title"))
             setTextColor(R.id.row_start, if (line && !now) colors.secondary else colors.text)
@@ -641,7 +646,7 @@ private class MessRows(context: Context, intent: Intent) : Rows<String>(context)
 
     override fun view(row: String, colors: WidgetColors) =
         RemoteViews(context.packageName, R.layout.widget_mess_row).apply {
-            setInt(R.id.row_accent, "setColorFilter", colors.primary)
+            setInt(R.id.row_accent, "setColorFilter", colors.soft)
             setTextViewText(R.id.row_title, row)
             setTextColor(R.id.row_title, colors.text)
             setOnClickFillInIntent(R.id.row_root, Intent())

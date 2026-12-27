@@ -125,7 +125,7 @@ pub(crate) const CSS: &str = ".ui-row{position:relative;display:flex;align-items
 .ui-row+.ui-row::before{content:'';position:absolute;top:0;right:0;left:var(--space-lg);border-top:1px solid var(--c-border)}\
 .ui-row--leading+.ui-row--leading::before{left:calc(var(--space-lg) + 40px + var(--space-md))}\
 .ui-row--plain+.ui-row--plain::before{left:calc(var(--space-lg) + 24px + var(--space-md))}.ui-row--pressable{cursor:pointer}.ui-row--pressable:active{background:var(--c-surface-alt)}.ui-row--disabled{opacity:0.45}\
-.ui-row__leading{flex:none;display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:var(--radius-full);background:var(--c-surface-alt);color:var(--c-primary)}\
+.ui-row__leading{flex:none;display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:var(--radius-full);background:var(--c-surface-alt);color:var(--c-accent)}\
 .ui-row--plain .ui-row__leading{width:24px;height:24px;border-radius:0;background:none}.ui-row__leading--text{font-size:var(--fs-lg);font-weight:600;color:var(--c-text);white-space:nowrap}\
 .ui-row__lead{flex:none}.ui-row__main{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-xs) var(--space-md)}\
 .ui-row__text{flex:1 1 7em;min-width:0;display:flex;flex-direction:column;gap:2px}\

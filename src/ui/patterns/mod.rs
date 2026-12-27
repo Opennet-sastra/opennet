@@ -11,7 +11,7 @@
 //! - `ExpandableCard`  card with a collapsed summary and expandable detail
 //! - `ActionMenu`      overflow menu as a bottom sheet of ListRows
 //! - `LinkGrid`        grid of icon + label navigation tiles
-//! - `ThemeModePicker` Light / Dark / Auto segmented control
+//! - `segmented`       styles only: equal choices in one pill track
 
 pub mod action_menu;
 pub mod async_view;
@@ -22,8 +22,8 @@ pub mod expandable_card;
 pub mod grouped_list;
 pub mod key_value_list;
 pub mod link_grid;
+pub mod segmented;
 pub mod stat_grid;
-pub mod theme_mode_picker;
 
 pub use action_menu::{ActionMenu, MenuItem};
 pub use async_view::{AsyncView, LoadPhase};
@@ -38,4 +38,3 @@ pub use grouped_list::GroupedList;
 pub use key_value_list::{KeyValue, KeyValueList};
 pub use link_grid::{LinkGrid, LinkTile};
 pub use stat_grid::{StatGrid, StatItem};
-pub use theme_mode_picker::ThemeModePicker;

@@ -145,7 +145,7 @@ fn gesture_js(id: &str) -> String {
 }
 
 pub(crate) const CSS: &str = ".ui-pull{position:relative;overscroll-behavior-y:contain}\
-.ui-pull__indicator{position:absolute;top:0;left:50%;z-index:2;display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:var(--radius-full);background:var(--c-surface);box-shadow:var(--shadow-low);color:var(--c-primary);pointer-events:none;opacity:0;transform:translate(-50%,-40px)}\
+.ui-pull__indicator{position:absolute;top:0;left:50%;z-index:2;display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:var(--radius-full);background:var(--c-surface);box-shadow:var(--shadow-low);color:var(--c-accent);pointer-events:none;opacity:0;transform:translate(-50%,-40px)}\
 .ui-pull__indicator--docked{opacity:1;transform:translate(-50%,8px);transition:transform 200ms ease,opacity 200ms ease}\
 .ui-pull__trigger{position:absolute;width:0;height:0;padding:0;border:0;opacity:0;pointer-events:none}";
 

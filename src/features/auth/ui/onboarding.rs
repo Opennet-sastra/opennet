@@ -130,7 +130,7 @@ const CSS: &str = "\
 .ob__head{display:flex;flex-direction:column;gap:var(--space-xs)}\
 .ob__steps{display:flex;align-items:center;gap:6px;margin-bottom:var(--space-sm)}\
 .ob__dot{width:6px;height:6px;border-radius:3px;background:var(--c-border)}\
-.ob__dot--on{width:20px;background:var(--c-primary)}\
+.ob__dot--on{width:20px;background:var(--c-accent)}\
 .ob__steps-label{margin-left:6px;font-size:var(--fs-sm);font-weight:600;color:var(--c-text-muted)}\
 .ob__title{font-size:var(--fs-title);font-weight:700;letter-spacing:-0.01em;line-height:1.2}\
 .ob__sub{font-size:var(--fs-sm);line-height:1.5;color:var(--c-text-secondary)}\

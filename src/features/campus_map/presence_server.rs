@@ -303,6 +303,7 @@ pub(crate) async fn put_spot(
     token: &str,
     code: Option<&str>,
 ) -> Result<(), PresenceError> {
+    super::presence::check_enabled()?;
     let s = match code {
         None => None,
         Some(c) => {
@@ -336,6 +337,9 @@ pub(crate) async fn put_spot(
 pub async fn forget(token: &str) {
     let Some(base) = url() else { return };
     clear_caches();
+    if super::presence::check_enabled().is_err() {
+        return;
+    }
     let result = http()
         .delete(format!("{base}/v1/me"))
         .bearer_auth(token)
@@ -355,6 +359,7 @@ pub async fn set_my_zone(
     base: &str,
     zone: Option<&str>,
 ) -> Result<(), PresenceError> {
+    super::presence::check_enabled()?;
     check_quiet()?;
     check_daily()?;
     let (_, s) = super::presence::session(account).await?;
@@ -366,6 +371,7 @@ pub async fn friends(
     account: AccountState,
     base: &str,
 ) -> Result<Vec<FriendPresence>, PresenceError> {
+    super::presence::check_enabled()?;
     check_quiet()?;
     check_daily()?;
     let (_, s) = super::presence::session(account).await?;
@@ -431,6 +437,26 @@ fn join(roster: &[RemoteFriend], entries: &[Entry]) -> Vec<FriendPresence> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn block_on<F: std::future::Future>(f: F) -> F::Output {
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+            .block_on(f)
+    }
+
+    #[test]
+    fn nothing_is_sent_while_friends_and_live_map_are_off() {
+        crate::background::prefs::TEST_OVERRIDE.with(|c| c.set(Some(false)));
+        // A real spot and a real base: it must stop before any request.
+        let spot = block_on(put_spot("http://127.0.0.1:9", "t", Some("B1")));
+        assert_eq!(spot, Err(PresenceError::Disabled));
+        let stored = block_on(super::super::presence::set_my_zone_stored(None));
+        assert_eq!(stored, Err(PresenceError::Disabled));
+        assert_eq!(super::super::presence::check_enabled_with(true), Ok(()));
+        crate::background::prefs::TEST_OVERRIDE.with(|c| c.set(None));
+    }
 
     #[test]
     fn packs_like_the_service() {

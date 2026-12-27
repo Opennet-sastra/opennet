@@ -100,7 +100,7 @@ pub enum RowKind {
     Action(ActionId),
     /// ListRow with `value` text, no tap.
     Info(InfoKey),
-    /// Section-specific widget (e.g. `ThemeModePicker`).
+    /// Section-specific widget.
     Custom,
 }
 

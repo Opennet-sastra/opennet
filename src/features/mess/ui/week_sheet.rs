@@ -307,7 +307,7 @@ pub(crate) const CSS: &str = "\
 .mw-strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}\
 .mw-day{min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:4px 0;border:0;background:none;color:var(--c-text);font:inherit;cursor:pointer}\
 .mw-day--on .mw-day__wd{color:var(--c-text);font-weight:700}\
-.mw-day--today .mw-day__num{border-color:var(--c-primary)}\
+.mw-day--today .mw-day__num{border-color:var(--c-accent)}\
 .mw-day--on .mw-day__num{background:var(--c-primary);color:var(--c-on-primary)}\
 .mw-day__wd{font-size:calc(min(var(--fs-xs),3.4vw) * var(--fit,1));line-height:1.3;color:var(--c-text-secondary)}\
 .mw-day__num{box-sizing:border-box;width:min(100%,40px);aspect-ratio:1;display:flex;align-items:center;justify-content:center;border:2px solid transparent;border-radius:50%;font-size:min(var(--fs-row),5vw);font-weight:700;line-height:1}\

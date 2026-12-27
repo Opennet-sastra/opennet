@@ -105,7 +105,7 @@ pub async fn run(job: Job) -> Vec<Notice> {
             lon,
             accuracy_m,
         } => {
-            if prefs.campus_presence {
+            if prefs.sharing_active() {
                 if let Some(spot) = campus::grid_spot(lat, lon, accuracy_m) {
                     share_spot(spot, lat, lon).await;
                 }
@@ -113,7 +113,7 @@ pub async fn run(job: Job) -> Vec<Notice> {
             Vec::new()
         }
         Job::LeftCampus => {
-            if share(None).await {
+            if prefs.friends_live && share(None).await {
                 campus::save_last_sent(None, now_unix());
             }
             Vec::new()

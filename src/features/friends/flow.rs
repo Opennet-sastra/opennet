@@ -66,7 +66,8 @@ pub async fn make_qr(
 /// I'm at the limit and they aren't a friend yet (re-adding keeps working).
 pub fn blocked(store: FriendsStore, reg_no: &str) -> bool {
     let count = limit::count(&store.remote.read(), &store.friends.read());
-    limit::reached(count) && !store.people().iter().any(|p| p.reg_no() == Some(reg_no))
+    limit::reached(count, limit::cap())
+        && !store.people().iter().any(|p| p.reg_no() == Some(reg_no))
 }
 
 /// What adding from a QR did, for the result message.
@@ -98,7 +99,7 @@ pub async fn add_from_qr(
         return Added {
             name: reg_no,
             map: None,
-            timetable: Err(limit::LIMIT_MESSAGE.to_owned()),
+            timetable: Err(limit::limit_message(limit::cap())),
             sent_mine: false,
         };
     }

@@ -1,6 +1,6 @@
 // OpenNet's surveyed footprints are projected into local east/north/up metres.
 // MapLibre owns the shared canvas, context and frame loop.
-window.opennetBuildings3d = function (geo, center, theme, onFailure, { buildingTop, plainClasses, patterns, patternCanvas, scenery = { trees: [], goals: [] } }) {
+window.opennetBuildings3d = function (geo, center, theme, onFailure, { buildingTop, plainClasses, patterns, patternCanvas, scenery = { trees: [], goals: [], struct: [] } }) {
   const T = window.THREE;
   if (!geo.features.some(f => f.properties.kind === "building")) return null;
   const origin = maplibregl.MercatorCoordinate.fromLngLat(center);
@@ -217,13 +217,40 @@ window.opennetBuildings3d = function (geo, center, theme, onFailure, { buildingT
     let h=0; for(const ch of String(p.id)) h=(h*31+ch.charCodeAt(0))>>>0;
     return "tint."+(h%3);
   }
+  // A thin upright prism from a lon/lat ring (compound walls, posts, flag mast).
+  function prism(id,coords,base,top,tone) {
+    const ring=localRing(coords,false);
+    if(ring.length<3) return;
+    for(const face of caps([ring])) triangle("solid",id,tone,face.map(v=>at(v,top)));
+    for(let i=0;i<ring.length;i++) wall("solid",id,tone,ring[i],ring[(i+1)%ring.length],base,top,1);
+  }
+  // Open canopy (`open: true`): only the thin metal-sheet roof; the posts come from `scenery.struct`.
+  function openRoof(f) {
+    const p=f.properties, top=Number(p.height??4.5), under=top-0.35;
+    const roof="p-roof-"+String(p.roof||"WMETAL").toLowerCase();
+    const texture=tiles[roof]?roof:"p-roof-wmetal";
+    const polys=f.geometry.type==="MultiPolygon"?f.geometry.coordinates:[f.geometry.coordinates];
+    for(const poly of polys){
+      const rings=poly.map((r,i)=>localRing(r,i>0));
+      if(rings[0].length<3) continue;
+      const faces=caps(rings);
+      for(const face of faces){
+        triangle(texture,p.id,"white",face.map(v=>at(v,top)));
+        triangle(texture,p.id,"white",face.map(v=>at(v,under)));
+      }
+      for(const ring of rings) for(let i=0;i<ring.length;i++)
+        wall("solid",p.id,"struct.sheetedge",ring[i],ring[(i+1)%ring.length],under,top,1);
+    }
+  }
   function build(f) {
+    if(f.properties.open&&f.geometry.type!=="Point") return openRoof(f);
     const p=f.properties, canopy=p.kind==="roof", plain=plainClasses.includes(p.class);
     const top=canopy ? Number(p.height??6.5) : buildingTop(p);
     const base=canopy ? Number(p.base??6) : 0;
     const roof="p-roof-"+String(p.roof||"CONC").toLowerCase();
     const texture=p.roof==="SOLAR"||!tiles[roof]?"p-roof-conc":roof;
-    const face=LOOKS[p.name]||"p-wall", tint=tintOf(p);
+    const sheet=/^sheet/.test(p.wall||"");   // iron-sheet walls: no windows, no cream tint, no parapet
+    const face=sheet?"p-wall-"+p.wall:LOOKS[p.name]||"p-wall", tint=sheet?"white":tintOf(p);
     const hip=!plain && !canopy && ["TILE","TILEAGED"].includes(p.roof);
     const wallTop=plain||canopy?top:Math.max(0,Number(p.height??((p.levels??1)*3.5)));
     const floors=Math.max(1,Number(p.levels)||Math.round(wallTop/3.5));
@@ -241,8 +268,8 @@ window.opennetBuildings3d = function (geo, center, theme, onFailure, { buildingT
         if(!plain&&!canopy&&a.distanceTo(b)<1.4) wall("solid",p.id,"wall",a,b,base,wallTop,1);
         else wall(plain||canopy?solid:face,p.id,plain||canopy?tone:tint,a,b,base,wallTop,floors/2);
         if(!plain&&!canopy){
-          wall("solid",p.id,"wallLine",a,b,wallTop,top,1);
-          if(!hip) parapet(p.id,a,b,top);
+          wall("solid",p.id,sheet?"struct.sheetedge":"wallLine",a,b,wallTop,top,1);
+          if(!hip&&!sheet) parapet(p.id,a,b,top);
         }
       }
       let elevation=()=>top;
@@ -269,7 +296,7 @@ window.opennetBuildings3d = function (geo, center, theme, onFailure, { buildingT
     for(const r of b.ranges){
       if(!all && r.id!==oldId && r.id!==selected) continue;
       const [group,name]=r.tone.split(".");
-      const shade=group==="extra"?theme.a.extra[name]:group==="tint"?theme.a.tint[name]??theme.a.tint.any[name]:theme.a[r.tone];
+      const shade=group==="extra"?theme.a.extra[name]:group==="struct"?theme.a.struct[name]:group==="tint"?theme.a.tint[name]??theme.a.tint.any[name]:theme.a[r.tone];
       color.set(shade||"white");
       if(selected!=null && r.id===selected) color.lerp(new T.Color(theme.primary),0.75);
       for(let i=r.start;i<r.start+r.count;i++) colors.setXYZ(i,color.r,color.g,color.b);
@@ -383,6 +410,7 @@ window.opennetBuildings3d = function (geo, center, theme, onFailure, { buildingT
       try {
         for(const f of geo.features) if(["building","roof"].includes(f.properties.kind)) build(f);
         for(const g of scenery.goals) goal(g);
+        for(const s of scenery.struct||[]) prism(s.properties.id,s.geometry.coordinates[0],s.properties.base,s.properties.top,"struct."+s.properties.ck);
         for(const b of batches.values()) finish(b);
         plantTrees();
         if(!batches.size) throw new Error("Empty campus mesh");

@@ -21,6 +21,7 @@ use crate::features::campus_map::search::PlaceIndex;
 use crate::features::campus_map::sim::{self, Replay, ROUTES, SPEEDS, TICK_S};
 use crate::features::campus_map::tracker::{Fix, TrackerConfig, Update, ZoneTracker};
 use crate::features::campus_map::zones::{Match, ZoneIndex};
+use crate::features::friends::switch;
 use crate::ui::layout::{Route, Screen, TopBar};
 use crate::ui::primitives::{
     Badge, Button, ButtonVariant, Card, ConfirmDialog, IconName, ListRow, OverlayRegistration,
@@ -67,15 +68,15 @@ fn limit_popup_for(e: &PresenceError) -> Option<(&'static str, &'static str)> {
     let words = match hint.as_str() {
         "daily_limit" => (
             "Today's friends updates are used up",
-            "Each student gets 100 friends updates a day, so opennet's free server lasts for \
-             everyone. Yours start again at 5:30 AM. Supporting opennet helps us afford a \
-             bigger server.",
+            "Each student gets 100 friends updates a day, so the live map stays free for \
+             everyone. Yours start again at 5:30 AM. Supporting opennet helps us pay for the \
+             map.",
         ),
         "service_limit" => (
             "Friends' places are paused for today",
-            "opennet runs on a free server with a daily allowance, and today's is used up for \
-             everyone. Friends' places come back at 5:30 AM. Supporting opennet helps us afford \
-             a bigger server so this doesn't happen.",
+            "The live map has a free daily allowance, and today's is used up for \
+             everyone. Friends' places come back at 5:30 AM. Supporting opennet helps us pay \
+             for the map so this doesn't happen.",
         ),
         _ => return None,
     };
@@ -188,6 +189,9 @@ pub fn CampusMap() -> Element {
 
     // Share a confirmed real-GPS zone with friends (no-op when signed out).
     let share = move |zone: Option<String>| {
+        if !switch::is_on() {
+            return;
+        }
         spawn(async move {
             match presence::set_my_zone(account, zone.as_deref()).await {
                 Ok(()) | Err(PresenceError::SignedOut | PresenceError::NotConfigured) => {}
@@ -350,7 +354,7 @@ pub fn CampusMap() -> Element {
 
     // Friends: fetched by the poll below and by the refresh button.
     let fetch_friends = move || async move {
-        if !account.signed_in() || *demo_on.peek() {
+        if !switch::is_on() || !account.signed_in() || *demo_on.peek() {
             return;
         }
         match presence::friends(account).await {
@@ -371,6 +375,16 @@ pub fn CampusMap() -> Element {
         loop {
             fetch_friends().await;
             tokio::time::sleep(Duration::from_secs(presence::POLL_SECS)).await;
+        }
+    });
+
+    // "Friends and live map" turned off: drop what friends showed.
+    use_effect(move || {
+        if !switch::is_on() && !*demo_on.peek() {
+            friends.set(Vec::new());
+            friends_error.set(None);
+            friends_loaded.set(false);
+            limit_popup.set(None);
         }
     });
 
@@ -560,7 +574,14 @@ pub fn CampusMap() -> Element {
     // ── View ──────────────────────────────────────────────────────────────
     let here = whereabouts();
     // Under "You are in …": only when it says something (simulator, signed out).
-    let sharing_line = if sim_on() && share_sim() && account.signed_in() {
+    let live = switch::is_on();
+    let sharing_line = if !live {
+        if sim_on() {
+            Some("Simulated position")
+        } else {
+            None
+        }
+    } else if sim_on() && share_sim() && account.signed_in() {
         Some("Simulated position · shared with friends")
     } else if sim_on() {
         Some("Simulated position · not shared")
@@ -643,18 +664,20 @@ pub fn CampusMap() -> Element {
             title: "Campus map",
             subtitle: here.short(),
             actions: rsx! {
-                Button {
-                    icon: IconName::Users,
-                    aria_label: "Friends",
-                    variant: ButtonVariant::Ghost,
-                    onclick: move |_| { navigator().push(Route::Friends {}); },
-                }
-                Button {
-                    icon: IconName::Refresh,
-                    aria_label: "Refresh friends",
-                    variant: ButtonVariant::Ghost,
-                    loading: refreshing(),
-                    onclick: refresh,
+                if live {
+                    Button {
+                        icon: IconName::Users,
+                        aria_label: "Friends",
+                        variant: ButtonVariant::Ghost,
+                        onclick: move |_| { navigator().push(Route::Friends {}); },
+                    }
+                    Button {
+                        icon: IconName::Refresh,
+                        aria_label: "Refresh friends",
+                        variant: ButtonVariant::Ghost,
+                        loading: refreshing(),
+                        onclick: refresh,
+                    }
                 }
             },
         }
@@ -665,7 +688,7 @@ pub fn CampusMap() -> Element {
         style { {CSS} }
         Screen { header,
             ConfirmDialog {
-                open: limit_popup.read().is_some(),
+                open: live && limit_popup.read().is_some(),
                 title: limit_popup().map_or_else(String::new, |(t, _)| t.to_owned()),
                 message: limit_popup().map_or_else(String::new, |(_, m)| m.to_owned()),
                 confirm_label: "Support opennet",
@@ -679,7 +702,7 @@ pub fn CampusMap() -> Element {
             crate::features::upi::SupportSheet {
                 open: support_sheet(),
                 on_close: move |()| support_sheet.set(false),
-                reason: "opennet is free, with no ads. Friends and the live map run on servers that cost money every month. Even ₹10 helps.",
+                reason: "opennet is free, with no ads. Only the live map costs us money. Even ₹10 helps.",
             }
             Stack { gap: Space::Md,
                 div { class: if full() { "cm-card cm-card--full" } else { "cm-card" },
@@ -748,8 +771,9 @@ pub fn CampusMap() -> Element {
                     }
                     {friend_rows}
                 }
-                FriendsFooter {
-                    signed_in: account.signed_in() || demo_on(),
+                if live {
+                    FriendsFooter {
+                        signed_in: account.signed_in() || demo_on(),
                     loaded: friends_loaded() || demo_on(),
                     empty: friends.read().is_empty(),
                     error: friends_error.read().as_ref().map(|e| match e {
@@ -760,6 +784,7 @@ pub fn CampusMap() -> Element {
                         }
                         e => e.message(),
                     }),
+                    }
                 }
                 if super::sim_sheet::simulator_enabled() {
                     Section { title: "Developer",

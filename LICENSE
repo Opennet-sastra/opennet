@@ -16,6 +16,39 @@ Third-party files keep their own licenses:
 - assets/map/vendor/: MapLibre GL JS, BSD-3-Clause (assets/map/vendor/LICENSE.txt);
   three.js, MIT (assets/map/vendor/THREE-LICENSE.txt);
   Noto Sans glyphs, SIL Open Font License (assets/map/vendor/fonts/OFL.txt)
+- assets/effects/vanguard-*.webp: rendered to pictures (changed) from "Captain America's Shield"
+  by A.I.R (https://sketchfab.com/air3ddd), CC BY 4.0
+  (https://creativecommons.org/licenses/by/4.0/). Source:
+  https://sketchfab.com/3d-models/captain-americas-shield-738ca5b66f4c4583b10a4fc6340a6bbc
+- Other pictures in assets/effects: rendered (changed: relit, some recoloured) from these 3D
+  models, each CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). heist-mask*.webp is
+  our own model.
+  - storm-hammer*.webp: "Marvel Thor's Hammer (Mjölnir)" by Boooooop (https://sketchfab.com/boooop),
+    https://sketchfab.com/3d-models/marvel-thors-hammer-mjolnir-847befafabc04998a93e4326c2eb5d94
+  - storm-axe*.webp: "STORMBREAKER" by Fred Drabble (https://sketchfab.com/FredDrabble),
+    https://sketchfab.com/3d-models/stormbreaker-fc7044fece3e4cfdbf31994faebc58e0
+  - claw-helmet*.webp: "Black Panther helmet" by atomicwest (https://sketchfab.com/atomicwest),
+    https://sketchfab.com/3d-models/black-panther-helmet-cdee4107d59542268641b2949efc5dc3
+  - claw-necklace*.webp: "Black panther necklace" by vmrebenok (https://sketchfab.com/vmrebenok),
+    https://sketchfab.com/3d-models/black-panther-necklace-431f2aecb1eb4e62a338e54d04e2bca8
+  - trick-helmet*.webp: "Loki Helmet" by Edgar Vázquez (https://sketchfab.com/edgar.vz),
+    https://sketchfab.com/3d-models/loki-helmet-bb6315c3500d4ffc84b68151b015621e
+  - trick-scepter*.webp: "Loki Scepter" by hugocantito (https://sketchfab.com/hugocantito),
+    https://sketchfab.com/3d-models/loki-scepter-cd1e287240584e15a421a2d6430d1770
+  - trick-cube*.webp: "Tesseract Cube" by Akshat (https://sketchfab.com/shooter24994),
+    https://sketchfab.com/3d-models/tesseract-cube-43c205c3ea964d96b0e40319c2db5a14
+  - trick-dagger*.webp: "Loki's Dagger" by thanhtu03 (https://sketchfab.com/tudfam6),
+    https://sketchfab.com/3d-models/lokis-dagger-16b04d5e5d994cdb985c4188cc1e09dc
+  - feral-cowl*.webp: "Black Cowl Wolverine" by MrReMi (https://sketchfab.com/MrReMi),
+    https://sketchfab.com/3d-models/black-cowl-wolverine-83673dbadf94446484d34b41164c1256
+  - heist-door*.webp: "Bank vault | Armored Door | Low poly" by tasha.kosaykina (https://sketchfab.com/tasha.kosaykina),
+    https://sketchfab.com/3d-models/bank-vault-armored-door-low-poly-627c684249a848f99f84b6941caddc49
+  - heist-gold*.webp: "La Casa De Papel - Gold Bar" by Atilla Kutluay Erdoğay (https://sketchfab.com/akerdogay),
+    https://sketchfab.com/3d-models/la-casa-de-papel-gold-bar-69094ae510f94c8d8eff104738c43e5c
+  - merc-katana*.webp: "Deadpool's Katanas" by Anthony Yanez (https://sketchfab.com/paulyanez),
+    https://sketchfab.com/3d-models/deadpools-katanas-264b8f0ec0104bf3aae6c7a624280f40
+  - chaos-book*.webp: "Grimoire - Morphose" by Sirolalo (https://sketchfab.com/Sirolalo),
+    https://sketchfab.com/3d-models/grimoire-morphose-bbdf413cfc144fc79f1ea868166404ab
 - Map data derived from OpenStreetMap (ODbL, © OpenStreetMap contributors)
   and Overture Maps.
 

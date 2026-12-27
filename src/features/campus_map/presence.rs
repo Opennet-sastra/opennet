@@ -37,6 +37,8 @@ pub struct FriendPresence {
 pub enum PresenceError {
     NotConfigured,
     SignedOut,
+    /// "Friends and live map" is off: nothing was sent.
+    Disabled,
     Network(String),
     Server(String),
     /// A refusal the server explains with a stable `hint` (see `message`).
@@ -51,14 +53,24 @@ impl PresenceError {
         match self {
             Self::NotConfigured => "This build has no Supabase project.".to_owned(),
             Self::SignedOut => "Sign in to see your friends.".to_owned(),
+            Self::Disabled => "Friends and live map are off.".to_owned(),
             // The detail (a URL and a transport error) goes to the log, not the screen.
             Self::Network(_) => "Could not reach the server. Check your connection.".to_owned(),
             Self::Server(m) => format!("Server error: {m}"),
             Self::Refused { hint, message } => match hint.as_str() {
                 "invite_limit" => "You already have 5 open invite codes. Use one first.".to_owned(),
                 "invite_own" => "That's your own code. Send it to a friend instead.".to_owned(),
+                // The friends service words its own refusal (my cap, or theirs).
+                crate::features::friends::limit::LIMIT_HINT
+                    if message == crate::features::friends::limit::THEIR_LIMIT_MESSAGE
+                        || message.starts_with("You're at your") =>
+                {
+                    message.clone()
+                }
                 crate::features::friends::limit::LIMIT_HINT => {
-                    crate::features::friends::limit::LIMIT_MESSAGE.to_owned()
+                    crate::features::friends::limit::limit_message(
+                        crate::features::friends::limit::FREE_LIMIT,
+                    )
                 }
                 "already_friends" => "You're already friends.".to_owned(),
                 "invite_rate_limited" => "Too many wrong codes. Try again in an hour.".to_owned(),
@@ -148,6 +160,22 @@ pub fn initial(name: &str) -> String {
         .map_or_else(|| "?".to_owned(), |c| c.to_uppercase().collect())
 }
 
+/// The one gate in front of every request to the presence/map backends
+/// (the Cloudflare worker and the Supabase friends/presence calls): with
+/// "Friends and live map" off it is `Err(Disabled)` and nothing is sent.
+pub(crate) fn check_enabled() -> Result<(), PresenceError> {
+    check_enabled_with(crate::background::prefs::friends_live())
+}
+
+/// [`check_enabled`] with the switch given (for tests).
+pub(crate) fn check_enabled_with(on: bool) -> Result<(), PresenceError> {
+    if on {
+        Ok(())
+    } else {
+        Err(PresenceError::Disabled)
+    }
+}
+
 /// A fresh session from the app's account state.
 pub(crate) async fn session(
     account: AccountState,
@@ -180,6 +208,17 @@ pub(crate) fn error_from(status: reqwest::StatusCode, body: &str) -> PresenceErr
 
 /// Sends a request built from the session and returns the response body.
 async fn send(
+    account: AccountState,
+    retry: Retry,
+    build: impl FnOnce(&SupabaseConfig, &Session) -> reqwest::RequestBuilder,
+) -> Result<String, PresenceError> {
+    check_enabled()?;
+    send_unguarded(account, retry, build).await
+}
+
+/// [`send`] without the friends switch: for calls that are not about friends
+/// (feedback).
+async fn send_unguarded(
     account: AccountState,
     retry: Retry,
     build: impl FnOnce(&SupabaseConfig, &Session) -> reqwest::RequestBuilder,
@@ -261,12 +300,16 @@ pub(crate) async fn rpc(
         | "set_friend_share_zone" => Retry::Safe,
         _ => Retry::Never,
     };
-    send(account, retry, |cfg, _| {
+    let build = |cfg: &SupabaseConfig, _: &Session| {
         http()
             .post(format!("{}/rest/v1/rpc/{name}", cfg.url))
             .json(&args)
-    })
-    .await
+    };
+    if name == "submit_feedback" {
+        // Feedback goes to Supabase, not the friends/map backends.
+        return send_unguarded(account, retry, build).await;
+    }
+    send(account, retry, build).await
 }
 
 pub(crate) fn unexpected(e: impl std::fmt::Display) -> PresenceError {
@@ -298,6 +341,7 @@ pub async fn set_my_zone(account: AccountState, zone: Option<&str>) -> Result<()
 /// session directly, since there is no app state in that process.
 pub async fn set_my_zone_stored(zone: Option<&str>) -> Result<(), PresenceError> {
     use crate::features::account::service::{fresh, load_session, TokenError};
+    check_enabled()?;
     let cfg = SupabaseConfig::from_build_env().ok_or(PresenceError::NotConfigured)?;
     // Quiet hours and daily limits: not even a token refresh.
     if super::presence_server::url().is_some() {

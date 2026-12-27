@@ -47,7 +47,8 @@ pub(crate) fn data_dir() -> Option<PathBuf> {
 }
 
 /// What the person chose: a mode, one theme per OS mode, and an optional
-/// typeface override (`Font::Auto` = each theme's own).
+/// typeface override (`Font::Auto` = each theme's own). `motion` and `sound`
+/// only matter while a special theme is in force.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Appearance {
     pub mode: ThemeMode,
@@ -56,6 +57,9 @@ pub struct Appearance {
     /// Theme id used when the app is dark.
     pub dark: &'static str,
     pub font: Font,
+    pub motion: bool,
+    /// Off until asked for: phones get opened in class.
+    pub sound: bool,
 }
 
 impl Default for Appearance {
@@ -66,6 +70,8 @@ impl Default for Appearance {
             light: DEFAULT_LIGHT,
             dark: DEFAULT_DARK,
             font: Font::Auto,
+            motion: true,
+            sound: false,
         }
     }
 }
@@ -119,11 +125,13 @@ impl Appearance {
 
     fn to_text(self) -> String {
         format!(
-            "mode={}\nlight={}\ndark={}\nfont={}\n",
+            "mode={}\nlight={}\ndark={}\nfont={}\nmotion={}\nsound={}\n",
             self.mode.attr(),
             self.light,
             self.dark,
-            self.font.attr()
+            self.font.attr(),
+            on_off(self.motion),
+            on_off(self.sound)
         )
     }
 
@@ -157,10 +165,21 @@ impl Appearance {
                         .find(|f| f.attr() == value)
                         .unwrap_or_default();
                 }
+                // Not enough on their own to call this an appearance file.
+                "motion" => out.motion = value != "off",
+                "sound" => out.sound = value == "on",
                 _ => {}
             }
         }
         found.then_some(out)
+    }
+}
+
+const fn on_off(on: bool) -> &'static str {
+    if on {
+        "on"
+    } else {
+        "off"
     }
 }
 
@@ -216,7 +235,7 @@ fn migrate(dir: &Path) -> Appearance {
         mode: mode.as_deref().map(parse_mode).unwrap_or_default(),
         light: slot(&format!("{family}-light"), Scheme::Light, DEFAULT_LIGHT),
         dark: slot(&format!("{family}-dark"), Scheme::Dark, DEFAULT_DARK),
-        font: Font::Auto,
+        ..Appearance::default()
     }
 }
 
@@ -285,6 +304,8 @@ mod appearance_tests {
             light: "swiss-light",
             dark: "midas-dark",
             font: Font::Manrope,
+            motion: false,
+            sound: true,
         }
     }
 
@@ -478,6 +499,7 @@ mod appearance_tests {
             light: "sage-light",
             dark: "sage-dark",
             font: Font::Auto,
+            ..Appearance::default()
         };
         save_to(&dir.0, &sage).unwrap();
         assert_eq!(load_from(&dir.0), sage);

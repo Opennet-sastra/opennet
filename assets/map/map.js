@@ -133,7 +133,7 @@ window.opennetMap = (() => {
     paved: "#d6cbb6", pavedEdge: "#bdb29d",
     laterite: "#b5653a", lateriteDry: "#c08a5a", lateriteRut: "#9c5530",
     farm: "#8f9a55", farmMark: "#7c8848", bare: "#c8b48a", bareMark: "#a99470", shrub: "#5d6e3a",
-    court: "#4b8267", courtAlt: "#c0623a", track: "#c4553a", trackLine: "rgba(255,255,255,0.7)",
+    court: "#4b8267", courtAlt: "#c0623a", kabaddi: "#bd8f5f", track: "#c4553a", trackLine: "rgba(255,255,255,0.7)",
     hedge: "#3f6e33", bloom: "#d8b24a",
     constr: "#a08c6a", treeShadow: "#1a2a12", treeShadowOp: 0.35,
     wall: "#efe3cb", wallLine: "#d8cbb1", window: "#33566b", windowLit: "#33566b", sill: "#fbf6ea",
@@ -146,8 +146,14 @@ window.opennetMap = (() => {
     roof: {
       CONC: "#d2c9b8", SKY: "#e9e8e3", TILE: "#b4583a", TILEAGED: "#a06a50", MAROON: "#84463a",
       BLUE: "#2f74cf", LBLUE: "#8db6e0", WMETAL: "#dadad6", SOLAR: "#1f2a44", TAN: "#c9b48e",
-      WHITE: "#e6e5e0", GREYBLUE: "#7d8ea0", RED: "#9b3b2f", BLUEWHITE: "#3d7fd1",
+      WHITE: "#e6e5e0", GREYBLUE: "#7d8ea0", RED: "#9b3b2f", BLUEWHITE: "#3d7fd1", GREEN: "#2f8a4b", DULLBLUE: "#6f86a3",
     },
+    // Old Canopy's iron-sheet walls: a touch lighter and greener than its BLUE roof.
+    sheetWall: "#4f8fd6", sheetWallGreen: "#3f9b5d", sheetWallDull: "#7d93ad",   // `wall: "sheet-green"` (Green Bunnies)
+    // Generated structures (see `structures`): compound walls, canopy posts, flag mast.
+    struct: { plaster: "#e2d3b2", coping: "#b8a584", post: "#8f9399", sheetedge: "#6f7f92", pole: "#e9e7e1",
+              umbrella: "#2a62c4", umbrella2: "#3a76d8", wood: "#8a6a45", tank: "#2b2b2a", signface: "#1d3f7c", signtext: "#f6f5f0",
+              saffron: "#ff9933", flagwhite: "#f6f5f0", flaggreen: "#2f9a45" },
     stain: "#6e6c66", tank: "#2b2b2a", stairHead: "#c4c2bb", solarLine: "#3a4a6a",
     // Roof extras: skylights / light wells / domes / temple tower.
     extra: { sky: "#e9e8e3", well: "#3d3c38", white: "#efeee9", grey: "#8e8f8f", navy: "#1f2f5a", tower: "#ecebe4" },
@@ -163,7 +169,9 @@ window.opennetMap = (() => {
   const NIGHT = "#08131c";
   const NIGHT_OVERRIDES = { windowLit: "#ffcc6a", pitchLine: "rgba(220,230,210,0.35)", trackLine: "rgba(230,230,230,0.3)",
                             treeShadow: "#000000", treeShadowOp: 0.45,
-                            tint: ACCENT.tint }; // tints multiply a wall that is already dark
+                            tint: ACCENT.tint,
+                            struct: { ...ACCENT.struct, plaster: "#8c8576", coping: "#6d6759", pole: "#aaa8a2",
+                                      saffron: "#d98a36", flagwhite: "#c9c8c3", flaggreen: "#2a8040" } }; // tints multiply a wall that is already dark
   let nightCache = null;
   function nightOf(v) {
     if (typeof v === "string") {
@@ -307,7 +315,7 @@ window.opennetMap = (() => {
       sky: { bg: a.roof.SKY, draw: (g) => { g.fillStyle = alpha(a.edge, 0.15); for (let x = 0; x < 32; x += 8) g.fillRect(x, 0, 0.8, 32); } },
       tile: tiles(a.roof.TILE), tileaged: tiles(a.roof.TILEAGED), maroon: tiles(a.roof.MAROON),
       blue: sheet(a.roof.BLUE), lblue: sheet(a.roof.LBLUE), wmetal: sheet(a.roof.WMETAL, 0.25),
-      red: sheet(a.roof.RED), greyblue: sheet(a.roof.GREYBLUE),
+      red: sheet(a.roof.RED), greyblue: sheet(a.roof.GREYBLUE), green: sheet(a.roof.GREEN), dullblue: sheet(a.roof.DULLBLUE),
       bluewhite: { bg: a.roof.BLUEWHITE, draw: (g) => {
         g.fillStyle = a.roof.WMETAL; g.fillRect(0, 0, 32, 8); g.fillRect(0, 16, 32, 8);
         for (let x = 0; x < 32; x += 3) { g.fillStyle = alpha("#000000", 0.08); g.fillRect(x, 0, 0.8, 32); }
@@ -325,6 +333,7 @@ window.opennetMap = (() => {
       "p-lawn": patchy(a.lawn, a.lawnPatch, a.lawnDry, a.lawnFleck, 64, 11),
       "p-grass": patchy(a.park, a.parkPatch, a.parkDry, null, 48, 13),
       "p-wall": wall(), "p-wall-fins": wall("fins"), "p-wall-band": wall("band"),
+      "p-wall-sheet": sheet(a.sheetWall, 0.2), "p-wall-sheet-green": sheet(a.sheetWallGreen, 0.2), "p-wall-sheet-dullblue": sheet(a.sheetWallDull, 0.2),
       // One tilted array of solar modules (three.js roofs).
       "p-panel": { bg: a.roof.SOLAR, draw: (g) => { g.fillStyle = a.solarLine;
         for (let x = 0; x < 32; x += 5.33) g.fillRect(x, 0, 0.6, 32);
@@ -461,7 +470,7 @@ window.opennetMap = (() => {
     document.head.appendChild(el);
   }
 
-  const COURT = ["tennis", "basketball", "volleyball", "badminton", "table_tennis"];
+  const COURT = ["tennis", "basketball", "volleyball", "badminton", "table_tennis", "kabaddi"];
   const roadIs = (...c) => ["all", ["==", ["get", "kind"], "road"], ["in", ["get", "class"], ["literal", c]]];
   const zw = (a, b) => ["interpolate", ["exponential", 1.6], ["zoom"], 15, a, 19, b];
   // Widths in real metres: MapLibre's line-width is pixels, and a pixel is
@@ -505,6 +514,12 @@ window.opennetMap = (() => {
     return wallHeight + (PLAIN.includes(properties.class) ? 0 : ROOF_M);
   }
   const WALLED = ["!", ["in", ["get", "class"], ["literal", PLAIN]]];
+  // Open canopies (`open: true`) are a roof on posts: no walls, drawn by "open-roofs" and "structures".
+  const IS_OPEN = ["to-boolean", ["get", "open"]];
+  const CLOSED = ["all", WALLED, ["!", IS_OPEN]];
+  // Iron-sheet walls: `wall: "sheet"` (blue, Old Canopy) or "sheet-green" (Green Bunnies).
+  const SHEET_WALL = ["match", ["get", "wall"], ["sheet", "sheet-green", "sheet-dullblue"], true, false];
+  const WALL_PATTERN = ["match", ["get", "wall"], "sheet", "p-wall-sheet", "sheet-green", "p-wall-sheet-green", "sheet-dullblue", "p-wall-sheet-dullblue", "p-wall"];
 
   // Roof extras from the survey properties, as small extrusions on top of the
   // roof slab (layer "roof-extras", colour key "ck" = <extra colour>-<tier>):
@@ -584,7 +599,17 @@ window.opennetMap = (() => {
         return [r, Math.min(...r.map((c) => c[0])), Math.min(...r.map((c) => c[1])),
                 Math.max(...r.map((c) => c[0])), Math.max(...r.map((c) => c[1]))];
       });
-    const blocked = (x, y) => blockers.some(([r, x0, y0, x1, y1]) =>
+    // Open canopies are low roofs on posts: keep trees (and their crowns) ~4 m clear of them.
+    const KXm = 111320 * Math.cos((10.73 * Math.PI) / 180), KYm = 110574, CLEAR = 4;
+    const canopies = geo.features.filter((f) => f.properties.open && f.properties.kind === "building" && f.geometry.type === "Polygon")
+      .map((f) => f.geometry.coordinates[0]);
+    const nearCanopy = (x, y) => canopies.some((r) => insideRing(x, y, r) || r.some((c, i) => {
+      if (!i) return false;
+      const ax = (r[i - 1][0] - x) * KXm, ay = (r[i - 1][1] - y) * KYm, bx = (c[0] - x) * KXm, by = (c[1] - y) * KYm;
+      const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy || 1)));
+      return Math.hypot(ax + t * dx, ay + t * dy) < CLEAR;
+    }));
+    const blocked = (x, y) => nearCanopy(x, y) || blockers.some(([r, x0, y0, x1, y1]) =>
       x >= x0 && x <= x1 && y >= y0 && y <= y1 && insideRing(x, y, r));
     const shown = (x, y) => (!edge || insideRing(x, y, edge.geometry.coordinates[0])) && !blocked(x, y);
     const dLat = 10 / 110574, dLon = 10 / (111320 * Math.cos((10.73 * Math.PI) / 180));
@@ -711,7 +736,7 @@ window.opennetMap = (() => {
   }
 
   // Standard court sizes in metres [length, width].
-  const COURT_M = { soccer: [100, 64], basketball: [28, 15], volleyball: [18, 9], tennis: [23.8, 11], handball: [40, 20] };
+  const COURT_M = { soccer: [100, 64], basketball: [28, 15], volleyball: [18, 9], tennis: [23.8, 11], handball: [40, 20], kabaddi: [13, 10] };
   // Lines on pitches and courts, fitted inside the surveyed outline: turned to
   // its longest side, repeated when several courts fit, shrunk when one does not.
   // Also returns where the football goals stand (three.js draws them).
@@ -765,6 +790,7 @@ window.opennetMap = (() => {
             rect(at(0), -2.45 * k, at(5.8), 2.45 * k);
             const mid = e > 0 ? PI : 0; arc(at(1.6), 0, 6.75 * k, mid - PI / 2, mid + PI / 2);
           } else if (sport === "volleyball") add([[e * 3 * k, -hw], [e * 3 * k, hw]]);
+          else if (sport === "kabaddi") { add([[e * 3.75 * k, -hw], [e * 3.75 * k, hw]]); add([[e * 4.75 * k, -hw], [e * 4.75 * k, hw]]); } // baulk and bonus lines
           else if (sport === "handball") { const mid = e > 0 ? PI : 0; arc(at(0), 0, 6 * k, mid - PI / 2, mid + PI / 2); }
           else if (sport === "tennis") {
             add([[-hl, e * 4.1 * k], [hl, e * 4.1 * k]]); add([[e * 6.4 * k, -4.1 * k], [e * 6.4 * k, 4.1 * k]]);
@@ -776,6 +802,168 @@ window.opennetMap = (() => {
       }
     }
     return { lines: { type: "FeatureCollection", features }, goals };
+  }
+
+  // ---- Generated structures (drawn from the survey, not surveyed one by one) ---
+  //   compound_wall: true   on an area / the campus outline: a low plaster wall along its
+  //                         edge, with ~6 m openings at gates, where roads cross it, and
+  //                         where a building stands in its line
+  //   open: true            on a building: an iron-sheet roof on posts (corners and every
+  //                         ~7 m), sides open; `height` is the roof top
+  //   kind "poi", class "mast", height   a flag pole with a tricolour at the top
+  // Returned as thin prisms {part, ck, base, top}: MapLibre extrudes them and three.js
+  // builds the same boxes, so both renderers agree.
+  const WALL_H = 2.3, WALL_T = 0.28, COPING_H = 0.18, WALL_GAP = 6, GATE_NEAR = 8;
+  const POST_EVERY = 7, POST_M = 0.32, ROOF_THICK = 0.35, FLAG = { w: 4.5, h: 3 };
+  function structures(geo) {
+    const R0 = [79.019, 10.7295];
+    const toM = ([x, y]) => [(x - R0[0]) * KX, (y - R0[1]) * KY];
+    const toLL = ([x, y]) => [R0[0] + x / KX, R0[1] + y / KY];
+    const out = [];
+    const prism = (id, part, ck, pts, base, top) => out.push({ type: "Feature", properties: { id, part, ck, base, top },
+      geometry: { type: "Polygon", coordinates: [[...pts, pts[0]].map(toLL)] } });
+    const rect = (cx, cy, hx, hy) => [[cx - hx, cy - hy], [cx + hx, cy - hy], [cx + hx, cy + hy], [cx - hx, cy + hy]];
+    const ringOf = (g) => (g.type === "Polygon" ? g.coordinates[0] : g.type === "MultiPolygon" ? g.coordinates[0][0] : null);
+
+    // What a wall must leave open: gates, roads that cross it, buildings in its line.
+    const gates = [], roads = [], blocks = [];
+    for (const f of geo.features) {
+      const p = f.properties, g = f.geometry;
+      if (p.kind === "poi" && p.class === "gate" && g.type === "Point") gates.push(toM(g.coordinates));
+      else if (p.kind === "road" && g.type === "LineString" && ROAD_M[p.class] && p.class !== "bridge") roads.push({ w: ROAD_M[p.class], pts: g.coordinates.map(toM) });
+      else if (p.kind === "building" && !PLAIN.includes(p.class) && !p.open) {
+        const r = ringOf(g);
+        if (r) { const pts = r.map(toM); blocks.push({ pts, x0: Math.min(...pts.map((q) => q[0])), x1: Math.max(...pts.map((q) => q[0])),
+          y0: Math.min(...pts.map((q) => q[1])), y1: Math.max(...pts.map((q) => q[1])) }); }
+      }
+    }
+    const inPoly = (x, y, pts) => { let hit = false;
+      for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+        if ((pts[i][1] > y) !== (pts[j][1] > y) && x < ((pts[j][0] - pts[i][0]) * (y - pts[i][1])) / (pts[j][1] - pts[i][1]) + pts[i][0]) hit = !hit;
+      } return hit; };
+    // t-values (metres along A->B) where segment C->D crosses it.
+    const cross = (A, d, L, C, D) => {
+      const ex = D[0] - C[0], ey = D[1] - C[1], den = d[0] * ey - d[1] * ex;
+      if (Math.abs(den) < 1e-9) return null;
+      const t = ((C[0] - A[0]) * ey - (C[1] - A[1]) * ex) / den, u = ((C[0] - A[0]) * d[1] - (C[1] - A[1]) * d[0]) / den;
+      return t >= 0 && t <= L && u >= 0 && u <= 1 ? { t, sin: Math.abs(den) / Math.hypot(ex, ey) } : null;
+    };
+    function wallAlong(id, ring) {
+      const pts = ring.map(toM);
+      for (let s = 0; s + 1 < pts.length; s++) {
+        const A = pts[s], B = pts[s + 1], L = Math.hypot(B[0] - A[0], B[1] - A[1]);
+        if (L < 0.5) continue;
+        const d = [(B[0] - A[0]) / L, (B[1] - A[1]) / L], gaps = [];
+        for (const G of gates) {
+          const t = (G[0] - A[0]) * d[0] + (G[1] - A[1]) * d[1], h = Math.abs((G[0] - A[0]) * d[1] - (G[1] - A[1]) * d[0]);
+          if (h < GATE_NEAR && t > -WALL_GAP / 2 && t < L + WALL_GAP / 2) gaps.push([t - WALL_GAP / 2, t + WALL_GAP / 2]);
+        }
+        for (const rd of roads) for (let i = 0; i + 1 < rd.pts.length; i++) {
+          const c = cross(A, d, L, rd.pts[i], rd.pts[i + 1]);
+          if (c) { const half = Math.max(WALL_GAP, rd.w + 1) / 2 / Math.max(c.sin, 0.5); gaps.push([c.t - half, c.t + half]); }
+        }
+        const x0 = Math.min(A[0], B[0]), x1 = Math.max(A[0], B[0]), y0 = Math.min(A[1], B[1]), y1 = Math.max(A[1], B[1]);
+        for (const b of blocks) {
+          if (b.x1 < x0 || b.x0 > x1 || b.y1 < y0 || b.y0 > y1) continue;
+          const ts = [0, L];
+          for (let i = 0; i + 1 < b.pts.length; i++) { const c = cross(A, d, L, b.pts[i], b.pts[i + 1]); if (c) ts.push(c.t); }
+          ts.sort((u, v) => u - v);
+          for (let i = 0; i + 1 < ts.length; i++) {
+            const m = (ts[i] + ts[i + 1]) / 2;
+            if (ts[i + 1] - ts[i] > 0.05 && inPoly(A[0] + d[0] * m, A[1] + d[1] * m, b.pts)) gaps.push([ts[i] - 0.3, ts[i + 1] + 0.3]);
+          }
+        }
+        gaps.sort((u, v) => u[0] - v[0]);
+        const merged = [];
+        for (const g of gaps) { const l = merged[merged.length - 1]; if (l && g[0] <= l[1]) l[1] = Math.max(l[1], g[1]); else merged.push([...g]); }
+        let at = 0; const solid = [];
+        for (const [g0, g1] of [...merged, [L, L]]) { if (g0 - at > 0.4) solid.push([at, Math.min(g0, L)]); at = Math.max(at, g1); }
+        for (const [t0, t1] of solid) {
+          // Run on past an uninterrupted corner so neighbouring segments meet.
+          const a = t0 === 0 ? -WALL_T / 2 : t0, b = t1 >= L ? L + WALL_T / 2 : t1, h = WALL_T / 2, n = [-d[1] * h, d[0] * h];
+          const quad = [[A[0] + d[0] * a + n[0], A[1] + d[1] * a + n[1]], [A[0] + d[0] * b + n[0], A[1] + d[1] * b + n[1]],
+                        [A[0] + d[0] * b - n[0], A[1] + d[1] * b - n[1]], [A[0] + d[0] * a - n[0], A[1] + d[1] * a - n[1]]];
+          prism(id, "wall", "plaster", quad, 0, WALL_H - COPING_H);
+          prism(id, "wall", "coping", quad, WALL_H - COPING_H, WALL_H);
+        }
+      }
+    }
+    // Small furniture from unnamed `poi` points (no label, no pin): umbrella (table, pole, octagonal
+    // canopy), tank (round water tank), bench, sign (`text`, `width`, `height`, `heading`). `heading` is
+    // the direction the front faces, degrees clockwise from north.
+    const oct = (cx, cy, r, n = 8) => Array.from({ length: n }, (_, i) => [cx + r * Math.cos((i + 0.5) * 2 * Math.PI / n), cy + r * Math.sin((i + 0.5) * 2 * Math.PI / n)]);
+    const frame = (p) => { const a = (Number(p.heading) || 0) * Math.PI / 180; return { f: [Math.sin(a), Math.cos(a)], r: [Math.cos(a), -Math.sin(a)] }; };
+    const rbox = (c, fr, hw, hd, off = 0) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sy]) =>
+      [c[0] + fr.r[0] * sx * hw + fr.f[0] * (sy * hd + off), c[1] + fr.r[1] * sx * hw + fr.f[1] * (sy * hd + off)]);
+    const GLYPH = { // 5 x 7 block letters, rows top to bottom
+      S: ["01111", "10000", "10000", "01110", "00001", "00001", "11110"], A: ["01110", "10001", "10001", "11111", "10001", "10001", "10001"],
+      T: ["11111", "00100", "00100", "00100", "00100", "00100", "00100"], R: ["11110", "10001", "10001", "11110", "10100", "10010", "10001"],
+      N: ["10001", "11001", "10101", "10011", "10001", "10001", "10001"], E: ["11111", "10000", "10000", "11110", "10000", "10000", "11111"],
+      O: ["01110", "10001", "10001", "10001", "10001", "10001", "01110"], I: ["11111", "00100", "00100", "00100", "00100", "00100", "11111"],
+      U: ["10001", "10001", "10001", "10001", "10001", "10001", "01110"], V: ["10001", "10001", "10001", "10001", "01010", "01010", "00100"],
+    };
+    const FURNITURE = {
+      umbrella(p, [cx, cy]) {
+        const r = Number(p.size ?? 2.5) / 2;
+        prism(p.id, "table", "wood", oct(cx, cy, 0.55), 0.68, 0.76);
+        prism(p.id, "pole", "post", rect(cx, cy, 0.05, 0.05), 0, 2.5);
+        prism(p.id, "canopy", "umbrella", oct(cx, cy, r), 2.25, 2.42);
+        prism(p.id, "canopy", "umbrella2", oct(cx, cy, r * 0.6), 2.42, 2.65);
+      },
+      tank(p, [cx, cy]) {
+        prism(p.id, "tank", "tank", oct(cx, cy, Number(p.size ?? 1.2) / 2, 10), 0, Number(p.height ?? 1.3));
+      },
+      bench(p, c) {
+        const fr = frame(p);
+        prism(p.id, "bench", "wood", rbox(c, fr, 0.85, 0.22), 0.42, 0.5);
+        prism(p.id, "bench", "wood", rbox(c, fr, 0.85, 0.04, -0.24), 0.5, 0.9);
+        for (const sx of [-0.65, 0.65]) prism(p.id, "bench", "post", rbox([c[0] + fr.r[0] * sx, c[1] + fr.r[1] * sx], fr, 0.04, 0.18), 0, 0.42);
+      },
+      sign(p, c) {
+        const fr = frame(p), w = Number(p.width ?? 6), h = Number(p.height ?? 1.8), text = String(p.text || "");
+        prism(p.id, "sign", "plaster", rbox(c, fr, w / 2 + 0.2, 0.3), 0, 0.6);
+        prism(p.id, "sign", "signface", rbox(c, fr, w / 2, 0.15), 0.6, h);
+        const cell = Math.min(0.14, (w - 0.6) / (text.length * 6.5)), pitch = cell * 6.5, z0 = 0.6 + (h - 0.6 - 7 * cell) / 2;
+        const x0 = -((text.length * pitch - cell * 1.5) / 2);
+        [...text].forEach((ch, k) => (GLYPH[ch] || []).forEach((row, ry) => {
+          for (let m = 0; m < 5;) {  // merge runs of lit cells in a row
+            if (row[m] !== "1") { m++; continue; }
+            let n = m; while (n < 5 && row[n] === "1") n++;
+            const xa = x0 + k * pitch + m * cell, xb = x0 + k * pitch + n * cell;
+            prism(p.id, "text", "signtext", rbox([c[0] - fr.r[0] * (xa + xb) / 2, c[1] - fr.r[1] * (xa + xb) / 2], fr, (xb - xa) / 2, 0.04, 0.17),  // reads left to right for a viewer facing the sign
+                  z0 + (6 - ry) * cell, z0 + (7 - ry) * cell);
+            m = n;
+          }
+        }));
+      },
+    };
+    for (const f of geo.features) {
+      const p = f.properties, g = f.geometry;
+      if (p.compound_wall) { const r = ringOf(g); if (r) wallAlong(p.id, r); }
+      if (p.open && g.type === "Polygon") {
+        const pts = g.coordinates[0].slice(0, -1).map(toM), top = Number(p.height ?? 4.5) - ROOF_THICK;
+        pts.forEach((A, i) => {
+          const B = pts[(i + 1) % pts.length], L = Math.hypot(B[0] - A[0], B[1] - A[1]), n = Math.max(1, Math.ceil(L / POST_EVERY));
+          for (let k = 0; k < n; k++) prism(p.id, "post", "post", rect(A[0] + ((B[0] - A[0]) * k) / n, A[1] + ((B[1] - A[1]) * k) / n, POST_M / 2, POST_M / 2), 0, top);
+        });
+        // Wide roofs also get a grid of interior posts (every ~7 m, never within 2.5 m of an edge post).
+        const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
+        const edgeDist = (x, y) => Math.min(...pts.map((A, i) => { const B = pts[(i + 1) % pts.length], dx = B[0] - A[0], dy = B[1] - A[1];
+          const t = Math.max(0, Math.min(1, ((x - A[0]) * dx + (y - A[1]) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(x - A[0] - t * dx, y - A[1] - t * dy); }));
+        for (let x = Math.min(...xs) + POST_EVERY / 2; x < Math.max(...xs); x += POST_EVERY) for (let y = Math.min(...ys) + POST_EVERY / 2; y < Math.max(...ys); y += POST_EVERY) {
+          if (inPoly(x, y, pts) && edgeDist(x, y) > 2.5) prism(p.id, "post", "post", rect(x, y, POST_M / 2, POST_M / 2), 0, top);
+        }
+      }
+      if (p.kind === "poi" && FURNITURE[p.class] && g.type === "Point") FURNITURE[p.class](p, toM(g.coordinates));
+      if (p.kind === "poi" && p.class === "mast" && g.type === "Point") {
+        const [cx, cy] = toM(g.coordinates), top = Number(p.height ?? 24), fTop = top - 0.4;
+        prism(p.id, "pole", "pole", rect(cx, cy, 0.2, 0.2), 0, top);
+        ["saffron", "flagwhite", "flaggreen"].forEach((ck, i) => prism(p.id, "flag", ck,
+          [[cx + 0.2, cy - 0.05], [cx + 0.2 + FLAG.w, cy - 0.05], [cx + 0.2 + FLAG.w, cy + 0.05], [cx + 0.2, cy + 0.05]],
+          fTop - (FLAG.h / 3) * (i + 1), fTop - (FLAG.h / 3) * i));
+      }
+    }
+    return { type: "FeatureCollection", features: out };
   }
 
   // Everything outside the map boundary is painted over with the background:
@@ -822,7 +1010,7 @@ window.opennetMap = (() => {
       "area-laterite": { "fill-pattern": "p-laterite" },
       "area-garden": { "fill-pattern": "p-garden" },
       "area-track": { "fill-pattern": "p-track" },
-      "area-court": { "fill-color": ["match", ["get", "sport"], "tennis", a.court, a.courtAlt] },
+      "area-court": { "fill-color": ["match", ["get", "sport"], "tennis", a.court, "kabaddi", a.kabaddi, a.courtAlt] },
       "area-pitch-edge": { "line-color": a.pitchLine, "line-width": zw(0.5, 2) },
       "area-sports-edge": { "line-color": mix(t.border, t.primary, 0.3), "line-width": 1 },
       "walkway-glow": { "line-color": t.primary, "line-opacity": t.dark ? 0.2 : 0.12, "line-width": metresBy(5, 3), "line-blur": 2 },
@@ -844,18 +1032,26 @@ window.opennetMap = (() => {
       trees: { "icon-opacity": ["interpolate", ["linear"], ["zoom"], 15.8, 0, 16.4, 1] },
       // Buildings: cream walls with windows (pattern), capped by a terracotta
       // roof slab. `height` (metres) overrides levels for low structures.
-      buildings: { "fill-extrusion-pattern": "p-wall", "fill-extrusion-height": BUILDING_H,
+      buildings: { "fill-extrusion-pattern": WALL_PATTERN, "fill-extrusion-height": BUILDING_H,
                    "fill-extrusion-opacity": 1, "fill-extrusion-vertical-gradient": true },
       "building-roofs": { "fill-extrusion-pattern": roofPattern, "fill-extrusion-base": BUILDING_H,
                           "fill-extrusion-height": ["+", BUILDING_H, ROOF_M],
                           "fill-extrusion-opacity": 1, "fill-extrusion-vertical-gradient": false },
-      "buildings-long": { "fill-extrusion-color": a.wall, "fill-extrusion-height": BUILDING_H,
+      "buildings-long": { "fill-extrusion-color": ["match", ["get", "wall"], "sheet", a.sheetWall, "sheet-green", a.sheetWallGreen, "sheet-dullblue", a.sheetWallDull, a.wall], "fill-extrusion-height": BUILDING_H,
                           "fill-extrusion-opacity": 1, "fill-extrusion-vertical-gradient": true },
       "buildings-plain": { "fill-extrusion-color": plainColor, "fill-extrusion-height": BUILDING_H,
                            "fill-extrusion-opacity": 0.97, "fill-extrusion-vertical-gradient": true },
       "roof-extras": { "fill-extrusion-color": extraColor, "fill-extrusion-base": ["get", "base"],
                        "fill-extrusion-height": ["get", "top"], "fill-extrusion-opacity": 1,
                        "fill-extrusion-vertical-gradient": true },
+      // Open canopies: a thin metal-sheet roof; posts, compound walls and the flag mast ("structures").
+      "open-roofs": { "fill-extrusion-pattern": roofPattern, "fill-extrusion-base": ["-", BUILDING_H, ROOF_THICK],
+                      "fill-extrusion-height": BUILDING_H, "fill-extrusion-opacity": 1, "fill-extrusion-vertical-gradient": false },
+      structures: { "fill-extrusion-color": ["match", ["get", "ck"], ...Object.entries(a.struct).flat(), a.struct.plaster],
+                    "fill-extrusion-base": ["get", "base"], "fill-extrusion-height": ["get", "top"],
+                    "fill-extrusion-opacity": 1, "fill-extrusion-vertical-gradient": true },
+      // Invisible: the ground shows through the open sides; it only makes the canopy tappable from the side.
+      "open-floor": { "fill-color": t.paved, "fill-opacity": 0.01 },
       // Canopies (kind "roof") floating over what they shelter: a faint membrane, solid ribs.
       roofs: { "fill-extrusion-color": t.dark ? mix(t.surface, t.text, 0.6) : "#ffffff",
                "fill-extrusion-base": ["coalesce", ["get", "base"], 6], "fill-extrusion-height": ["coalesce", ["get", "height"], 6.5],
@@ -898,7 +1094,8 @@ window.opennetMap = (() => {
     const P = paints(t);
     const around = surroundings(geo), trees = treePoints(geo), marks = pitchMarks(geo);
     trees.features.push(...around.trees);
-    scenery = { trees: trees.features, goals: marks.goals };
+    const built = structures(geo);
+    scenery = { trees: trees.features, goals: marks.goals, struct: built.features };
     const area = (cls) => ["all", ["==", ["get", "kind"], "area"], ["==", ["get", "class"], cls]];
     const court = ["all", area("pitch"), ["in", ["get", "sport"], ["literal", COURT]]];
     const isBuilding = ["==", ["get", "kind"], "building"];
@@ -931,6 +1128,7 @@ window.opennetMap = (() => {
         marks: { type: "geojson", data: marks.lines },
         labels: { type: "geojson", data: labelPoints(geo) },
         roofx: { type: "geojson", data: roofExtras(geo) },
+        struct: { type: "geojson", data: built },
         outside: { type: "geojson", data: outsideMask(geo) },
       },
       layers: [
@@ -961,6 +1159,7 @@ window.opennetMap = (() => {
         { id: "area-pitch-edge", type: "line", source: "campus", filter: area("pitch"), paint: P["area-pitch-edge"] },
         { id: "pitch-marks", type: "line", source: "marks", minzoom: 16, paint: P["pitch-marks"] },
         { id: "area-sports-edge", type: "line", source: "campus", filter: area("sports"), paint: P["area-sports-edge"] },
+        { id: "open-floor", type: "fill", source: "campus", filter: ["all", isBuilding, IS_OPEN], paint: P["open-floor"] },
         { id: "highlight-fill", type: "fill", source: "campus", filter: ["==", ["get", "id"], ""], paint: P["highlight-fill"] },
         { id: "apron", type: "line", source: "campus", filter: ["all", isBuilding, WALLED],
           layout: { "line-join": "round" }, paint: P.apron },
@@ -1007,21 +1206,24 @@ window.opennetMap = (() => {
           layout: { "symbol-placement": "line", "text-field": ["get", "name"], "text-font": [FONT], "text-size": 11 },
           paint: P["road-labels"] },
         { id: "buildings", type: "fill-extrusion", source: "campus",
-          filter: ["all", isBuilding, WALLED, ["!", ["to-boolean", ["get", "long_wall"]]]], paint: P.buildings },
+          filter: ["all", isBuilding, CLOSED, ["!", ["to-boolean", ["get", "long_wall"]]]], paint: P.buildings },
         { id: "buildings-long", type: "fill-extrusion", source: "campus",
-          filter: ["all", isBuilding, WALLED, ["to-boolean", ["get", "long_wall"]]], paint: P["buildings-long"] },
+          filter: ["all", isBuilding, CLOSED, ["to-boolean", ["get", "long_wall"]]], paint: P["buildings-long"] },
         { id: "building-roofs", type: "fill-extrusion", source: "campus",
-          filter: ["all", isBuilding, WALLED], paint: P["building-roofs"] },
+          filter: ["all", isBuilding, CLOSED], paint: P["building-roofs"] },
         { id: "buildings-plain", type: "fill-extrusion", source: "campus",
           filter: ["all", isBuilding, ["in", ["get", "class"], ["literal", PLAIN]]], paint: P["buildings-plain"] },
+        { id: "open-roofs", type: "fill-extrusion", source: "campus", minzoom: 15.5,
+          filter: ["all", isBuilding, IS_OPEN], paint: P["open-roofs"] },
+        { id: "structures", type: "fill-extrusion", source: "struct", minzoom: 15.5, paint: P.structures },
         { id: "roof-extras", type: "fill-extrusion", source: "roofx", minzoom: 15.5, paint: P["roof-extras"] },
         { id: "roof-ribs", type: "fill-extrusion", source: "campus", minzoom: 16.5,
           filter: ["all", ["==", ["get", "kind"], "roof"], ["==", ["get", "class"], "rib"]], paint: P["roof-ribs"] },
         { id: "roofs", type: "fill-extrusion", source: "campus", minzoom: 16.5,
           filter: ["all", ["==", ["get", "kind"], "roof"], ["!=", ["get", "class"], "rib"]], paint: P.roofs },
         { id: "highlight", type: "fill-extrusion", source: "campus",
-          filter: ["all", isBuilding, ["==", ["get", "id"], ""]], paint: P.highlight },
-        { id: "highlight-line", type: "line", source: "campus", filter: ["all", ["!=", ["get", "kind"], "building"], ["==", ["get", "id"], ""]],
+          filter: ["all", isBuilding, CLOSED, ["==", ["get", "id"], ""]], paint: P.highlight },
+        { id: "highlight-line", type: "line", source: "campus", filter: ["all", ["any", ["!=", ["get", "kind"], "building"], IS_OPEN], ["==", ["get", "id"], ""]],
           layout: { "line-join": "round" }, paint: P["highlight-line"] },
         { id: "me-acc", type: "circle", source: "me", paint: P["me-acc"] },
         { id: "me", type: "circle", source: "me", paint: P.me },
@@ -1037,7 +1239,7 @@ window.opennetMap = (() => {
     };
   }
 
-  const buildingLayers = ["buildings", "buildings-long", "building-roofs", "buildings-plain", "roof-extras", "roofs", "roof-ribs", "highlight"];
+  const buildingLayers = ["buildings", "buildings-long", "building-roofs", "buildings-plain", "open-roofs", "structures", "roof-extras", "roofs", "roof-ribs", "highlight"];
   // Keep MapLibre footprints queryable even at zooms where three.js draws them.
   function buildingOpacity(id, opacity) {
     return buildings3d && buildingLayers.includes(id) ? ["step", ["zoom"], opacity, buildings3d.minzoom, 0] : opacity;
@@ -1145,7 +1347,7 @@ window.opennetMap = (() => {
   // Tapping a zone selects it; empty map clears. Placement (simulated source) owns taps.
   function selectAt(point) {
     if (source === "sim") return;
-    const layers = ["buildings", "buildings-long", "building-roofs", "buildings-plain", "area-laterite", "area-garden", "area-track", "area-other", "area-pitch", "area-court", "area-park", "area-farm", "area-parking",
+    const layers = ["buildings", "buildings-long", "building-roofs", "buildings-plain", "open-roofs", "open-floor", "area-laterite", "area-garden", "area-track", "area-other", "area-pitch", "area-court", "area-park", "area-farm", "area-parking",
       "area-construction", "area-bare", "area-paved"].filter((l) => map.getLayer(l));
     const hit = map.queryRenderedFeatures(point, { layers })
       .find((f) => f.properties && f.properties.id && f.properties.zone && f.properties.kind !== "campus");
@@ -1319,10 +1521,10 @@ window.opennetMap = (() => {
     buildings3d?.highlight(id);
     if (!map) return;
     const match = ["==", ["get", "id"], id || ""];
-    if (map.getLayer("highlight")) map.setFilter("highlight", ["all", ["==", ["get", "kind"], "building"], match]);
+    if (map.getLayer("highlight")) map.setFilter("highlight", ["all", ["==", ["get", "kind"], "building"], CLOSED, match]);
     if (map.getLayer("highlight-fill")) map.setFilter("highlight-fill", match);
     // Buildings are highlighted by the extrusion itself; the outline is for flat areas.
-    if (map.getLayer("highlight-line")) map.setFilter("highlight-line", ["all", ["!=", ["get", "kind"], "building"], match]);
+    if (map.getLayer("highlight-line")) map.setFilter("highlight-line", ["all", ["any", ["!=", ["get", "kind"], "building"], IS_OPEN], match]);
   }
 
   // Fit the camera to one zone and highlight it.

@@ -1,18 +1,22 @@
-//! The Themes screen body: a live preview, category chips, a horizontal rail
-//! of themes, the selected theme's name, mood and typeface, the mode and
-//! typeface controls, and Apply. Everything edits a local `Draft`; only Apply
-//! saves (once, through `ThemeHandle::apply`), so leaving keeps the old theme.
+//! The Themes screen body, top to bottom: a live preview, one row of category
+//! tabs, the theme's name and mood, its tab's swatches, then the options
+//! (follow the phone, typeface) and Apply. There is no separate light/dark
+//! choice: a theme is one or the other, so picking it settles that.
+//! The motion and sound switches of a special theme save at once; the rest edits
+//! a local `Draft` that only Apply saves (once, through `ThemeHandle::apply`),
+//! so leaving keeps the old theme.
 
 use std::time::Duration;
 
 use dioxus::prelude::*;
 
-use super::super::theme_draft::{effective_font, groups, rail, scheme_for, step, Draft};
+use super::super::theme_draft::{follow_line, has_effects, step, tab_of, tabs, Draft};
 use super::theme_preview::{self, ThemePreview};
 use crate::ui::layout::use_toast;
-use crate::ui::primitives::{Banner, Button, Chip, Icon, IconName, Section};
-use crate::ui::theme::{use_theme, Appearance, Font, Scheme, ThemeMode, Tone};
-use crate::ui::ThemeModePicker;
+use crate::ui::primitives::{Banner, Button, Card, Chip, Icon, IconName, ListRow, Section, Switch};
+use crate::ui::theme::{
+    palette, theme_face, use_theme, Appearance, Category, Font, ThemeMode, Tone,
+};
 
 /// Whether the OS is in dark mode, asked of the webview; dark when it cannot
 /// answer (the app's own default look).
@@ -31,70 +35,64 @@ pub fn save_error(e: &std::io::Error) -> String {
     format!("Couldn't save the theme: {e}. Your previous choice is still in use.")
 }
 
-/// DOM id of a theme's card in the rail.
-fn card_dom_id(id: &str) -> String {
-    format!("ui-themes-card-{id}")
+/// DOM id of a theme's swatch.
+fn swatch_dom_id(id: &str) -> String {
+    format!("ui-themes-swatch-{id}")
 }
 
-/// Script that scrolls the element `dom_id` into view horizontally (smooth
-/// unless the person prefers reduced motion), optionally focusing it first.
-fn reveal_script(dom_id: &str, inline: &str, smooth: bool, focus: bool) -> String {
+/// DOM id of a category's tab.
+fn tab_dom_id(category: Category) -> String {
+    format!("ui-themes-tab-{}", category.label())
+}
+
+/// Script that scrolls the element `dom_id` into view sideways (smoothly
+/// unless the person prefers reduced motion).
+fn reveal_script(dom_id: &str) -> String {
     format!(
         "(()=>{{const e=document.getElementById('{dom_id}');if(!e)return;\
-         {focus}const r=!{smooth}||matchMedia('(prefers-reduced-motion: reduce)').matches;\
-         e.scrollIntoView({{behavior:r?'auto':'smooth',inline:'{inline}',block:'nearest'}});}})()",
-        focus = if focus {
-            "e.focus({preventScroll:true});"
-        } else {
-            ""
-        },
+         const r=matchMedia('(prefers-reduced-motion: reduce)').matches;\
+         e.scrollIntoView({{behavior:r?'auto':'smooth',inline:'center',block:'nearest'}});}})()"
     )
 }
 
-fn reveal(id: &str, inline: &str, smooth: bool, focus: bool) {
-    // Fire and forget: a missing element or a failed eval only skips scrolling.
-    let _ = document::eval(&reveal_script(&card_dom_id(id), inline, smooth, focus));
+/// Script that moves focus to `dom_id` (arrow keys between swatches).
+fn focus_script(dom_id: &str) -> String {
+    format!("document.getElementById('{dom_id}')?.focus()")
 }
 
-/// The whole Themes screen content. Starts from what is saved and keeps the
-/// browsed scheme in step with the mode.
+/// The whole Themes screen content. Starts from what is saved.
 #[component]
 pub fn ThemeGallery() -> Element {
     let mut theme = use_theme();
     let toast = use_toast();
     let saved: Appearance = (theme.appearance)();
-    let mut draft = use_signal(|| Draft::new(&saved, scheme_for(saved.mode, true) == Scheme::Dark));
+    let mut draft = use_signal(|| Draft::new(&saved, true));
     let mut error = use_signal(|| None::<String>);
 
-    // Browse the scheme the mode shows: now, and whenever the mode changes.
-    use_effect(move || {
-        let mode = (theme.appearance)().mode;
-        spawn(async move {
-            let dark = match mode {
-                ThemeMode::Auto => system_prefers_dark().await,
-                ThemeMode::Dark => true,
-                ThemeMode::Light => false,
-            };
-            draft.write().browse(scheme_for(mode, dark));
-        });
+    use_future(move || async move {
+        let dark = system_prefers_dark().await;
+        draft.write().set_system(dark);
     });
-    // Bring the selected card into view on open and when the rail's scheme
-    // changes (not on every pick, which would make the rail jump under a tap).
-    let browsed = use_memo(move || draft().scheme());
+    // The tab row scrolls on narrow phones: keep the open tab in view.
+    let tab = use_memo(move || tab_of(draft().browsed_id()));
     use_effect(move || {
-        let _ = browsed();
-        reveal(draft.peek().browsed_id(), "center", false, false);
+        // Fire and forget: a missing element only skips scrolling.
+        let _ = document::eval(&reveal_script(&tab_dom_id(tab())));
     });
 
     let current = draft();
-    let selected = current.browsed_id();
     let changed = current.is_changed(&saved);
     let message = error();
+    let mut switch = move |next: Appearance| {
+        if let Err(e) = theme.apply(next) {
+            toast.show(format!("Couldn't save: {e}"), Tone::Danger);
+        }
+    };
     let apply = move |_| {
-        let saved = *theme.appearance.peek();
-        let next = draft.peek().build(&saved);
+        let next = draft.peek().build(&theme.appearance.peek());
         match theme.apply(next) {
             Ok(()) => {
+                draft.write().applied();
                 error.set(None);
                 toast.show("Theme applied", Tone::Success);
             }
@@ -112,44 +110,62 @@ pub fn ThemeGallery() -> Element {
         style { "{CSS}" }
         div { class: "ui-themes",
             ThemeBrowser {
-                scheme: current.scheme(),
-                selected,
+                selected: current.browsed_id(),
                 font: current.font(),
+                onopen: move |category| {
+                    error.set(None);
+                    draft.write().open(category, &theme.appearance.peek());
+                },
                 onpick: move |id: &'static str| {
                     error.set(None);
                     draft.write().pick(id);
                 },
                 onkey: move |delta: isize| {
-                    let d = *draft.peek();
-                    if let Some(id) = step(d.scheme(), d.browsed_id(), delta) {
+                    let id = step(draft.peek().browsed_id(), delta);
+                    if let Some(id) = id {
                         error.set(None);
                         draft.write().pick(id);
-                        reveal(id, "nearest", true, true);
+                        let _ = document::eval(&focus_script(&swatch_dom_id(id)));
                     }
                 },
             }
-            Section { title: "Light or dark",
-                ThemeModePicker {
-                    on_error: move |e: String| {
-                        toast.show(format!("Couldn't save the mode: {e}"), Tone::Danger);
-                    },
-                }
+            ThemeOptions {
+                follow: current.mode() == ThemeMode::Auto,
+                light: current.light(),
+                dark: current.dark(),
+                font: current.font(),
+                onfollow: move |on| {
+                    error.set(None);
+                    draft.write().set_follow(on);
+                },
+                onfont: move |font| {
+                    error.set(None);
+                    draft.write().set_font(font);
+                },
             }
-            Section { title: "Typeface",
-                div {
-                    class: "ui-themes__chips",
-                    role: "group",
-                    "aria-label": "Typeface",
-                    for font in Font::ALL {
-                        Chip {
-                            key: "{font.attr()}",
-                            label: font.label().to_owned(),
-                            selected: current.font() == font,
-                            onclick: move |_| {
-                                error.set(None);
-                                draft.write().set_font(font);
-                            },
-                        }
+            if has_effects(&saved) {
+                Card { padded: false,
+                    ListRow {
+                        title: "Theme motion",
+                        subtitle: "Effects where you tap and behind the title",
+                        trailing: rsx! {
+                            Switch {
+                                checked: saved.motion,
+                                label: "Theme motion",
+                                onchange: move |motion| switch(Appearance { motion, ..saved }),
+                            }
+                        },
+                    }
+                    ListRow {
+                        title: "Theme sounds",
+                        subtitle: "Plays a short sound when you tap",
+                        trailing: rsx! {
+                            Switch {
+                                checked: saved.sound,
+                                label: "Theme sounds",
+                                onchange: move |sound| switch(Appearance { sound, ..saved }),
+                            }
+                        },
                     }
                 }
             }
@@ -162,7 +178,7 @@ pub fn ThemeGallery() -> Element {
                     }
                 }
                 Button {
-                    label: "Apply theme",
+                    label: if changed { "Apply theme" } else { "Current theme" },
                     full_width: true,
                     disabled: !changed,
                     onclick: apply,
@@ -172,94 +188,112 @@ pub fn ThemeGallery() -> Element {
     }
 }
 
-/// Preview, category chips, rail and text for one browsed theme: purely
+/// Preview, category tabs, the theme's name and its tab's swatches: purely
 /// presentational, so the UI gallery can render it with fixed data.
-/// - `onpick`: a card was tapped. `onkey`: arrow key, `-1` or `1`.
+/// - `onopen`: a tab was tapped. `onpick`: a swatch was tapped.
+/// - `onkey`: arrow key among the swatches, `-1` or `1`.
 #[component]
 pub fn ThemeBrowser(
-    scheme: Scheme,
     selected: &'static str,
     font: Font,
+    onopen: EventHandler<Category>,
     onpick: EventHandler<&'static str>,
     onkey: EventHandler<isize>,
 ) -> Element {
-    let entry = rail(scheme)
-        .into_iter()
+    let open = tab_of(selected);
+    let (name, mood) = palette::find(selected).map_or(("", ""), |e| (e.name, e.mood));
+    let tabs = tabs();
+    let entries = tabs
+        .iter()
+        .find(|(category, _)| *category == open)
+        .map(|(_, entries)| entries.clone())
+        .unwrap_or_default();
+    // A legacy theme has no swatch, so the first one takes the Tab key.
+    let focusable = entries
+        .iter()
         .find(|e| e.id == selected)
-        .unwrap_or_else(|| crate::ui::theme::palette::resolve(selected, scheme));
-    let shown_font = effective_font(entry, font);
-    let scheme_label = if scheme == Scheme::Light {
-        "light"
-    } else {
-        "dark"
-    };
+        .or(entries.first())
+        .map(|e| e.id);
     rsx! {
-        ThemePreview { id: entry.id, name: entry.name, font }
-        div {
-            class: "ui-themes__chips",
-            role: "group",
-            "aria-label": "Theme categories",
-            for (category , entries) in groups(scheme) {
-                Chip {
+        ThemePreview { id: selected, name, font }
+        div { class: "ui-themes__chips", role: "group", "aria-label": "Theme categories",
+            for (category , _) in tabs {
+                div {
                     key: "{category.label()}",
-                    label: category.label().to_owned(),
-                    selected: entries.iter().any(|e| e.id == selected),
-                    onclick: move |_| reveal(entries[0].id, "start", true, false),
+                    id: "{tab_dom_id(category)}",
+                    class: "ui-themes__tabslot",
+                    Chip {
+                        label: category.label().to_owned(),
+                        selected: category == open,
+                        onclick: move |_| {
+                            if category != open {
+                                onopen.call(category);
+                            }
+                        },
+                    }
                 }
             }
         }
+        div { class: "ui-themes__text", "aria-live": "polite",
+            h2 { class: "ui-themes__name", "{name}" }
+            p { class: "ui-themes__mood", "{mood}" }
+        }
         div {
-            class: "ui-themes__rail",
+            class: "ui-themes__grid",
             role: "radiogroup",
-            "aria-label": "Themes ({scheme_label})",
+            "aria-label": "{open.label()} themes",
             onkeydown: move |e| {
                 let delta = match e.key() {
-                    Key::ArrowLeft => -1,
-                    Key::ArrowRight => 1,
+                    Key::ArrowLeft | Key::ArrowUp => -1,
+                    Key::ArrowRight | Key::ArrowDown => 1,
                     _ => return,
                 };
                 e.prevent_default();
                 onkey.call(delta);
             },
-            for card in rail(scheme) {
-                ThemeCard { key: "{card.id}", id: card.id, name: card.name, on: card.id == selected, onpick }
+            for entry in entries {
+                ThemeSwatch {
+                    key: "{entry.id}",
+                    id: entry.id,
+                    name: entry.name,
+                    on: entry.id == selected,
+                    focusable: focusable == Some(entry.id),
+                    onpick,
+                }
             }
-        }
-        div { class: "ui-themes__text", "aria-live": "polite",
-            h2 { class: "ui-themes__name", "{entry.name}" }
-            p { class: "ui-themes__mood", "{entry.mood}" }
-            p { class: "ui-themes__font", "Typeface: {shown_font.label()}" }
         }
     }
 }
 
-/// One rail card. The card itself is painted in its own theme scope; the
-/// selection ring and check badge sit on the wrapper, outside that scope, so
-/// they use the app's current primary.
+/// One round swatch: the theme's face when it has one, else its background
+/// with its accent in the middle. The
+/// circle is painted in its own theme scope; the selection ring and check sit
+/// on the wrapper, outside that scope, so they use the app's own colours.
 #[component]
-fn ThemeCard(
+fn ThemeSwatch(
     id: &'static str,
     name: &'static str,
     on: bool,
+    focusable: bool,
     onpick: EventHandler<&'static str>,
 ) -> Element {
     rsx! {
         div { class: if on { "ui-themes__slot ui-themes__slot--on" } else { "ui-themes__slot" },
             button {
-                id: "{card_dom_id(id)}",
+                id: "{swatch_dom_id(id)}",
                 r#type: "button",
                 role: "radio",
-                tabindex: if on { "0" } else { "-1" },
+                tabindex: if focusable { "0" } else { "-1" },
                 "aria-checked": if on { "true" } else { "false" },
                 "aria-label": "{name}",
-                class: "ui-theme-preview ui-themes__card",
+                class: "ui-theme-preview ui-themes__swatch",
                 "data-pv": id,
                 onclick: move |_| onpick.call(id),
-                span { class: "ui-themes__swatches", "aria-hidden": "true",
-                    span { class: "ui-themes__sw ui-themes__sw--primary" }
-                    span { class: "ui-themes__sw ui-themes__sw--accent" }
+                if let Some(src) = theme_face(id) {
+                    img { class: "ui-themes__face", src, alt: "", draggable: false }
+                } else {
+                    span { class: "ui-themes__dot", "aria-hidden": "true" }
                 }
-                span { class: "ui-themes__card-name", "aria-hidden": "true", "{name}" }
             }
             if on {
                 span { class: "ui-themes__badge", "aria-hidden": "true",
@@ -270,28 +304,66 @@ fn ThemeCard(
     }
 }
 
-/// Screen layout. Colours are variables: the app's outside the cards, a
-/// card's own theme inside it. Sizes are fixed so nothing shifts on a pick.
+/// What is not a theme choice: following the phone, and the typeface.
+/// - `light`, `dark`: the theme ids each side would show.
+#[component]
+pub fn ThemeOptions(
+    follow: bool,
+    light: &'static str,
+    dark: &'static str,
+    font: Font,
+    onfollow: EventHandler<bool>,
+    onfont: EventHandler<Font>,
+) -> Element {
+    rsx! {
+        Card { padded: false,
+            ListRow {
+                title: "Match phone",
+                subtitle: follow_line(light, dark),
+                trailing: rsx! {
+                    Switch {
+                        checked: follow,
+                        label: "Match the phone's light and dark setting",
+                        onchange: move |on| onfollow.call(on),
+                    }
+                },
+            }
+        }
+        Section { title: "Typeface",
+            div { class: "ui-themes__chips", role: "group", "aria-label": "Typeface",
+                for choice in Font::ALL {
+                    Chip {
+                        key: "{choice.attr()}",
+                        label: choice.label().to_owned(),
+                        selected: font == choice,
+                        onclick: move |_| onfont.call(choice),
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Screen layout. Colours are variables: the app's around the swatches, a
+/// theme's own inside its swatch. Nothing shifts on a pick within a tab.
 pub(crate) const CSS: &str = "\
 .ui-themes{display:flex;flex-direction:column;gap:var(--space-md);padding-bottom:var(--space-md)}\
 .ui-themes__chips{display:flex;gap:var(--space-sm);overflow-x:auto;scrollbar-width:none;margin:0 calc(-1*var(--space-lg));padding:var(--space-sm) var(--space-lg)}\
 .ui-themes__chips::-webkit-scrollbar{display:none}\
-.ui-themes__rail{display:flex;gap:var(--space-sm);overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0 calc(-1*var(--space-lg));padding:var(--space-sm) var(--space-lg);scroll-padding-inline:var(--space-lg)}\
-.ui-themes__rail::-webkit-scrollbar{display:none}\
-.ui-themes__slot{position:relative;flex:none;width:116px;height:96px;border-radius:var(--radius-md);scroll-snap-align:start;container-type:inline-size}\
-.ui-themes__slot--on{outline:2px solid var(--c-primary);outline-offset:3px}\
-.ui-themes__card{display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;width:100%;height:100%;min-height:44px;padding:var(--space-sm);border-radius:var(--radius-md);border:1px solid var(--c-border);background:var(--c-surface);color:var(--c-text);text-align:start;overflow:hidden}\
-.ui-themes__card:focus-visible{outline:2px solid var(--c-text);outline-offset:-4px}\
-.ui-themes__swatches{display:flex;gap:var(--space-xs)}\
-.ui-themes__sw{width:24px;height:24px;border-radius:var(--radius-full);border:1px solid var(--c-border)}\
-.ui-themes__sw--primary{background:var(--c-primary)}\
-.ui-themes__sw--accent{background:var(--c-info)}\
-.ui-themes__card-name{max-width:100%;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:break-word;font-family:var(--theme-heading,Urbanist),system-ui,sans-serif;font-size:min(var(--fs-sm),9cqw);font-weight:700;line-height:1.15}\
+.ui-themes__tabslot{flex:none;display:flex}\
+.ui-themes__tabslot:first-child{margin-inline-start:auto}\
+.ui-themes__tabslot:last-child{margin-inline-end:auto}\
+.ui-themes__text{display:flex;flex-direction:column;gap:var(--space-xs);text-align:center}\
+.ui-themes__name{margin:0;font-size:var(--fs-title);font-weight:700;line-height:1.25;color:var(--c-text)}\
+.ui-themes__mood{margin:0;font-size:var(--fs-sm);line-height:1.35;color:var(--c-text-secondary)}\
+.ui-themes__grid{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--space-md);width:100%;max-width:calc(5*52px + 4*var(--space-md));margin:0 auto;padding:var(--space-xs) 0 var(--space-sm)}\
+.ui-themes__slot{position:relative;flex:none;width:52px;height:52px;border-radius:var(--radius-full)}\
+.ui-themes__slot--on{outline:2px solid var(--c-accent);outline-offset:3px}\
+.ui-themes__swatch{display:flex;align-items:center;justify-content:center;width:100%;height:100%;padding:0;border-radius:var(--radius-full);border:1px solid var(--c-border)}\
+.ui-themes__swatch:focus-visible{outline:2px solid var(--c-text);outline-offset:-4px}\
+.ui-themes__dot{width:24px;height:24px;border-radius:var(--radius-full);background:var(--c-primary)}\
+.ui-themes__face{display:block;width:100%;height:100%;border-radius:inherit;object-fit:cover}\
 .ui-themes__badge{position:absolute;top:-6px;right:-6px;display:flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:var(--radius-full);background:var(--c-primary);color:var(--c-on-primary);pointer-events:none}\
-.ui-themes__text{min-height:84px;display:flex;flex-direction:column;gap:var(--space-xs)}\
-.ui-themes__name{margin:0;font-size:var(--fs-lg);font-weight:700;line-height:1.25;color:var(--c-text)}\
-.ui-themes__mood{margin:0;font-size:var(--fs-md,16px);color:var(--c-text);line-height:1.35;min-height:1.35em}\
-.ui-themes__font{margin:0;font-size:var(--fs-sm);color:var(--c-text-secondary)}\
 .ui-themes__apply--on{position:sticky;bottom:0;z-index:1}\
 .ui-themes__apply{display:flex;flex-direction:column;gap:var(--space-sm);margin:0 calc(-1*var(--space-lg));padding:var(--space-md) var(--space-lg) var(--space-sm);background:linear-gradient(to bottom,transparent,var(--c-bg) 24%)}\
 @media (prefers-reduced-motion:no-preference){.ui-themes__slot--on{transition:outline-color 160ms ease}}";
@@ -311,21 +383,6 @@ mod tests {
     }
 
     #[test]
-    fn rail_snaps_and_hides_its_scrollbar() {
-        for needed in [
-            "scroll-snap-type:x mandatory",
-            "scroll-snap-align:start",
-            "scrollbar-width:none",
-            "prefers-reduced-motion",
-        ] {
-            assert!(
-                CSS.contains(needed) || theme_preview::CSS.contains(needed),
-                "{needed}"
-            );
-        }
-    }
-
-    #[test]
     fn preview_transitions_only_without_reduced_motion() {
         let css = theme_preview::CSS;
         let at = css.find("transition:").expect("has a transition");
@@ -334,12 +391,11 @@ mod tests {
     }
 
     #[test]
-    fn reveal_script_targets_the_card_and_honours_reduced_motion() {
-        let js = reveal_script(&card_dom_id("midas-dark"), "start", true, true);
-        assert!(js.contains("ui-themes-card-midas-dark"));
+    fn scripts_target_their_element_and_honour_reduced_motion() {
+        let js = reveal_script(&tab_dom_id(Category::Light));
+        assert!(js.contains("ui-themes-tab-Light"));
         assert!(js.contains("prefers-reduced-motion"));
-        assert!(js.contains("focus({preventScroll:true})"));
-        assert!(!reveal_script("x", "start", true, false).contains("focus("));
+        assert!(focus_script(&swatch_dom_id("midas-dark")).contains("ui-themes-swatch-midas-dark"));
     }
 
     #[test]

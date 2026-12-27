@@ -27,7 +27,7 @@ pub(crate) const CSS: &str = ".cal-grid__head{text-align:center;font-size:var(--
 .cal-legend{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--space-md);margin-top:var(--space-md);font-size:var(--fs-sm);color:var(--c-text-secondary)}\
 .cal-legend__item{display:inline-flex;align-items:center;gap:6px}\
 .cal-legend__swatch{width:14px;height:14px;border-radius:50%;display:inline-block;box-sizing:border-box}\
-.cal-day--today{box-shadow:inset 0 0 0 2px var(--c-primary)}\
+.cal-day--today{box-shadow:inset 0 0 0 2px var(--c-accent)}\
 .cal-day--selected,.cal-day--selected.cal-day--success,.cal-day--selected.cal-day--danger,.cal-day--selected.cal-day--warning{background:var(--c-primary);color:var(--c-on-primary);border-color:transparent}\
 .cal-day__swap{position:absolute;top:3px;font-size:9px;line-height:1;color:var(--c-text-secondary)}\
 .cal-day--selected .cal-day__swap{color:var(--c-on-primary)}\

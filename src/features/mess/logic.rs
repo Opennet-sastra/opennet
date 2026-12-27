@@ -8,8 +8,8 @@ mod week;
 
 pub use card::{card_state, next_refresh_at};
 pub use meals::{
-    current_or_next, day_menu, default_timings, format_minutes, format_window, meal_for,
-    uses_holiday_timing, windows_for,
+    current_or_next, day_menu, default_timings, format_minutes, format_start, format_window,
+    meal_for, uses_holiday_timing, windows_for,
 };
 pub use pick::{chosen_mess, default_directory, resolve_mess};
 pub use week::{

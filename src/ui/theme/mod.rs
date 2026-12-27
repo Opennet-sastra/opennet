@@ -6,17 +6,22 @@
 //! attributes on the root element; no component re-renders to recolour.
 
 pub mod css;
+pub mod effects;
 pub mod fonts;
 pub mod metrics;
 pub mod palette;
+pub(crate) mod pictures;
 pub mod prefs;
 pub mod provider;
 #[cfg(test)]
 mod selection_tests;
 pub mod tokens;
 
+pub use effects::Effect;
 pub use fonts::Font;
 pub use palette::{Category, Palette, Scheme, ThemeEntry, Tone, CATALOG};
+pub(crate) use pictures::picture_css;
+pub use pictures::theme_face;
 pub use prefs::Appearance;
 pub use provider::{use_theme, ThemeHandle, ThemeMode, ThemeProvider};
 pub use tokens::{Elevation, FontSize, FontWeight, Radius, Space};

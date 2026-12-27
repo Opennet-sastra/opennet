@@ -1,6 +1,6 @@
 [package]
 name = "opennet"
-version = "1.4.2"
+version = "1.5.0"
 edition = "2021"
 license = "MIT OR Apache-2.0"
 description = "Open-source SASTRA student app built on sastrakit."
@@ -47,6 +47,8 @@ farewell = []
 
 [dev-dependencies]
 dioxus-ssr = "=0.7.10"
+# Reads the theme pictures to check text contrast on them; already in the tree.
+image-webp = "0.2"
 # Async tests (the app's own tokio build has no runtime; dioxus drives futures).
 tokio = { version = "1", default-features = false, features = ["macros", "rt"] }
 
@@ -80,7 +82,7 @@ must_use_candidate = "allow"
 
 [profile.release]
 opt-level = 3           # Maximum speed optimizations (enables vectorization & aggressive inlining)
-lto = "fat"             # Full cross-crate optimization (slower compile, fastest runtime)
-codegen-units = 1       # Optimizes the entire crate together for maximum throughput
+lto = "thin"            # Cross-crate optimization that runs in parallel (fat LTO took minutes longer)
+codegen-units = 16      # Compiles this crate on all cores; thin LTO still inlines across the units
 panic = "abort"         # Removes stack-unwinding overhead and shrinks binary slightly
 strip = "symbols"       # Keeps binary clean without affecting speed

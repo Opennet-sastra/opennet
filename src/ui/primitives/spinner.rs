@@ -27,4 +27,4 @@ pub fn Spinner(
     }
 }
 
-pub(crate) const CSS: &str = ".ui-spinner{display:inline-flex;flex-direction:column;align-items:center;gap:var(--space-sm)}.ui-spinner--centered{display:flex;flex:1;width:100%;min-height:160px;justify-content:center}.ui-spinner__ring{display:block;border-radius:50%;border:2.5px solid var(--c-primary-tint);border-top-color:var(--c-primary);animation:ui-spin 0.8s linear infinite}.ui-spinner__label{font-size:var(--fs-sm);color:var(--c-text-secondary)}@keyframes ui-spin{to{transform:rotate(360deg)}}";
+pub(crate) const CSS: &str = ".ui-spinner{display:inline-flex;flex-direction:column;align-items:center;gap:var(--space-sm)}.ui-spinner--centered{display:flex;flex:1;width:100%;min-height:160px;justify-content:center}.ui-spinner__ring{display:block;border-radius:50%;border:2.5px solid var(--c-primary-tint);border-top-color:var(--c-accent);animation:ui-spin 0.8s linear infinite}.ui-spinner__label{font-size:var(--fs-sm);color:var(--c-text-secondary)}@keyframes ui-spin{to{transform:rotate(360deg)}}";

@@ -4125,7 +4125,7 @@ checksum = "c08d65885ee38876c4f86fa503fb49d7b507c2b62552df7c70b2fce627e06381"
 
 [[package]]
 name = "opennet"
-version = "1.4.2"
+version = "1.5.0"
 dependencies = [
  "android_logger",
  "async-trait",
@@ -4136,6 +4136,7 @@ dependencies = [
  "dioxus-ssr",
  "env_logger",
  "getrandom 0.2.17",
+ "image-webp",
  "jni 0.21.1",
  "log",
  "ndk-context",

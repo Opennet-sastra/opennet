@@ -22,19 +22,32 @@ pub const UPI_ID: &str = "6304893370@nyes";
 /// The payee name UPI apps show.
 pub const PAYEE: &str = "opennet";
 /// Amounts offered, in rupees.
-pub const AMOUNTS: [u32; 5] = [10, 20, 50, 100, 500];
+pub const AMOUNTS: [u32; 5] = [10, 20, 100, 500, 1000];
 /// The amount picked when the sheet opens.
-pub const DEFAULT_AMOUNT: u32 = 50;
+pub const DEFAULT_AMOUNT: u32 = 20;
 /// The website's support page: costs, limits, and a QR for other devices.
 pub const SUPPORT_URL: &str = "https://opennet.punith.tech/support/";
 
-/// A UPI payment link for `amount` rupees (NPCI's `upi://pay` format).
-pub fn upi_link(amount: u32) -> String {
+/// The payment note: "opennet support 128156078" with a register number (so
+/// the owner can tell who paid), else "Support opennet". UPI notes are short;
+/// this stays under 40 characters.
+pub fn note(reg_no: Option<&str>) -> String {
+    match reg_no.map(str::trim) {
+        Some(reg) if (6..=12).contains(&reg.len()) && reg.bytes().all(|b| b.is_ascii_digit()) => {
+            format!("opennet support {reg}")
+        }
+        _ => "Support opennet".to_owned(),
+    }
+}
+
+/// A UPI payment link for `amount` rupees (NPCI's `upi://pay` format), with
+/// the payer's register number in the note when known.
+pub fn upi_link(amount: u32, reg_no: Option<&str>) -> String {
     format!(
         "upi://pay?pa={}&pn={}&am={amount}.00&cu=INR&tn={}",
         encode(UPI_ID),
         encode(PAYEE),
-        encode("Support opennet"),
+        encode(&note(reg_no)),
     )
 }
 
@@ -67,8 +80,8 @@ pub enum Opened {
 }
 
 /// Opens a UPI app to pay `amount` rupees, else the support page.
-pub async fn pay(amount: u32) -> Opened {
-    let link = upi_link(amount);
+pub async fn pay(amount: u32, reg_no: Option<String>) -> Opened {
+    let link = upi_link(amount, reg_no.as_deref());
     let quoted = serde_json::to_string(&link).unwrap_or_default();
     let mut eval = document::eval(&format!(
         "const b = window.OpennetAndroid;
@@ -95,11 +108,16 @@ pub async fn pay(amount: u32) -> Opened {
     }
 }
 
-/// Bottom sheet: the amounts and "Pay ₹50 with UPI".
+/// Bottom sheet: the amounts and "Pay ₹20 with UPI".
 /// - `open`, `on_close`.
 /// - `reason`: why support matters, when the screen behind doesn't say it.
 #[component]
 pub fn SupportSheet(open: bool, on_close: EventHandler<()>, reason: Option<String>) -> Element {
+    // The register number in my Google account's email: it goes in the
+    // payment note so the owner knows who paid.
+    let reg_no = try_use_context::<crate::features::account::state::AccountState>()
+        .and_then(|a| a.user())
+        .and_then(|u| crate::features::friends::cloud::student_reg(&u.email));
     let mut amount = use_signal(|| DEFAULT_AMOUNT);
     let mut busy = use_signal(|| false);
     let mut note = use_signal(|| None::<&'static str>);
@@ -130,11 +148,12 @@ pub fn SupportSheet(open: bool, on_close: EventHandler<()>, reason: Option<Strin
                     loading: busy(),
                     onclick: move |_| {
                         busy.set(true);
+                        let reg_no = reg_no.clone();
                         spawn(async move {
-                            let opened = pay(amount()).await;
+                            let opened = pay(amount(), reg_no).await;
                             busy.set(false);
                             note.set(Some(match opened {
-                                Opened::UpiApp => "Thank you. Your support keeps friends and the live map running.",
+                                Opened::UpiApp => "Thank you. We add your support by hand once the payment arrives, usually within a day.",
                                 Opened::Website => "No UPI app opened, so the support page opened instead.",
                                 Opened::Nothing => "Couldn't open a UPI app. Pay from opennet.punith.tech/support.",
                             }));
@@ -168,14 +187,33 @@ mod tests {
     #[test]
     fn link_is_npci_upi_pay() {
         assert_eq!(
-            upi_link(50),
+            upi_link(50, None),
             "upi://pay?pa=6304893370%40nyes&pn=opennet&am=50.00&cu=INR&tn=Support%20opennet"
         );
     }
 
     #[test]
-    fn amounts_stay_small() {
+    fn note_carries_the_reg_no() {
+        assert_eq!(note(Some("128156078")), "opennet support 128156078");
+        assert_eq!(
+            upi_link(20, Some("128156078")),
+            "upi://pay?pa=6304893370%40nyes&pn=opennet&am=20.00&cu=INR&tn=opennet%20support%20128156078"
+        );
+        assert!(note(Some("128156078")).len() < 40);
+    }
+
+    #[test]
+    fn note_without_a_usable_reg_no_is_plain() {
+        assert_eq!(note(None), "Support opennet");
+        assert_eq!(note(Some("")), "Support opennet");
+        assert_eq!(note(Some("abc&tn=x")), "Support opennet");
+    }
+
+    #[test]
+    fn amounts_start_at_ten_and_default_to_twenty() {
+        assert_eq!(AMOUNTS, [10, 20, 100, 500, 1000]);
+        assert_eq!(DEFAULT_AMOUNT, 20);
         assert!(AMOUNTS.contains(&DEFAULT_AMOUNT));
-        assert!(AMOUNTS.iter().all(|&a| (10..=500).contains(&a)));
+        assert!(AMOUNTS.iter().all(|&a| (10..=1000).contains(&a)));
     }
 }

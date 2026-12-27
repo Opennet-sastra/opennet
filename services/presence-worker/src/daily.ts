@@ -50,7 +50,7 @@ export class DailyLimit {
 
   constructor(
     private readonly storage: DurableObjectStorage,
-    private readonly limit: number,
+    private readonly defaultLimit: number,
   ) {}
 
   /** Loads today's saved counters, once per day per object. */
@@ -81,17 +81,18 @@ export class DailyLimit {
 
   /**
    * Counts one call by `reg`. `always` calls (sign-out, account deletion)
-   * are counted but never refused.
+   * are counted but never refused. `limit` is this person's daily limit
+   * (supporters have a higher one); the constructor's is the default.
    */
-  async take(reg: string, always = false, now = Date.now()): Promise<Verdict> {
+  async take(reg: string, always = false, limit = this.defaultLimit, now = Date.now()): Promise<Verdict> {
     await this.load(utcDay(now));
     const reset = secondsToReset(now);
     const used = this.counts.get(reg) ?? 0;
-    if (used >= this.limit && !always) return { ok: false, remaining: 0, reset };
+    if (used >= limit && !always) return { ok: false, remaining: 0, reset };
     this.counts.set(reg, used + 1);
     this.dirty.add(shardOf(reg));
     await this.schedule();
-    return { ok: true, remaining: Math.max(0, this.limit - used - 1), reset };
+    return { ok: true, remaining: Math.max(0, limit - used - 1), reset };
   }
 
   /** Calls used today by `reg` (for tests and logs). */

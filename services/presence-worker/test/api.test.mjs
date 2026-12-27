@@ -5,6 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID, randomBytes } from "node:crypto";
 import { SignJWT } from "jose";
+import { MongoClient } from "mongodb";
 
 const W = process.env.WORKER_URL ?? "http://127.0.0.1:8787";
 const ISS = "http://127.0.0.1:54321/auth/v1";
@@ -56,7 +57,10 @@ test("students only: the reg no comes from the email", async () => {
   const reg = String(nextReg++);
   const me = await call("POST", "/v1/me", await token(id, { email: `${reg}@SASTRA.AC.IN`, name: "Meera S" }), {});
   assert.equal(me.status, 200);
-  assert.deepEqual(me.body, { reg, name: "Meera S", avatar: null, sharing: true });
+  assert.deepEqual(me.body, {
+    reg, name: "Meera S", avatar: null, sharing: true,
+    limits: { friends: 5, daily: 30 }, supporter: null,
+  });
 });
 
 test("a new account for the same email takes over the reg no", async () => {
@@ -246,4 +250,95 @@ test("daily limit per account: 30 in tests, then 429 until UTC midnight; sign-ou
   // Another student is unaffected.
   const b = await student("Other");
   assert.equal((await call("GET", "/v1/friends", b.tok)).status, 200);
+});
+
+// ── Supporters ──────────────────────────────────────────────────────────────
+// The supporter row is inserted directly into the test db, as the owner's
+// script would. Run with the same MONGODB_URI / PRESENCE_DB as the Worker.
+const MONGO = process.env.MONGODB_URI ?? "mongodb://127.0.0.1:27017";
+const DB = process.env.PRESENCE_DB ?? "presence_worker_test";
+
+/** A student marked as a supporter BEFORE their first call (the Worker caches lookups). */
+async function supporter(name, doc = {}) {
+  const id = randomUUID();
+  const reg = String(nextReg++);
+  const client = await MongoClient.connect(MONGO);
+  try {
+    await client.db(DB).collection("supporters").insertOne({
+      _id: reg, total: 100, tier: "lifetime", until: null, at: new Date(),
+      payments: [{ amount: 100, at: new Date() }], ...doc,
+    });
+  } finally {
+    await client.close();
+  }
+  const tok = await token(id, { email: `${reg}@sastra.ac.in`, name });
+  const r = await call("POST", "/v1/me", tok, { key: key() });
+  assert.equal(r.status, 200);
+  return { id, reg, tok, name, me: r.body };
+}
+
+/** `from` asks `to`, who accepts: the accept's response. */
+async function askAccept(from, to) {
+  assert.equal((await call("POST", "/v1/requests", from.tok, { reg: to.reg })).body.status, "requested");
+  return call("POST", `/v1/requests/${from.reg}/accept`, to.tok);
+}
+
+test("supporters: 10 friends instead of 5, each side held to its own cap", async () => {
+  const sup = await supporter("Sup");
+  const plain = await student("Plain");
+  assert.deepEqual(plain.key && (await call("POST", "/v1/me", plain.tok, {})).body.supporter, null);
+  assert.equal(sup.me.supporter.tier, "lifetime");
+  assert.equal(sup.me.supporter.until, null);
+  assert.equal(sup.me.limits.friends, 10);
+  assert.equal((await call("GET", "/v1/roster", plain.tok)).body.limits.friends, 5);
+  assert.equal((await call("GET", "/v1/roster", plain.tok)).body.supporter, null);
+
+  // Plain student: 5 friends, then refused on accepting the 6th.
+  for (let i = 0; i < 5; i++) assert.equal((await askAccept(await student(), plain)).status, 200);
+  const extra = await student("Extra");
+  const refused = await askAccept(extra, plain);
+  assert.equal(refused.status, 409);
+  assert.equal(refused.body.code, "friend_limit");
+  assert.equal(refused.body.limit, 5);
+  assert.equal(refused.body.by, "me");
+
+  // The supporter can go past 5, up to 10.
+  for (let i = 0; i < 10; i++) assert.equal((await askAccept(await student(), sup)).status, 200, `friend ${i + 1}`);
+  const r = (await call("GET", "/v1/roster", sup.tok)).body;
+  assert.equal(r.friends.length, 10);
+  assert.deepEqual(r.limits, { friends: 10, daily: r.limits.daily });
+  assert.deepEqual(r.supporter, { tier: "lifetime", until: null });
+  const over = await askAccept(await student(), sup);
+  assert.equal(over.status, 409);
+  assert.equal(over.body.limit, 10);
+  assert.equal(over.body.by, "me");
+
+  // Their own side: the supporter has room but the plain student is full.
+  const sup2 = await supporter("Sup2");
+  const theirs = await askAccept(plain, sup2);
+  assert.equal(theirs.status, 409);
+  assert.equal(theirs.body.limit, 10);
+  assert.equal(theirs.body.by, "them");
+});
+
+test("supporters: a semester supporter reports `until`; an expired one is normal", async () => {
+  const until = new Date(Date.now() + 30 * 86_400_000);
+  const s = await supporter("Sem", { tier: "semester", total: 20, until });
+  assert.deepEqual(s.me.supporter, { tier: "semester", until: until.toISOString() });
+  const gone = await supporter("Old", { tier: "semester", total: 20, until: new Date(Date.now() - 1000) });
+  assert.equal(gone.me.supporter, null);
+  assert.equal(gone.me.limits.friends, 5);
+});
+
+test("supporters: a higher daily limit", { skip: !process.env.SUPPORTER_DAILY_LIMIT }, async () => {
+  const cap = Number(process.env.SUPPORTER_DAILY_LIMIT);
+  const s = await supporter("DailySup"); // POST /me was call 1
+  assert.equal(s.me.limits.daily, cap);
+  let last;
+  for (let i = 1; i < cap; i++) last = await call("GET", "/v1/friends", s.tok);
+  assert.equal(last.status, 200, "call number " + cap);
+  const r = await fetch(`${W}/v1/friends`, { headers: { authorization: `Bearer ${s.tok}` } });
+  assert.equal(r.status, 429);
+  assert.equal((await r.json()).code, "daily_limit");
+  assert.equal((await call("DELETE", "/v1/me", s.tok)).status, 204);
 });

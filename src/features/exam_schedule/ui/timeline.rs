@@ -157,7 +157,7 @@ fn ExamItem(row: ExamRow) -> Element {
 
 /// Styles for the hero and the timeline (injected once by the screen).
 pub const CSS: &str = "\
-.ex-hero{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-md) var(--space-lg);padding:var(--space-lg) var(--space-xl);border-radius:var(--radius-lg);background:var(--c-primary-tint);color:var(--c-text)}\
+.ex-hero{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-md) var(--space-lg);padding:var(--space-lg) var(--space-xl);border-radius:var(--radius-lg);background:var(--fx-main);color:var(--c-text)}\
 .ex-hero--today{background:var(--c-primary);color:var(--c-on-primary)}\
 .ex-hero__count{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:76px;flex:none}\
 .ex-hero__figure{font-size:var(--fs-display);font-weight:800;line-height:1.1;color:var(--c-emphasis);font-variant-numeric:tabular-nums}\
@@ -173,14 +173,14 @@ pub const CSS: &str = "\
 .ex-day{display:flex;gap:var(--space-md);align-items:flex-start}\
 .ex-day--past{opacity:.6}\
 .ex-day__date{flex:none;width:56px;display:flex;flex-direction:column;align-items:center;padding:var(--space-sm) 0;border-radius:var(--radius-md);background:var(--c-surface);color:var(--c-text);position:sticky;top:var(--space-sm)}\
-.ex-day--next .ex-day__date,.ex-day--today .ex-day__date{background:var(--c-primary-tint);color:var(--c-emphasis)}\
+.ex-day--next .ex-day__date,.ex-day--today .ex-day__date{background:var(--fx-main);color:var(--c-emphasis)}\
 .ex-day__wd,.ex-day__mon{font-size:var(--fs-xs);font-weight:700;text-transform:uppercase;letter-spacing:.06em;opacity:.8}\
 .ex-day__num{font-size:var(--fs-figure);font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}\
 .ex-day__num--tba{max-width:100%;font-size:var(--fs-sm);text-align:center}\
 .ex-day__list{flex:1;min-width:0;display:flex;flex-direction:column;gap:var(--space-sm)}\
 .ex-day__when{display:flex;min-height:22px;align-items:center}\
 .ex-item{display:flex;flex-direction:column;gap:6px;padding:var(--space-md) var(--space-lg);border-radius:var(--radius-md);background:var(--c-surface)}\
-.ex-day--today .ex-item{box-shadow:inset 0 0 0 1px var(--c-primary)}\
+.ex-day--today .ex-item{box-shadow:inset 0 0 0 1px var(--c-accent)}\
 .ex-item__actions{display:flex;justify-content:flex-end;margin-top:2px}\
 .ex-item__title{font-size:var(--fs-row);font-weight:700;line-height:1.3;overflow-wrap:anywhere}\
 .ex-item__tags{display:flex;align-items:center;gap:var(--space-xs) var(--space-md);flex-wrap:wrap}\

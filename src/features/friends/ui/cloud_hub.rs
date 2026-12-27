@@ -141,7 +141,7 @@ pub fn CloudFriendsScreen() -> Element {
                 return;
             }
             if flow::blocked(store, &reg) {
-                reg_error.set(Some(limit::LIMIT_MESSAGE.into()));
+                reg_error.set(Some(limit::limit_message(limit::cap())));
                 return;
             }
             sending.set(true);
@@ -234,7 +234,7 @@ pub fn CloudFriendsScreen() -> Element {
     };
 
     let people = store.people();
-    let at_limit = limit::reached(people.len());
+    let at_limit = limit::reached(people.len(), limit::cap());
     let now = chrono::Utc::now().timestamp();
     let display_name = if user.name.is_empty() {
         my_reg.clone()
@@ -344,7 +344,7 @@ pub fn CloudFriendsScreen() -> Element {
 
                 // Me, and the ways to add (or how to get more room).
                 if at_limit {
-                    LimitCard {}
+                    LimitCard { cap: limit::cap() }
                     Text { variant: TextVariant::Caption, muted: true, "You: {display_name} · {my_reg}" }
                 } else {
                     Card {

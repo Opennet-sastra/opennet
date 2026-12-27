@@ -140,7 +140,7 @@ pub(crate) const CSS: &str = ".ui-screen{flex:1;min-height:0;display:flex;flex-d
 .ui-screen__header{flex:none;padding-top:var(--safe-top);background:var(--c-bg);position:relative;z-index:2}\
 .ui-shell--offline .ui-screen__header{padding-top:0}\
 .ui-screen__header--scrolled{background:var(--c-bg)}\
-.ui-screen__progress{flex:none;height:2px;background:linear-gradient(90deg,transparent,var(--c-primary),transparent);background-size:50% 100%;background-repeat:no-repeat;animation:ui-progress 1.1s linear infinite}\
+.ui-screen__progress{flex:none;height:2px;background:linear-gradient(90deg,transparent,var(--c-accent),transparent);background-size:50% 100%;background-repeat:no-repeat;animation:ui-progress 1.1s linear infinite}\
 .ui-screen__body{flex:1;min-height:0;position:relative;display:flex;flex-direction:column;overflow:hidden}\
 .ui-screen__body--scroll{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}\
 .ui-screen__content{flex:1;display:flex;flex-direction:column;width:100%}\

@@ -6,8 +6,8 @@ use dioxus::prelude::*;
 use super::fonts::Font;
 use super::prefs::{self, Appearance};
 
-/// User-selectable appearance. Exactly three modes; no other variants,
-/// accent presets or special editions.
+/// User-selectable mode. Exactly three; the special themes are ordinary
+/// catalogue entries, never a mode of their own.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ThemeMode {
     /// Follows the OS light/dark setting (live, via `prefers-color-scheme`).
@@ -100,19 +100,42 @@ impl ThemeHandle {
 /// Loads the saved appearance synchronously before first paint (no flash of
 /// the wrong theme), provides `ThemeHandle` via context, and renders a root
 /// `div` carrying `data-theme` (mode), `data-light` and `data-dark` (the chosen
-/// themes) and, only when the person overrides the typeface, `data-font`.
+/// themes), `data-fx` / `data-fx-sound` (motion and sound of a special theme,
+/// see `effects`) and, only when the person overrides the typeface, `data-font`.
 /// The app root and the farewell build both use this one provider.
 #[component]
 pub fn ThemeProvider(children: Element) -> Element {
     let appearance = use_signal(prefs::load);
     use_context_provider(|| ThemeHandle { appearance });
+    // Once per webview; the script guards against running twice.
+    use_effect(|| {
+        let mut fx = document::eval(&super::effects::script());
+        spawn(async move {
+            while let Ok(effect) = fx.recv::<String>().await {
+                if let Some(js) = super::effects::art_script(&effect) {
+                    document::eval(&js);
+                }
+            }
+        });
+    });
     let choice = appearance();
+    // Auto may switch at any moment, so both of its themes are ready.
+    let shown = match choice.mode {
+        ThemeMode::Light => [Some(choice.light), None],
+        ThemeMode::Dark => [None, Some(choice.dark)],
+        ThemeMode::Auto => [Some(choice.light), Some(choice.dark)],
+    };
     rsx! {
+        for css in shown.into_iter().flatten().filter_map(super::pictures::picture_css) {
+            style { "{css}" }
+        }
         div {
             class: "ui-theme",
             "data-theme": choice.mode.attr(),
             "data-light": choice.light,
             "data-dark": choice.dark,
+            "data-fx": if choice.motion { "on" } else { "off" },
+            "data-fx-sound": if choice.sound { "on" } else { "off" },
             "data-font": (choice.font != Font::Auto).then(|| choice.font.attr()),
             {children}
         }

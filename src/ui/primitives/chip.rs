@@ -27,10 +27,9 @@ pub fn Chip(
     } else {
         "ui-chip ui-press"
     };
-    let tone_var = if tone == Tone::Neutral {
-        "var(--c-text)"
-    } else {
-        tone.var()
+    let tone_var = match tone {
+        Tone::Primary if selected => "var(--c-primary)",
+        _ => tone.var(),
     };
     // Label colour when selected: the primary fill has its own `on` role.
     let on_fill = if tone == Tone::Primary {

@@ -558,16 +558,49 @@ fn Gallery() -> Element {
         Specimen { name: "themes",
             div { class: "ui-themes",
                 crate::features::settings::ui::themes_screen::ThemeBrowser {
-                    scheme: crate::ui::theme::Scheme::Dark,
                     selected: "midas-dark",
                     font: crate::ui::theme::Font::Auto,
+                    onopen: |_| {},
                     onpick: |_| {},
                     onkey: |_| {},
                 }
-                crate::features::settings::ui::theme_preview::ThemePreview {
-                    id: "swiss-light",
-                    name: "Swiss",
+                crate::features::settings::ui::themes_screen::ThemeOptions {
+                    follow: true,
+                    light: "carbon-coral-light",
+                    dark: "midas-dark",
                     font: crate::ui::theme::Font::Auto,
+                    onfollow: |_| {},
+                    onfont: |_| {},
+                }
+            }
+        }
+        Specimen { name: "themes-light",
+            div { class: "ui-themes",
+                crate::features::settings::ui::themes_screen::ThemeBrowser {
+                    selected: "swiss-light",
+                    font: crate::ui::theme::Font::Auto,
+                    onopen: |_| {},
+                    onpick: |_| {},
+                    onkey: |_| {},
+                }
+                crate::features::settings::ui::themes_screen::ThemeOptions {
+                    follow: false,
+                    light: "swiss-light",
+                    dark: "midnight-club-dark",
+                    font: crate::ui::theme::Font::Auto,
+                    onfollow: |_| {},
+                    onfont: |_| {},
+                }
+            }
+        }
+        Specimen { name: "themes-special",
+            div { class: "ui-themes",
+                crate::features::settings::ui::themes_screen::ThemeBrowser {
+                    selected: "webline-dark",
+                    font: crate::ui::theme::Font::Auto,
+                    onopen: |_| {},
+                    onpick: |_| {},
+                    onkey: |_| {},
                 }
             }
         }
@@ -750,6 +783,12 @@ fn PeopleSpecimens() -> Element {
         Specimen { name: "friends",
             crate::features::friends::ui::people::FriendRows { people, now: 0, empty: "", onopen: |_| {} }
         }
+        Specimen { name: "limit-card-5",
+            crate::features::friends::ui::limit_card::LimitCard { cap: 5 }
+        }
+        Specimen { name: "limit-card-10",
+            crate::features::friends::ui::limit_card::LimitCard { cap: 10 }
+        }
         Specimen { name: "friends-none",
             crate::features::friends::ui::people::FriendRows {
                 people: Vec::new(),
@@ -825,9 +864,11 @@ fn HostelSpecimens() -> Element {
 fn SettingsSpecimens() -> Element {
     use crate::background::campus_health::{Action, Check, Level, Report};
     use crate::features::auth::ui::sync_status::{StatusRow, SyncSummary, TimingCard};
+    use crate::features::friends::support::{Support, Tier};
     use crate::features::fundraiser::ui::SupportPitch;
     use crate::features::settings::ui::campus_check::ReportRows;
     use crate::features::student_details::ui::Choice;
+    use crate::ui::{IconName, ListRow, Switch};
     let check = |title: &str, detail: &str, level, action| Check {
         title: title.into(),
         detail: detail.into(),
@@ -845,27 +886,71 @@ fn SettingsSpecimens() -> Element {
             .collect::<Vec<_>>()
     };
     rsx! {
-        Specimen { name: "campus-check",
+        Specimen { name: "campus-sharing-off",
             Card { padded: false,
+                ListRow {
+                    title: "Friends and live map",
+                    subtitle: "Off: the app never contacts the map server. The campus map still works offline.",
+                    leading: IconName::Users,
+                    trailing: rsx! { Switch { checked: false, label: "Friends and live map", onchange: |_| {} } },
+                }
+            }
+        }
+        Specimen { name: "campus-sharing-working",
+            Card { padded: false,
+                ListRow {
+                    title: "Friends and live map",
+                    subtitle: "Off: the app never contacts the map server. The campus map still works offline.",
+                    leading: IconName::Users,
+                    trailing: rsx! { Switch { checked: true, label: "Friends and live map", onchange: |_| {} } },
+                }
+                ListRow {
+                    title: "Share my building on campus",
+                    subtitle: "Friends see your 30 m spot, even with the app closed.",
+                    leading: IconName::Map,
+                    trailing: rsx! { Switch { checked: true, label: "Share my building on campus", onchange: |_| {} } },
+                }
+                ReportRows {
+                    report: Report {
+                        level: Level::Ok,
+                        summary: "Campus sharing is working.".into(),
+                        checks: vec![check("Phone location", "On", Level::Ok, None)],
+                    },
+                    on_action: |_| {},
+                }
+            }
+        }
+        Specimen { name: "campus-sharing-attention",
+            Card { padded: false,
+                ListRow {
+                    title: "Friends and live map",
+                    subtitle: "Off: the app never contacts the map server. The campus map still works offline.",
+                    leading: IconName::Users,
+                    trailing: rsx! { Switch { checked: true, label: "Friends and live map", onchange: |_| {} } },
+                }
+                ListRow {
+                    title: "Share my building on campus",
+                    subtitle: "Friends see your 30 m spot, even with the app closed.",
+                    leading: IconName::Map,
+                    trailing: rsx! { Switch { checked: true, label: "Share my building on campus", onchange: |_| {} } },
+                }
                 ReportRows {
                     report: Report {
                         level: Level::Fail,
                         summary: "Fix the items marked below.".into(),
                         checks: vec![
-                            check("Location permission", "Allowed only while the app is open", Level::Fail, Some(Action::AppSettings)),
+                            check("Location all the time", "Allowed only while the app is open", Level::Fail, Some(Action::AppSettings)),
                             check("Phone location", "On", Level::Ok, None),
-                            check("Last share", "Didn't go through, 12 minutes ago", Level::Warn, None),
+                            check("Battery", "Android may delay updates. Set to Unrestricted.", Level::Warn, Some(Action::BatterySettings)),
+                            check("Where", "No campus entry seen yet.", Level::Info, None),
                         ],
                     },
                     on_action: |_| {},
                 }
             }
-            Card { padded: false,
-                ReportRows {
-                    report: Report { level: Level::Ok, summary: "Campus sharing is working.".into(), checks: vec![] },
-                    on_action: |_| {},
-                }
-            }
+        }
+        Specimen { name: "friends-off",
+            crate::features::friends::ui::off::FriendsOff { on_turn_on: |()| {} }
         }
         Specimen { name: "details-choices",
             Choice {
@@ -883,7 +968,21 @@ fn SettingsSpecimens() -> Element {
                 onchange: |_| {},
             }
         }
-        Specimen { name: "support", SupportPitch { on_support: |()| {} } }
+        Specimen { name: "support",
+            SupportPitch { support: Support::default(), on_support: |()| {} }
+        }
+        Specimen { name: "support-semester",
+            SupportPitch {
+                support: Support::supporting(Tier::Semester, Some("2027-06-30T00:00:00.000Z")),
+                on_support: |()| {},
+            }
+        }
+        Specimen { name: "support-for-good",
+            SupportPitch {
+                support: Support::supporting(Tier::Patron, None),
+                on_support: |()| {},
+            }
+        }
         Specimen { name: "sync-status",
             SyncSummary { rows: vec![sync("internal_marks", "ok"), sync("fees", "error")] }
             SyncSummary { rows: vec![sync("internal_marks", "ok"), sync("fees", "ok")] }
@@ -993,8 +1092,12 @@ fn ui_gallery() {
         crate::features::campus_map::ui::map_controls::CSS,
     ]
     .concat();
+    // Every theme's picture, so tools/ui-check can switch to any theme.
+    let pictures: String = crate::ui::theme::palette::all()
+        .filter_map(|e| crate::ui::theme::picture_css(e.id))
+        .collect();
     let gallery = page(
-        &[css.as_str(), popups::EXTRA_CSS].concat(),
+        &[css.as_str(), popups::EXTRA_CSS, &pictures].concat(),
         &render(Gallery),
         "html,body{height:auto;overflow:auto}.gal{background:var(--c-bg);color:var(--c-text)}\
          .gal-spec{border-bottom:4px dashed #f0f;padding-bottom:8px}\

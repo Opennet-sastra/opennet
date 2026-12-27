@@ -1,4 +1,5 @@
-//! The friend limit: at most [`FRIEND_LIMIT`] friends, server friends and
+//! The friend limit: at most [`FREE_LIMIT`] friends (more for supporters, see
+//! `support.rs`), server friends and
 //! timetable-only friends together. People who already have more keep them
 //! all; only adding a new one is blocked. The servers enforce the same number
 //! (`friend_limit()` in the `friend_limit` migration, `MAX_FRIENDS` in the dev
@@ -9,13 +10,23 @@ use super::remote::RemoteFriend;
 use super::state::merge;
 
 /// How many friends one person can have until they help keep opennet going.
-pub const FRIEND_LIMIT: usize = 5;
+pub const FREE_LIMIT: usize = 5;
 
 /// The server's `hint` (Supabase) / `code` (dev worker) for a refused add.
 pub const LIMIT_HINT: &str = "friend_limit";
 
 /// Shown when an add is refused on the phone or by a server.
-pub const LIMIT_MESSAGE: &str = "You're at your 5-friend limit.";
+pub fn limit_message(cap: usize) -> String {
+    format!("You're at your {cap}-friend limit.")
+}
+
+/// Shown when the server refuses because the other person's list is full.
+pub const THEIR_LIMIT_MESSAGE: &str = "Their friend list is full.";
+
+/// The cap that applies now: the supporter's, as the server last said, else 5.
+pub fn cap() -> usize {
+    super::support::cap()
+}
 
 /// People counted against the limit: server friends plus timetable-only
 /// friends, once each. A phone friend is the same person as a server friend
@@ -25,17 +36,17 @@ pub fn count(remote: &[RemoteFriend], local: &[Friend]) -> usize {
 }
 
 /// True when no new friend can be added.
-pub fn reached(count: usize) -> bool {
-    count >= FRIEND_LIMIT
+pub fn reached(count: usize, cap: usize) -> bool {
+    count >= cap
 }
 
 /// The list's section title: "Friends (3/5)". Past the limit (friends added
 /// before it existed) it is just "Friends (7)": "7/5" would read as an error.
-pub fn section_title(count: usize) -> String {
-    if count > FRIEND_LIMIT {
+pub fn section_title(count: usize, cap: usize) -> String {
+    if count > cap {
         format!("Friends ({count})")
     } else {
-        format!("Friends ({count}/{FRIEND_LIMIT})")
+        format!("Friends ({count}/{cap})")
     }
 }
 
@@ -84,17 +95,32 @@ mod tests {
 
     #[test]
     fn limit_is_reached_at_five() {
-        assert!(!reached(0));
-        assert!(!reached(4));
-        assert!(reached(5));
-        assert!(reached(7));
+        assert!(!reached(0, 5));
+        assert!(!reached(4, 5));
+        assert!(reached(5, 5));
+        assert!(reached(7, 5));
+    }
+
+    #[test]
+    fn supporters_reach_it_at_ten() {
+        assert!(!reached(5, 10));
+        assert!(!reached(9, 10));
+        assert!(reached(10, 10));
+    }
+
+    #[test]
+    fn messages_name_the_cap() {
+        assert_eq!(limit_message(5), "You're at your 5-friend limit.");
+        assert_eq!(limit_message(10), "You're at your 10-friend limit.");
     }
 
     #[test]
     fn title_shows_the_limit_until_it_is_passed() {
-        assert_eq!(section_title(0), "Friends (0/5)");
-        assert_eq!(section_title(3), "Friends (3/5)");
-        assert_eq!(section_title(5), "Friends (5/5)");
-        assert_eq!(section_title(7), "Friends (7)");
+        assert_eq!(section_title(0, 5), "Friends (0/5)");
+        assert_eq!(section_title(3, 5), "Friends (3/5)");
+        assert_eq!(section_title(5, 5), "Friends (5/5)");
+        assert_eq!(section_title(7, 5), "Friends (7)");
+        assert_eq!(section_title(3, 10), "Friends (3/10)");
+        assert_eq!(section_title(10, 10), "Friends (10/10)");
     }
 }

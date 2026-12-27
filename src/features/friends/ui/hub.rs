@@ -56,7 +56,9 @@ enum Then {
 /// else the Supabase screen below.
 #[component]
 pub fn FriendsScreen() -> Element {
-    if crate::features::friends::cloud::active() {
+    if !crate::features::friends::switch::is_on() {
+        rsx! { super::off::FriendsOffScreen {} }
+    } else if crate::features::friends::cloud::active() {
         rsx! { super::cloud_hub::CloudFriendsScreen {} }
     } else {
         rsx! { SupabaseFriendsScreen {} }
@@ -116,7 +118,7 @@ fn SupabaseFriendsScreen() -> Element {
                         toast.show("That's your own QR. Scan your friend's.", Tone::Info);
                     }
                     Ok(q) if flow::blocked(store, &q.reg_no) => {
-                        toast.show(limit::LIMIT_MESSAGE, Tone::Warning);
+                        toast.show(limit::limit_message(limit::cap()), Tone::Warning);
                     }
                     Ok(q) => {
                         let added = flow::add_from_qr(account, store, q, mine).await;
@@ -172,7 +174,7 @@ fn SupabaseFriendsScreen() -> Element {
     let several = Identity::can_choose(&auth.accounts());
 
     let people = store.people();
-    let at_limit = limit::reached(people.len());
+    let at_limit = limit::reached(people.len(), limit::cap());
     let now = chrono::Utc::now().timestamp();
     let signed_in = account.signed_in();
     let sharing = account.profile().is_none_or(|p| p.sharing);
@@ -269,7 +271,7 @@ fn SupabaseFriendsScreen() -> Element {
                 }
 
                 if at_limit {
-                    LimitCard {}
+                    LimitCard { cap: limit::cap() }
                     WhoAmI {
                         on_change: move |()| open.set(Some(Open::Setup { then: Then::Nothing, choose: true })),
                     }

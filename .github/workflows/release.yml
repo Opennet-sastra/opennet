@@ -167,8 +167,8 @@ jobs:
       - name: Install Rust (from rust-toolchain.toml)
         run: rustup show active-toolchain || rustup toolchain install
 
-      # Dev "fast" profile: overrides Cargo.toml's release profile (fat LTO,
-      # one codegen unit) through cargo's environment variables.
+      # Dev "fast" profile: overrides Cargo.toml's release profile (thin
+      # LTO) through cargo's environment variables.
       - name: Fast compile profile (dev)
         if: needs.plan.outputs.fast == 'true'
         shell: bash
@@ -209,6 +209,7 @@ jobs:
           name: linux
           path: dist/*.deb
           if-no-files-found: error
+          compression-level: 0 # already compressed
 
   windows:
     name: Windows x86_64
@@ -227,8 +228,8 @@ jobs:
       - name: Install Rust (from rust-toolchain.toml)
         run: rustup show active-toolchain; if ($LASTEXITCODE -ne 0) { rustup toolchain install }
 
-      # Dev "fast" profile: overrides Cargo.toml's release profile (fat LTO,
-      # one codegen unit) through cargo's environment variables.
+      # Dev "fast" profile: overrides Cargo.toml's release profile (thin
+      # LTO) through cargo's environment variables.
       - name: Fast compile profile (dev)
         if: needs.plan.outputs.fast == 'true'
         shell: bash
@@ -270,6 +271,7 @@ jobs:
           name: windows
           path: dist/*.exe
           if-no-files-found: error
+          compression-level: 0 # already compressed
 
   android:
     name: Android arm64
@@ -300,8 +302,8 @@ jobs:
           rustup show active-toolchain || rustup toolchain install
           rustup target add aarch64-linux-android
 
-      # Dev "fast" profile: overrides Cargo.toml's release profile (fat LTO,
-      # one codegen unit) through cargo's environment variables.
+      # Dev "fast" profile: overrides Cargo.toml's release profile (thin
+      # LTO) through cargo's environment variables.
       - name: Fast compile profile (dev)
         if: needs.plan.outputs.fast == 'true'
         shell: bash
@@ -399,6 +401,7 @@ jobs:
           name: android
           path: dist/*.apk
           if-no-files-found: error
+          compression-level: 0 # already compressed
 
   publish:
     name: Publish GitHub Release

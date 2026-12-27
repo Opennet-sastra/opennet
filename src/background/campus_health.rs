@@ -104,6 +104,20 @@ pub struct Report {
     pub checks: Vec<Check>,
 }
 
+impl Report {
+    /// Anything worse than a note: a warning or a failure.
+    pub fn needs_attention(&self) -> bool {
+        self.problems().next().is_some()
+    }
+
+    /// The checks that are not OK (what the settings page lists).
+    pub fn problems(&self) -> impl Iterator<Item = &Check> {
+        self.checks
+            .iter()
+            .filter(|c| matches!(c.level, Level::Warn | Level::Fail))
+    }
+}
+
 fn check(title: &str, detail: impl Into<String>, level: Level, action: Option<Action>) -> Check {
     Check {
         title: title.into(),
@@ -217,7 +231,7 @@ fn phone_checks(s: &AndroidStatus) -> Vec<Check> {
     } else {
         check(
             "Battery",
-            "Optimised: Android may delay campus updates. Set opennet to Unrestricted for the most reliable sharing.",
+            "Android may delay updates. Set to Unrestricted.",
             Warn,
             Some(Action::BatterySettings),
         )

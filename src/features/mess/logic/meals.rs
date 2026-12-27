@@ -153,6 +153,12 @@ pub fn format_window(window: &MealWindow) -> String {
     }
 }
 
+/// "4:30 PM": when the meal starts.
+pub fn format_start(window: &MealWindow) -> String {
+    let (start, pm) = h12(window.start);
+    format!("{start} {}", if pm { "PM" } else { "AM" })
+}
+
 /// "45 min", "1 h", "1 h 05 min".
 pub fn format_minutes(minutes: u16) -> String {
     match (minutes / 60, minutes % 60) {
@@ -247,6 +253,8 @@ mod tests {
         let t = default_timings();
         assert_eq!(format_window(&t.regular[0]), "7:00 \u{2013} 8:45 AM");
         assert_eq!(format_window(&t.regular[1]), "11:45 AM \u{2013} 2:00 PM");
+        assert_eq!(format_start(&t.regular[0]), "7:00 AM");
+        assert_eq!(format_start(&t.regular[1]), "11:45 AM");
         assert_eq!(format_minutes(5), "5 min");
         assert_eq!(format_minutes(60), "1 h");
         assert_eq!(format_minutes(65), "1 h 05 min");

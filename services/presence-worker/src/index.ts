@@ -31,6 +31,7 @@ import { DailyLimit } from "./daily";
 import { QUIET_ROUTES, isQuiet } from "./quiet";
 import { valid } from "./spot";
 import * as store from "./store";
+import { isActive, limitsFor, type SupporterDoc } from "./supporters";
 import type { Collections } from "./store";
 
 export interface Env {
@@ -41,11 +42,15 @@ export interface Env {
   SUPABASE_JWT_SECRET?: string;
   /** Calls per student per UTC day (default 100). */
   DAILY_LIMIT?: string;
+  /** Calls per supporter per UTC day (default 150). */
+  SUPPORTER_DAILY_LIMIT?: string;
   /** Quiet hours in IST, "21-7"; "off" turns them off (src/quiet.ts). */
   QUIET_HOURS?: string;
 }
 
 const DEFAULT_DAILY_LIMIT = 100;
+/** How long a supporter lookup is remembered (minutes to take effect after marking). */
+const SUPPORTER_TTL_MS = 10 * 60 * 1000;
 /** Calls that work even past the daily limit: sign-out and account deletion. */
 const ALWAYS = new Set(["DELETE /me", "DELETE /me/account"]);
 
@@ -95,11 +100,22 @@ export default {
   },
 } satisfies ExportedHandler<Env>;
 
+interface CachedSupporter {
+  doc: SupporterDoc | null;
+  exp: number;
+}
+
 interface Window {
   start: number;
   read: number;
   write: number;
   ask: number;
+}
+
+/** What the app sees of a supporter: null when none or expired. */
+function supporterView(doc: SupporterDoc | null) {
+  if (!doc || !isActive(doc, new Date())) return null;
+  return { tier: doc.tier, until: doc.until ? doc.until.toISOString() : null };
 }
 
 async function etagged(request: Request, body: unknown): Promise<Response> {
@@ -119,6 +135,7 @@ export class Presence extends DurableObject<Env> {
   private ready?: Promise<Collections>;
   private limits = new Map<string, Window>();
   private daily?: DailyLimit;
+  private supporters = new Map<string, CachedSupporter>();
 
   private dailyLimit(): DailyLimit {
     if (!this.daily) {
@@ -126,6 +143,34 @@ export class Presence extends DurableObject<Env> {
       this.daily = new DailyLimit(this.ctx.storage, Number.isFinite(n) && n > 0 ? n : DEFAULT_DAILY_LIMIT);
     }
     return this.daily;
+  }
+
+  /**
+   * The supporter document for a reg no (or null), remembered for 10 minutes
+   * so the daily check doesn't read MongoDB on every call. If MongoDB can't
+   * be reached the person gets normal limits and nothing is cached.
+   */
+  private async supporter(reg: string, now = Date.now()): Promise<SupporterDoc | null> {
+    const hit = this.supporters.get(reg);
+    if (hit && hit.exp > now) return hit.doc;
+    try {
+      const c = await this.db();
+      const doc = await c.supporters.findOne({ _id: reg });
+      if (this.supporters.size > 50_000) {
+        for (const [k, v] of this.supporters) if (v.exp <= now) this.supporters.delete(k);
+        if (this.supporters.size > 50_000) this.supporters.clear();
+      }
+      this.supporters.set(reg, { doc, exp: now + SUPPORTER_TTL_MS });
+      return doc;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Friend cap and daily limit for a reg no, right now. */
+  private async limitsOf(reg: string) {
+    const doc = await this.supporter(reg);
+    return { doc, limits: limitsFor(doc, new Date(), this.env) };
   }
 
   /** Saves the daily counters (scheduled by DailyLimit.take). */
@@ -177,7 +222,10 @@ export class Presence extends DurableObject<Env> {
     const target = parts.find((p) => REG_RE.test(p)) ?? "";
     const kind: Kind =
       request.method === "GET" ? "read" : route === "POST /requests" ? "ask" : "write";
-    const day = await this.dailyLimit().take(reg, ALWAYS.has(route));
+    const always = ALWAYS.has(route);
+    // Sign-out and deletion are never refused, so they skip the lookup.
+    const { daily } = always ? { daily: undefined } : (await this.limitsOf(reg)).limits;
+    const day = await this.dailyLimit().take(reg, always, daily);
     if (!day.ok) {
       return json(
         { error: "today's requests are used up", code: "daily_limit" },
@@ -215,7 +263,7 @@ export class Presence extends DurableObject<Env> {
           await store.deleteAccount(c, id);
           return done();
         case "GET /roster":
-          return await etagged(request, await store.roster(c, id));
+          return await etagged(request, await this.rosterOf(c, me));
         case "GET /friends":
           return await etagged(request, await store.friendSpots(c, id));
         case "POST /requests":
@@ -243,6 +291,16 @@ export class Presence extends DurableObject<Env> {
     }
   }
 
+  /** The roster plus my limits and supporter tier. */
+  private async rosterOf(c: Collections, me: store.Me) {
+    const [r, { doc, limits }] = await Promise.all([store.roster(c, me.id), this.limitsOf(me.reg)]);
+    return {
+      ...r,
+      limits,
+      supporter: supporterView(doc),
+    };
+  }
+
   private async body(request: Request): Promise<Record<string, unknown> | null> {
     const text = await request.text();
     if (text.length > MAX_BODY) return null;
@@ -264,7 +322,15 @@ export class Presence extends DurableObject<Env> {
       return error(400, "bad_request", "key must be 32 bytes, base64url");
     }
     const u = await store.upsertMe(c, me, key as string | undefined);
-    return json({ reg: u.r, name: u.n, avatar: u.a ?? null, sharing: u.g !== true });
+    const { doc, limits } = await this.limitsOf(me.reg);
+    return json({
+      reg: u.r,
+      name: u.n,
+      avatar: u.a ?? null,
+      sharing: u.g !== true,
+      limits,
+      supporter: supporterView(doc),
+    });
   }
 
   private async putSharing(c: Collections, me: store.Me, request: Request): Promise<Response> {
@@ -316,7 +382,7 @@ export class Presence extends DurableObject<Env> {
     const out = (status: string) => json({ status, reg: them.r, name: them.n });
     if (link?.f) return out("friends");
     if (link && store.uuidString(link.by) === me.id) return out("requested");
-    if (link) return (await this.befriend(c, me, theirId, link._id)) ?? out("friends");
+    if (link) return (await this.befriend(c, me, theirId, them.r, link._id)) ?? out("friends");
     const open = await c.links.countDocuments({ u: new UUID(me.id), f: false, by: new UUID(me.id) });
     if (open >= store.MAX_OUTGOING) return error(429, "too_many_requests", "too many open requests");
     try {
@@ -332,7 +398,7 @@ export class Presence extends DurableObject<Env> {
     } catch (e) {
       // They asked me at the same moment: accept theirs.
       if (e instanceof MongoServerError && e.code === 11000) {
-        return (await this.befriend(c, me, theirId, p.id)) ?? out("friends");
+        return (await this.befriend(c, me, theirId, them.r, p.id)) ?? out("friends");
       }
       throw e;
     }
@@ -340,13 +406,26 @@ export class Presence extends DurableObject<Env> {
   }
 
   /** Turns a request into a friendship. A Response only when refused. */
-  private async befriend(c: Collections, me: store.Me, theirId: string, linkId: string): Promise<Response | undefined> {
-    const [mine, theirs] = await Promise.all([
+  private async befriend(
+    c: Collections,
+    me: store.Me,
+    theirId: string,
+    theirReg: string,
+    linkId: string,
+  ): Promise<Response | undefined> {
+    // Each side is held to its own cap (supporters have more).
+    const [mine, theirs, myCap, theirCap] = await Promise.all([
       c.links.countDocuments({ u: new UUID(me.id), f: true }),
       c.links.countDocuments({ u: new UUID(theirId), f: true }),
+      this.limitsOf(me.reg).then((x) => x.limits.friends),
+      this.limitsOf(theirReg).then((x) => x.limits.friends),
     ]);
-    if (mine >= store.MAX_FRIENDS || theirs >= store.MAX_FRIENDS) {
-      return error(409, "friend_limit", "at most 5 friends");
+    if (mine >= myCap || theirs >= theirCap) {
+      // `limit` is the caller's cap; `by` says whose list is full.
+      return json(
+        { error: `at most ${myCap} friends`, code: "friend_limit", limit: myCap, by: mine >= myCap ? "me" : "them" },
+        409,
+      );
     }
     await c.links.updateOne({ _id: linkId, f: false }, { $set: { f: true, zl: true, zh: true, t: new Date() } });
     await Promise.all([store.refreshViewers(c, me.id), store.refreshViewers(c, theirId)]);
@@ -358,7 +437,7 @@ export class Presence extends DurableObject<Env> {
     const { them, theirId, link } = o;
     if (link?.f) return json({ status: "friends", reg: them.r, name: them.n });
     if (!link || store.uuidString(link.by) === me.id) return error(404, "no_request", "no request from them");
-    return (await this.befriend(c, me, theirId, link._id)) ?? json({ status: "friends", reg: them.r, name: them.n });
+    return (await this.befriend(c, me, theirId, them.r, link._id)) ?? json({ status: "friends", reg: them.r, name: them.n });
   }
 
   private async dropRequest(c: Collections, me: store.Me, reg: string): Promise<Response> {

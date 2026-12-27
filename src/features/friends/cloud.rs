@@ -30,6 +30,7 @@ use super::model::Friend;
 use super::remote::RemoteFriend;
 use super::service::{fetch_timetable, FetchError};
 use super::state::FriendsStore;
+use super::support::{self, Limits, Supporter};
 use crate::core::supabase::http;
 use crate::features::account::state::AccountState;
 use crate::features::campus_map::presence::{self, PresenceError};
@@ -75,6 +76,11 @@ pub struct CloudMe {
     pub avatar: Option<String>,
     /// False = ghost mode.
     pub sharing: bool,
+    /// Missing on older servers: 5 friends.
+    #[serde(default)]
+    pub limits: Option<Limits>,
+    #[serde(default)]
+    pub supporter: Option<Supporter>,
 }
 
 /// Someone in a request.
@@ -108,6 +114,10 @@ struct Roster {
     friends: Vec<RosterFriend>,
     incoming: Vec<Requester>,
     outgoing: Vec<Requester>,
+    #[serde(default)]
+    limits: Option<Limits>,
+    #[serde(default)]
+    supporter: Option<Supporter>,
 }
 
 /// What the Friends screen shows from the service.
@@ -154,6 +164,7 @@ pub fn clear() {
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
     *CLOUD.write() = CloudState::default();
+    support::reset();
 }
 
 /// The next roster read goes to the service.
@@ -175,6 +186,21 @@ struct ErrorBody {
     code: String,
     #[serde(default)]
     error: String,
+    /// `friend_limit`: the caller's cap.
+    #[serde(default)]
+    limit: Option<usize>,
+    /// `friend_limit`: whose list is full, `me` or `them`.
+    #[serde(default)]
+    by: Option<String>,
+}
+
+/// The words for a refused add: mine is full (with my cap), or theirs is.
+fn friend_limit_message(by: Option<&str>, limit: Option<usize>) -> String {
+    if by == Some("them") {
+        super::limit::THEIR_LIMIT_MESSAGE.to_owned()
+    } else {
+        super::limit::limit_message(limit.unwrap_or(super::limit::FREE_LIMIT))
+    }
 }
 
 /// The service's refusal, worded for the student.
@@ -185,6 +211,8 @@ fn refusal(status: reqwest::StatusCode, body: &str) -> PresenceError {
     let e: ErrorBody = serde_json::from_str(body).unwrap_or(ErrorBody {
         code: String::new(),
         error: format!("status {status}"),
+        limit: None,
+        by: None,
     });
     let message = match e.code.as_str() {
         "students_only" => STUDENTS_ONLY.to_owned(),
@@ -197,7 +225,7 @@ fn refusal(status: reqwest::StatusCode, body: &str) -> PresenceError {
         "too_many_requests" => {
             "You have 50 open requests. Wait for some to be accepted.".to_owned()
         }
-        "friend_limit" => super::limit::LIMIT_MESSAGE.to_owned(),
+        "friend_limit" => friend_limit_message(e.by.as_deref(), e.limit),
         "no_request" => "That request was cancelled.".to_owned(),
         "not_friends" => "You aren't friends any more.".to_owned(),
         "slow_down" => "Too many changes at once. Try again in a few minutes.".to_owned(),
@@ -230,6 +258,7 @@ async fn call(
     body: Option<serde_json::Value>,
     etag: Option<&str>,
 ) -> Result<(Option<String>, Option<String>), PresenceError> {
+    presence::check_enabled()?;
     let base = base().ok_or(PresenceError::NotConfigured)?;
     // Sign-out and account deletion go through even past the daily limit.
     let always = method == reqwest::Method::DELETE && path.starts_with("/me");
@@ -306,6 +335,7 @@ pub async fn register(
     };
     let (text, _) = call(account, reqwest::Method::POST, "/me", Some(body), None).await?;
     let me: CloudMe = parse(text.as_deref())?;
+    support::apply(me.limits, me.supporter.clone());
     CLOUD.write().me = Some(me.clone());
     Ok(me)
 }
@@ -333,6 +363,7 @@ async fn roster(account: AccountState, fresh: bool) -> Result<Roster, PresenceEr
         (text, _) => parse(text.as_deref())?,
     };
     let tag = tag.or(etag).unwrap_or_default();
+    support::apply(r.limits, r.supporter.clone());
     with_cache(&user, |c| c.roster = Some((Instant::now(), tag, r.clone())));
     Ok(r)
 }
@@ -641,6 +672,25 @@ mod tests {
             refusal(reqwest::StatusCode::BAD_GATEWAY, "<html>"),
             PresenceError::Server(_)
         ));
+    }
+
+    #[test]
+    fn full_lists_are_worded_for_whose_it_is() {
+        let e = refusal(
+            reqwest::StatusCode::CONFLICT,
+            r#"{"error":"at most 10 friends","code":"friend_limit","limit":10,"by":"me"}"#,
+        );
+        assert_eq!(e.message(), "You're at your 10-friend limit.");
+        let e = refusal(
+            reqwest::StatusCode::CONFLICT,
+            r#"{"error":"at most 5 friends","code":"friend_limit","limit":5,"by":"them"}"#,
+        );
+        assert_eq!(e.message(), "Their friend list is full.");
+        let e = refusal(
+            reqwest::StatusCode::CONFLICT,
+            r#"{"error":"at most 5 friends","code":"friend_limit"}"#,
+        );
+        assert_eq!(e.message(), "You're at your 5-friend limit.");
     }
 
     #[test]

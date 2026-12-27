@@ -18,6 +18,8 @@
     "PRESENCE_DB": "opennet",
     // Calls per student (Google account) per UTC day; resets 05:30 IST.
     "DAILY_LIMIT": "100",
+    // Same, for supporters (scripts/supporter.mjs).
+    "SUPPORTER_DAILY_LIMIT": "150",
     // Friends' places off at night, IST hours FROM-TO; "off" to turn off.
     "QUIET_HOURS": "21-7"
   },

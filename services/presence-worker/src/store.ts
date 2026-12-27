@@ -15,10 +15,13 @@
 
 import { MongoClient, MongoServerError, UUID, type Collection, type Db } from "mongodb";
 
+import type { SupporterDoc } from "./supporters";
+
 /** A spot is shown for this long after its last write. */
 export const FRESH_S = 30 * 60;
 /** Open requests one student may have sent at once. */
 export const MAX_OUTGOING = 50;
+/** Default friend cap; supporters get more (supporters.ts `limitsFor`). */
 export const MAX_FRIENDS = 5;
 
 export interface UserDoc {
@@ -59,6 +62,8 @@ export interface Collections {
   users: Collection<UserDoc>;
   links: Collection<LinkDoc>;
   presence: Collection<PresenceDoc>;
+  /** Paid supporters by reg no; written only by scripts/supporter.mjs. */
+  supporters: Collection<SupporterDoc>;
 }
 
 export async function open(uri: string, db: string): Promise<{ client: MongoClient; c: Collections }> {
@@ -74,6 +79,7 @@ export async function open(uri: string, db: string): Promise<{ client: MongoClie
     users: d.collection<UserDoc>("users"),
     links: d.collection<LinkDoc>("links"),
     presence: d.collection<PresenceDoc>("presence"),
+    supporters: d.collection<SupporterDoc>("supporters"),
   };
   await Promise.all([
     c.presence.createIndexes([{ key: { t: 1 }, expireAfterSeconds: FRESH_S }, { key: { v: 1 } }]),
@@ -284,6 +290,10 @@ export interface RosterFriend extends RosterPerson {
 }
 
 export interface Roster {
+  /** My friend cap and daily request limit (supporters get more). */
+  limits?: { friends: number; daily: number };
+  /** My supporter tier, or null. */
+  supporter?: { tier: string; until: string | null } | null;
   friends: RosterFriend[];
   incoming: RosterPerson[];
   outgoing: RosterPerson[];

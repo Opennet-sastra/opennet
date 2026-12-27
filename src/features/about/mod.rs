@@ -84,6 +84,10 @@ const NEXT: &str = "Each new version brings the fixes and ideas students report.
 /// itself shows no credit button).
 const MAP_CREDITS: &str = "Map data © OpenStreetMap contributors (ODbL). Buildings: Overture Maps Foundation (ODbL), incl. Google Open Buildings and Microsoft Building Footprints. Trees: contains modified Copernicus Sentinel data.";
 
+/// Credit for the pictures in `assets/effects` (CC BY asks for the author, the
+/// source, the licence and that the work was changed).
+const ART_CREDITS: &str = "Theme props are pictures rendered from 3D models, some recoloured, under CC BY 4.0 (creativecommons.org/licenses/by/4.0). Vanguard shield by air3ddd (sketchfab.com/models/738ca5b66f4c4583b10a4fc6340a6bbc); Stormforge hammer by Boooooop (sketchfab.com/models/847befafabc04998a93e4326c2eb5d94); Stormforge axe by Fred Drabble (sketchfab.com/models/fc7044fece3e4cfdbf31994faebc58e0); Night Claw helmet by atomicwest (sketchfab.com/models/cdee4107d59542268641b2949efc5dc3); Night Claw necklace by vmrebenok (sketchfab.com/models/431f2aecb1eb4e62a338e54d04e2bca8); Trickster horned helmet by Edgar Vázquez (sketchfab.com/models/bb6315c3500d4ffc84b68151b015621e); Trickster scepter by hugocantito (sketchfab.com/models/cd1e287240584e15a421a2d6430d1770); Trickster dagger by thanhtu03 (sketchfab.com/models/16b04d5e5d994cdb985c4188cc1e09dc); Trickster cube by Akshat (sketchfab.com/models/43c205c3ea964d96b0e40319c2db5a14); Feral cowl by MrReMi (sketchfab.com/models/83673dbadf94446484d34b41164c1256); Red Vault vault door by tasha.kosaykina (sketchfab.com/models/627c684249a848f99f84b6941caddc49); Red Vault gold bars by Atilla Kutluay Erdoğay (sketchfab.com/models/69094ae510f94c8d8eff104738c43e5c); Merc katana by Anthony Yanez (sketchfab.com/models/264b8f0ec0104bf3aae6c7a624280f40); Chaos spell book by Sirolalo (sketchfab.com/models/bbdf413cfc144fc79f1ea868166404ab).";
+
 const HELP: &str = "Found a bug or have an idea? More → Report a problem. The code is open too: build it yourself and send a pull request on GitHub.";
 
 /// Two taps on the version this close together (ms) count as a double tap.
@@ -224,6 +228,7 @@ pub fn AboutScreen() -> Element {
                     }
                 }
                 Text { variant: TextVariant::Caption, muted: true, "{MAP_CREDITS}" }
+                Text { variant: TextVariant::Caption, muted: true, "{ART_CREDITS}" }
             }
         }
     }

@@ -4,11 +4,12 @@ use std::fmt::Write as _;
 
 use super::metrics::metric_vars;
 use super::palette::{self, Palette, Scheme, ThemeEntry, DEFAULT_DARK};
+use super::pictures;
 use super::tokens::{Elevation, FontSize, Radius, Space};
 
 /// Tint alpha for tinted backgrounds (Badge, Banner, active tab pill).
-const TINT_DARK: f32 = 0.15;
-const TINT_LIGHT: f32 = 0.12;
+pub(super) const TINT_DARK: f32 = 0.15;
+pub(super) const TINT_LIGHT: f32 = 0.12;
 
 /// Renders one palette as `--c-bg: ..; --c-surface: ..;` declarations.
 pub fn palette_vars(p: &Palette) -> String {
@@ -54,7 +55,7 @@ fn palette_block(p: &Palette, tint: f32) -> String {
 }
 
 /// `#rrggbb` → `rgba(r, g, b, alpha)`; `None` for any other notation.
-fn tint_of(hex: &str, alpha: f32) -> Option<String> {
+pub(super) fn tint_of(hex: &str, alpha: f32) -> Option<String> {
     let h = hex.strip_prefix('#').filter(|h| h.len() == 6)?;
     let channel = |i: usize| u8::from_str_radix(&h[i..i + 2], 16).ok();
     Some(format!(
@@ -100,9 +101,11 @@ fn theme_block(entry: &ThemeEntry) -> String {
         Scheme::Light => (TINT_LIGHT, shadow_vars(true), "light"),
     };
     format!(
-        "{}{shadows}{}color-scheme:{scheme};",
+        "{}{shadows}{}{}{}color-scheme:{scheme};",
         palette_block(&entry.palette(), tint),
-        entry.font.vars()
+        entry.font.vars(),
+        entry.effect.vars(entry.scheme),
+        pictures::vars(entry, pictures::has_picture(entry.id))
     )
 }
 

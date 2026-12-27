@@ -2,11 +2,13 @@
 //
 // - Campus map: embed the real `assets/map/campus.geojson` (private data,
 //   fetched by `tools/fetch-map.sh`) or, without it, the small public sample.
+// - Theme pictures: embed whatever `assets/themes/*.webp` there is.
 // - Windows: copy WebView2Loader.dll next to the app binary.
 //
 // The captcha solver needs nothing here: sastrakit runs its model on `tract`,
 // compiled into the binary, so no native ML library is packaged.
 
+use std::fmt::Write as _;
 use std::{
     env, fs,
     path::{Path, PathBuf},
@@ -15,6 +17,7 @@ use std::{
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
     campus_map();
+    theme_pictures();
     if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
         copy_webview2_loader();
     }
@@ -89,6 +92,49 @@ fn find_webview2_dll(build_dir: &Path) -> Option<PathBuf> {
         }
     }
     None
+}
+
+// ── Theme pictures ───────────────────────────────────────────────────────────
+//
+// `assets/themes/<theme id>.webp` becomes that theme's background, and
+// `assets/themes/faces/<theme id>.webp` its swatch on the Themes screen. None
+// are needed to build. See assets/themes/README.md.
+
+fn theme_pictures() {
+    let mut code = String::new();
+    embed_pictures(&mut code, "PICTURES", "assets/themes", 400);
+    embed_pictures(&mut code, "FACES", "assets/themes/faces", 16);
+    let out = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR")).join("theme_pictures.rs");
+    fs::write(out, code).expect("write theme_pictures.rs");
+}
+
+/// Adds `const <name>`: theme id and bytes of every WebP directly in `dir`.
+fn embed_pictures(code: &mut String, name: &str, dir: &str, max_kb: u64) {
+    println!("cargo:rerun-if-changed={dir}");
+    let mut files: Vec<PathBuf> = fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|entry| entry.path())
+        .collect();
+    files.retain(|p| p.extension().is_some_and(|e| e == "webp"));
+    files.sort();
+    let _ = writeln!(code, "const {name}: &[(&str, &[u8])] = &[");
+    for file in files {
+        println!("cargo:rerun-if-changed={}", file.display());
+        let size = fs::metadata(&file).expect("theme picture").len();
+        assert!(
+            size <= max_kb * 1024,
+            "{} is {} KB; pictures in {dir} may be {max_kb} KB at most",
+            file.display(),
+            size / 1024
+        );
+        let id = file.file_stem().expect("file name").to_string_lossy();
+        let path = file.canonicalize().expect("theme picture path");
+        let path = path.to_string_lossy();
+        let _ = writeln!(code, "    ({id:?}, include_bytes!({path:?})),");
+    }
+    code.push_str("];\n");
 }
 
 // ── Campus map ───────────────────────────────────────────────────────────────

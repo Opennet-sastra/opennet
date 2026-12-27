@@ -209,7 +209,8 @@ areas (textured by `class`; tree canopy has a crown texture and a soft shadow)
 → walkway glow → roads and paths (casing + fill at **real widths in metres**,
 `ROAD_M`: major 12 m, minor 6 m, track 4 m, path 2.5 m) → foot bridge →
 individual trees (from zoom 16.5) → buildings (`fill-extrusion`, coloured by
-`class`) → highlight → accuracy circle → position dot → POI dots → road names
+`class`; open canopies, compound walls, posts and the flag mast are the
+`open-roofs` and `structures` extrusions) → highlight → accuracy circle → position dot → POI dots → road names
 → labels.
 
 Three sources are derived in `map.js` from `campus.geojson` at start-up:
@@ -223,6 +224,24 @@ goalposts. Outside the mapped land, field plots, bund trees and the highway's
 continuation are generated (`surroundings`), as are court lines (`pitchMarks`):
 they are decoration, not surveyed places. Building outlines and heights always
 come from the map data.
+
+**Structures drawn from the survey.** These map-data properties are read by
+the renderer (`structures()` in `map.js` builds thin prisms that MapLibre
+extrudes and three.js draws as the same boxes, so both agree):
+
+| Property | On | Effect |
+|---|---|---|
+| `compound_wall: true` | an area (Vinaya Hostels) or the campus outline | A 2.3 m plaster wall, 0.28 m thick, with a darker coping, along the outline. Left open for ~6 m at every `gate` pin within 8 m of the line, where a road crosses it (road width + 1 m, at least 6 m), and wherever a building stands in its line. |
+| `open: true` + `height` | a building | An open canopy: a 0.35 m metal-sheet roof (the `roof` material, e.g. `GREYBLUE`) with its top at `height`, thin posts at the corners and every ~7 m along the edges, and a grid of interior posts every ~7 m (at least 2.5 m from an edge) under wide roofs. The feature stays a named building, so it is still a zone and searchable; its tap target is the roof (layers `open-roofs`, `open-floor`). |
+| `wall: "sheet"` | a building | Iron-sheet walls: vertical corrugated blue (`ACCENT.sheetWall`, a little lighter than the `BLUE` roof) instead of plaster with windows; no parapet. |
+| `kind: "poi"`, `class: "mast"`, `height` | a point | A flag pole of that height with a tricolour (4.5 x 3 m) at the top, drawn in the "structures" layer. Not a zone; its name is a label and a search pin. |
+| `sport: "kabaddi"` | a `pitch` area | Clay-coloured court (`ACCENT.kabaddi`) with a 13 x 10 m court's lines (end, midline, baulk and bonus lines); size the area to ~14.5 x 11.5 m so the lines fit. |
+| `wall: "sheet-green"` + `roof: "GREEN"` | a building | Green corrugated metal walls and roof (Green Bunnies); otherwise like `wall: "sheet"`. |
+| `wall: "sheet-dullblue"` + `roof: "DULLBLUE"` | a building | Muted greyish-blue sheet walls and roof (Vinayaga Canteen); otherwise like `wall: "sheet"`. |
+| `kind: "poi"`, `class: "umbrella"` | a point (unnamed) | A patio umbrella: a pole, a small round table and a two-tier blue octagonal canopy (`size`, default 2.5 m). One point per umbrella; unnamed POIs have no label or pin. |
+| `kind: "poi"`, `class: "tank"` | a point (unnamed) | A round black water tank (`size` diameter 1.2 m, `height` 1.3 m). |
+| `kind: "poi"`, `class: "bench"`, `heading` | a point (unnamed) | A park bench; `heading` is the way it faces, degrees clockwise from north. |
+| `kind: "poi"`, `class: "sign"`, `text`, `width`, `height`, `heading` | a point | A plinth and a navy panel (`width` x `height` m, 6 x 1.8 default) with the `text` in raised white block letters (S A T R N E O I U V only; add glyphs to `GLYPH` in `structures()`) on the face looking `heading`. |
 
 Textures are tiny canvases drawn in `map.js` (`PATTERNS`) and handed to
 MapLibre on its `styleimagemissing` event, so there are no image files to ship.

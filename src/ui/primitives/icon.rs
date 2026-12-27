@@ -52,6 +52,7 @@ pub enum IconName {
     Mail,
     Utensils,
     Cup,
+    Heart,
 }
 
 /// Full circle of radius `r` at (cx, cy) as a path fragment.
@@ -124,6 +125,7 @@ impl IconName {
             Self::Mail => "M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM22 6l-10 7L2 6",
             Self::Utensils => "M3 2v7a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6a2 2 0 0 0 2 2h3zM21 15v7",
             Self::Cup => "M6 2v2M10 2v2M14 2v2M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4zM17 8h1a4 4 0 0 1 0 8h-1",
+            Self::Heart => "M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z",
             Self::Shrink => "M8 3v3a2 2 0 0 1-2 2H3M21 8h-3a2 2 0 0 1-2-2V3M3 16h3a2 2 0 0 1 2 2v3M16 21v-3a2 2 0 0 1 2-2h3",
         }
     }

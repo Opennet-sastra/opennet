@@ -96,8 +96,16 @@ pub fn CampusMap() -> Element {
     }
 }
 
-/// One More-menu entry: title, icon, destination.
+/// One More-menu entry: title, icon, destination, and an optional hint.
 type Link = (&'static str, IconName, Route);
+
+/// The hint under a More row (only "Support opennet" has one).
+fn hint(title: &str) -> Option<&'static str> {
+    (title == SUPPORT_ROW).then_some("Help keep opennet free")
+}
+
+/// The title of the More row that opens the Fundraiser.
+const SUPPORT_ROW: &str = "Support opennet";
 
 #[component]
 fn LinkGroup(title: String, links: Vec<Link>) -> Element {
@@ -108,6 +116,7 @@ fn LinkGroup(title: String, links: Vec<Link>) -> Element {
                     ListRow {
                         key: "{t}",
                         title: t,
+                        subtitle: hint(t).map(str::to_owned),
                         leading: icon,
                         plain: true,
                         onclick: move |_| { navigator().push(route.clone()); },
@@ -161,6 +170,7 @@ fn more_groups(day_scholar: bool) -> [(&'static str, Vec<Link>); 3] {
     let mut app = vec![
         ("Themes", IconName::Sun, Route::Themes {}),
         ("Notifications", IconName::Alert, Route::Notifications {}),
+        (SUPPORT_ROW, IconName::Heart, Route::Fundraiser {}),
         ("Report a problem", IconName::Message, Route::Feedback {}),
         ("About opennet", IconName::Info, Route::About {}),
     ];
@@ -185,6 +195,7 @@ fn LinkRow(link: Link) -> Element {
     rsx! {
         ListRow {
             title,
+            subtitle: hint(title).map(str::to_owned),
             leading: icon,
             plain: true,
             onclick: move |_| { navigator().push(route.clone()); },
@@ -413,7 +424,7 @@ mod tests {
     fn more_menu_has_every_link_with_its_own_icon() {
         let all: Vec<Link> = more_groups(false).into_iter().flat_map(|g| g.1).collect();
         let dev = usize::from(crate::core::channel::DEVELOPER_TOOLS);
-        assert_eq!(all.len(), 14 + dev);
+        assert_eq!(all.len(), 15 + dev);
         for (i, a) in all.iter().enumerate() {
             assert!(
                 all[i + 1..].iter().all(|b| a.1 != b.1 && a.2 != b.2),
@@ -422,7 +433,14 @@ mod tests {
             );
         }
         let day: Vec<Link> = more_groups(true).into_iter().flat_map(|g| g.1).collect();
-        assert_eq!(day.len(), 13 + dev);
+        assert_eq!(day.len(), 14 + dev);
         assert!(day.iter().all(|l| l.0 != "Hostel"));
+        for list in [&all, &day] {
+            assert!(
+                list.iter()
+                    .any(|l| l.0 == SUPPORT_ROW && l.2 == Route::Fundraiser {}),
+                "Support opennet opens the Fundraiser, in every build"
+            );
+        }
     }
 }

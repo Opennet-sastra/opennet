@@ -1,5 +1,5 @@
 //! How a meal looks in the week pop-up: its own icon and colour, the "now"
-//! badge, and dishes in two columns. The Home card shares the icons.
+//! badge, and dishes in two columns.
 
 use dioxus::prelude::*;
 
@@ -7,7 +7,7 @@ use crate::features::mess::logic::format_minutes;
 use crate::features::mess::model::{MealKind, MealPhase, MenuItem};
 use crate::ui::{Icon, IconName, Tone};
 
-pub fn icon(kind: MealKind) -> IconName {
+fn icon(kind: MealKind) -> IconName {
     match kind {
         MealKind::Breakfast => IconName::Sun,
         MealKind::Lunch => IconName::Utensils,

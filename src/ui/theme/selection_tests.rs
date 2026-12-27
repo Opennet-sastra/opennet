@@ -65,11 +65,12 @@ fn named_themes_have_readable_labels_on_cards_and_buttons() {
 }
 
 #[test]
-fn catalogue_has_fifteen_dark_and_seven_light_themes() {
+fn catalogue_counts() {
     let count = |scheme| CATALOG.iter().filter(|e| e.scheme == scheme).count();
-    assert_eq!(count(Scheme::Dark), 15);
-    assert_eq!(count(Scheme::Light), 7);
+    assert_eq!(count(Scheme::Dark), 35);
+    assert_eq!(count(Scheme::Light), 10);
     let in_category = |category| CATALOG.iter().filter(|e| e.category == category).count();
+    assert_eq!(in_category(Category::Special), 23);
     assert_eq!(in_category(Category::Signature), 3);
     assert_eq!(in_category(Category::Bold), 5);
     assert_eq!(in_category(Category::Calm), 4);

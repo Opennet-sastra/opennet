@@ -4,6 +4,7 @@ use super::super::state::SettingsState;
 use super::campus_check::CampusCheck;
 use crate::background::prefs::{self, BackgroundPrefs, RollCall};
 use crate::features::account::use_account;
+use crate::features::friends::switch;
 use crate::features::student_details::{model::StudentDetails, use_details};
 use crate::ui::layout::Route;
 use crate::ui::primitives::{Card, ListRow, Section, Switch};
@@ -22,7 +23,6 @@ pub fn NotificationsSection(state: SettingsState) -> Element {
         .get()
         .and_then(|d| RollCall::for_student(d.residence, d.gender));
     let mut bg = use_signal(prefs::load);
-    let mut checking = use_signal(|| false);
     let toast = state.toast;
     let mut update = move |change: &dyn Fn(&mut BackgroundPrefs)| {
         let mut next = *bg.peek();
@@ -33,6 +33,7 @@ pub fn NotificationsSection(state: SettingsState) -> Element {
             return;
         }
         bg.set(next);
+        switch::follow(next.friends_live);
         prefs::request_permissions(next);
         prefs::push_schedule(next, account.signed_in());
     };
@@ -95,41 +96,45 @@ pub fn NotificationsSection(state: SettingsState) -> Element {
         }
         Section { title: "Campus sharing",
             Card { padded: false,
-                if signed_in {
-                    ListRow {
-                        title: "Share my building on campus",
-                        subtitle: "Friends see your 30 m spot on campus, even with the app closed. A notification shows while you are there.",
-                        leading: IconName::Map,
-                        trailing: rsx! {
-                            Switch {
-                                checked: current.campus_presence,
-                                label: "Share my building on campus",
-                                onchange: move |v: bool| update(&|p| p.campus_presence = v),
-                            }
-                        },
-                    }
-                } else {
-                    ListRow {
-                        title: "Share my building on campus",
-                        subtitle: if current.campus_presence {
-                            "On, but paused. It starts again when you sign in with Google."
-                        } else {
-                            "Sign in with Google in Account first"
-                        },
-                        leading: IconName::Map,
-                        onclick: move |_| { navigator().push(Route::Account {}); },
-                    }
+                ListRow {
+                    title: "Friends and live map",
+                    subtitle: "Off: the app never contacts the map server. The campus map still works offline.",
+                    leading: IconName::Users,
+                    trailing: rsx! {
+                        Switch {
+                            checked: current.friends_live,
+                            label: "Friends and live map",
+                            onchange: move |v: bool| update(&|p| p.friends_live = v),
+                        }
+                    },
                 }
-                if current.campus_presence && signed_in {
-                    ListRow {
-                        title: "Check campus sharing",
-                        subtitle: "Permissions, location and the last share",
-                        leading: IconName::Check,
-                        value: if checking() { "Hide" } else { "Check" },
-                        chevron: false,
-                        onclick: move |_| checking.toggle(),
+                if current.friends_live {
+                    if signed_in {
+                        ListRow {
+                            title: "Share my building on campus",
+                            subtitle: "Friends see your 30 m spot, even with the app closed.",
+                            leading: IconName::Map,
+                            trailing: rsx! {
+                                Switch {
+                                    checked: current.campus_presence,
+                                    label: "Share my building on campus",
+                                    onchange: move |v: bool| update(&|p| p.campus_presence = v),
+                                }
+                            },
+                        }
+                    } else {
+                        ListRow {
+                            title: "Share my building on campus",
+                            subtitle: if current.campus_presence {
+                                "On, but paused. It starts again when you sign in with Google."
+                            } else {
+                                "Sign in with Google in Account first"
+                            },
+                            leading: IconName::Map,
+                            onclick: move |_| { navigator().push(Route::Account {}); },
+                        }
                     }
-                    if checking() {
+                    if current.campus_presence && signed_in {
                         CampusCheck {}
                     }
                 }

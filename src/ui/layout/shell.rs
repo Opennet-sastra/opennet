@@ -197,7 +197,7 @@ pub fn AppShell() -> Element {
     let mut asked_location = use_signal(|| false);
     use_effect(move || {
         if account.signed_in()
-            && crate::background::prefs::load().campus_presence
+            && crate::background::prefs::load().sharing_active()
             && !*asked_location.peek()
         {
             asked_location.set(true);

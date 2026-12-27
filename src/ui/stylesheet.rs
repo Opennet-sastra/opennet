@@ -14,14 +14,14 @@ use super::layout::{
 use super::patterns::data_table::{body as table_body, header as table_header, table};
 use super::patterns::{
     action_menu, chip_row, date_header, expandable_card, grouped_list, key_value_list, link_grid,
-    stat_grid, theme_mode_picker,
+    segmented, stat_grid,
 };
 use super::primitives::{
     avatar, badge, banner, button, card, chip, confirm_dialog, count_badge, empty_state, fab, grid,
     icon, list_row, progress_bar, progress_ring, section, section_header, segmented_bar, sheet,
     skeleton, spinner, stack, stat_tile, stepper, switch, tabs, text, text_field, toast,
 };
-use super::theme::{css::theme_css, fonts};
+use super::theme::{css::theme_css, effects, fonts, pictures};
 
 /// Base reset + native-app feel shared by every page: no tap highlight, no
 /// text selection on chrome, no overscroll bounce, inputs >= 16px to stop
@@ -41,7 +41,7 @@ img,svg{display:block}\
 ::-webkit-scrollbar{width:0;height:0}\
 *{scrollbar-width:none}\
 :focus{outline:none}\
-:focus-visible{outline:2px solid var(--c-primary);outline-offset:2px}\
+:focus-visible{outline:2px solid var(--c-accent);outline-offset:2px}\
 .ui-press{transition:transform 120ms ease,background-color 160ms ease}\
 .ui-press:active:not(:disabled):not(.ui-row){transform:scale(0.97)}\
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:1ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:1ms!important;transition-delay:0s!important}}";
@@ -92,7 +92,7 @@ const PARTS: &[&str] = &[
     table::CSS,
     table_header::CSS,
     table_body::CSS,
-    theme_mode_picker::CSS,
+    segmented::CSS,
     // layout
     shell::CSS,
     screen::CSS,
@@ -104,6 +104,9 @@ const PARTS: &[&str] = &[
     crash_screen::CSS,
     // motion last: its entrance rules wrap everything above
     super::motion::CSS,
+    // last: add to the header and cards above
+    effects::CSS,
+    pictures::CSS,
 ];
 
 static STYLESHEET: LazyLock<String> = LazyLock::new(|| {

@@ -31,7 +31,7 @@ pub fn AccountScreen() -> Element {
     }
 }
 
-/// Themes: live preview, theme rail, mode and typeface, then Apply.
+/// Themes: live preview, one row of category tabs, swatches, then Apply.
 #[component]
 pub fn ThemesScreen() -> Element {
     rsx! {

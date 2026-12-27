@@ -262,10 +262,10 @@ fn PlanResult(figure: PlanFigure, tone: Tone, text: String) -> Element {
     let accent = tone.var();
     let accent_text = tone.text_var();
     // Label colour on the filled pill: the primary fill has its own `on` role.
-    let on_accent = if tone == Tone::Primary {
-        "var(--c-on-primary)"
+    let (fill, on_fill) = if tone == Tone::Primary {
+        ("var(--c-primary)", "var(--c-on-primary)")
     } else {
-        "var(--c-bg)"
+        (accent, "var(--c-bg)")
     };
     let tint = format!("var(--c-{}-tint)", tone.class());
     // The sentence repeats the figure in Project mode; elsewhere it adds the "why".
@@ -291,7 +291,7 @@ fn PlanResult(figure: PlanFigure, tone: Tone, text: String) -> Element {
             }
             if let Some(delta) = figure.delta.clone() {
                 span {
-                    style: "flex:none;padding:{Space::Xs.var()} {Space::Md.var()};border-radius:var(--radius-full);background:{accent};color:{on_accent};font-size:var(--fs-md);font-weight:700;font-variant-numeric:tabular-nums",
+                    style: "flex:none;padding:{Space::Xs.var()} {Space::Md.var()};border-radius:var(--radius-full);background:{fill};color:{on_fill};font-size:var(--fs-md);font-weight:700;font-variant-numeric:tabular-nums",
                     "{delta}"
                 }
             }

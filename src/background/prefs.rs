@@ -80,6 +80,10 @@ pub struct BackgroundPrefs {
     pub fee_reminders: bool,
     /// Share your campus zone with friends while the app is closed.
     pub campus_presence: bool,
+    /// "Friends and live map" (Settings → Notifications). Off: the app never
+    /// contacts the presence/map server and campus sharing is paused;
+    /// `campus_presence` is kept, so turning this on restores it.
+    pub friends_live: bool,
     /// Random per phone, picked once (see [`load`]): spreads the alarm times.
     pub seed: Option<u16>,
 }
@@ -93,6 +97,7 @@ impl Default for BackgroundPrefs {
             exam_reminders: true,
             fee_reminders: true,
             campus_presence: false,
+            friends_live: true,
             seed: None,
         }
     }
@@ -141,9 +146,15 @@ impl BackgroundPrefs {
             },
             daily: (self.daily_summary || self.exam_reminders || self.fee_reminders)
                 .then_some(DAILY_FROM + (seed / 15) % (DAILY_SPREAD_MIN + 1)),
-            geofence: (self.campus_presence && signed_in_friends).then(campus::geofence),
+            geofence: (self.sharing_active() && signed_in_friends).then(campus::geofence),
             class_alerts: Vec::new(),
         }
+    }
+
+    /// Campus sharing is wanted and allowed: the sharing switch is on and
+    /// friends are not switched off.
+    pub fn sharing_active(self) -> bool {
+        self.campus_presence && self.friends_live
     }
 
     /// Whether any choice needs the notification permission.
@@ -175,7 +186,41 @@ pub fn load() -> BackgroundPrefs {
     prefs
 }
 
+/// 0: not read yet, 1: on, 2: off. Every network call to the presence
+/// server asks this, so it is read from disk once per process.
+static FRIENDS_LIVE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
+#[cfg(test)]
+thread_local! {
+    /// Tests pin the switch for their own thread.
+    pub(crate) static TEST_OVERRIDE: std::cell::Cell<Option<bool>> =
+        const { std::cell::Cell::new(None) };
+}
+
+/// Whether "Friends and live map" is on (default). Off: no request to the
+/// presence/map server may be made.
+pub fn friends_live() -> bool {
+    use std::sync::atomic::Ordering::Relaxed;
+    #[cfg(test)]
+    if let Some(on) = TEST_OVERRIDE.with(std::cell::Cell::get) {
+        return on;
+    }
+    match FRIENDS_LIVE.load(Relaxed) {
+        1 => true,
+        2 => false,
+        _ => {
+            let on = load().friends_live;
+            FRIENDS_LIVE.store(if on { 1 } else { 2 }, Relaxed);
+            on
+        }
+    }
+}
+
 pub fn save(prefs: BackgroundPrefs) -> Result<(), String> {
+    FRIENDS_LIVE.store(
+        if prefs.friends_live { 1 } else { 2 },
+        std::sync::atomic::Ordering::Relaxed,
+    );
     let path = path().ok_or("No place to store settings on this device.")?;
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir).map_err(|e| format!("Could not save settings: {e}"))?;
@@ -223,7 +268,7 @@ pub fn request_permissions(prefs: BackgroundPrefs) {
     if prefs.wants_notifications() {
         js.push_str("window.OpennetAndroid && window.OpennetAndroid.requestNotifications();");
     }
-    if prefs.campus_presence {
+    if prefs.sharing_active() {
         js.push_str("window.OpennetAndroid && window.OpennetAndroid.requestBackgroundLocation();");
     }
     if !js.is_empty() {
@@ -307,6 +352,47 @@ fn test_answer(answer: &str) -> (TestStart, String) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn friends_live_is_on_by_default_and_for_old_files() {
+        assert!(BackgroundPrefs::default().friends_live);
+        let old: BackgroundPrefs = serde_json::from_str(r#"{"campus_presence":true}"#).unwrap();
+        assert!(old.friends_live && old.campus_presence);
+    }
+
+    #[test]
+    fn turning_friends_back_on_restores_the_sharing_choice() {
+        let sharing = BackgroundPrefs {
+            campus_presence: true,
+            ..Default::default()
+        };
+        let off = BackgroundPrefs {
+            friends_live: false,
+            ..sharing
+        };
+        // Off: nothing shared, no geofence, no all-the-time location.
+        assert!(!off.sharing_active());
+        assert_eq!(off.schedule(true).geofence, None);
+        // The sharing choice itself is untouched, so on again restores it.
+        assert!(off.campus_presence);
+        let on = BackgroundPrefs {
+            friends_live: true,
+            ..off
+        };
+        assert!(on.sharing_active());
+        assert!(on.schedule(true).geofence.is_some());
+        // A user who had sharing off does not get it switched on.
+        let never = BackgroundPrefs {
+            friends_live: false,
+            ..Default::default()
+        };
+        let back = BackgroundPrefs {
+            friends_live: true,
+            ..never
+        };
+        assert!(!back.sharing_active());
+        assert_eq!(back.schedule(true).geofence, None);
+    }
 
     #[test]
     fn boys_reminders_at_nine_and_nine_twenty() {

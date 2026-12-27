@@ -32,7 +32,7 @@ pub(crate) fn FriendRows(
     onopen: EventHandler<String>,
 ) -> Element {
     rsx! {
-        Section { title: limit::section_title(people.len()),
+        Section { title: limit::section_title(people.len(), limit::cap()),
             if people.is_empty() {
                 Card { Text { variant: TextVariant::Caption, "{empty}" } }
             } else {

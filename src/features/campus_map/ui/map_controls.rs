@@ -21,7 +21,7 @@ pub(crate) const CSS: &str = "\
 .cm-card--full .cm-top{top:calc(var(--safe-top) + var(--space-md))}\
 .cm-card--full .cm-bottom{bottom:calc(var(--safe-bottom) + var(--space-md))}\
 .cm-search .ui-field__box{border-radius:var(--radius-full);border-color:transparent;padding:0 var(--space-xs) 0 var(--space-lg);box-shadow:var(--shadow-low)}\
-.cm-search .ui-field__box:focus-within{border-color:var(--c-primary)}\
+.cm-search .ui-field__box:focus-within{border-color:var(--c-accent)}\
 .cm-icon{width:44px;height:44px;flex:none;border-radius:var(--radius-full);display:flex;align-items:center;justify-content:center;color:var(--c-text-secondary)}\
 .cm-hits{margin-top:var(--space-xs);max-height:min(264px,40vh);overflow-y:auto;overscroll-behavior:contain;border-radius:var(--radius-md);background:var(--c-surface);box-shadow:var(--shadow-low)}\
 .cm-hit{width:100%;min-height:52px;padding:var(--space-xs) var(--space-lg);display:flex;flex-direction:column;justify-content:center;text-align:left;color:var(--c-text);line-height:1.3}\
