@@ -25,7 +25,8 @@ pub fn NotificationsSection(state: SettingsState) -> Element {
     let mut bg = use_signal(prefs::load);
     let toast = state.toast;
     let mut update = move |change: &dyn Fn(&mut BackgroundPrefs)| {
-        let mut next = *bg.peek();
+        let before = *bg.peek();
+        let mut next = before;
         change(&mut next);
         let next = next.resolve(for_student);
         if let Err(e) = prefs::save(next) {
@@ -36,6 +37,16 @@ pub fn NotificationsSection(state: SettingsState) -> Element {
         switch::follow(next.friends_live);
         prefs::request_permissions(next);
         prefs::push_schedule(next, account.signed_in());
+        // Either sharing switch turned off: friends stop seeing my last place
+        // at once, not when it expires.
+        let hidden = (before.friends_live && !next.friends_live)
+            || (before.campus_presence && !next.campus_presence);
+        if hidden && account.signed_in() {
+            // Not tied to this screen: leaving it must not cancel the delete.
+            dioxus::core::spawn_forever(
+                crate::features::campus_map::presence_server::stop_sharing(account),
+            );
+        }
     };
     let current = bg();
     let signed_in = account.signed_in();
@@ -98,7 +109,7 @@ pub fn NotificationsSection(state: SettingsState) -> Element {
             Card { padded: false,
                 ListRow {
                     title: "Friends and live map",
-                    subtitle: "Off: the app never contacts the map server. The campus map still works offline.",
+                    subtitle: "Off: your place is deleted and the app stops contacting the map server. The campus map still works offline.",
                     leading: IconName::Users,
                     trailing: rsx! {
                         Switch {

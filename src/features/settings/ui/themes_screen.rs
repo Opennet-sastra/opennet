@@ -169,6 +169,21 @@ pub fn ThemeGallery() -> Element {
                     }
                 }
             }
+            if cfg!(target_os = "android") {
+                Card { padded: false,
+                    ListRow {
+                        title: "App icon matches theme",
+                        subtitle: "Changes when you leave the app. On some phones you have to put it back on the home screen.",
+                        trailing: rsx! {
+                            Switch {
+                                checked: saved.icon,
+                                label: "App icon matches theme",
+                                onchange: move |icon| switch(Appearance { icon, ..saved }),
+                            }
+                        },
+                    }
+                }
+            }
             div { class: if sticky { "ui-themes__apply ui-themes__apply--on" } else { "ui-themes__apply" },
                 if let Some(text) = message {
                     Banner {

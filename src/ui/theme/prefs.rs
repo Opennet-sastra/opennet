@@ -60,6 +60,9 @@ pub struct Appearance {
     pub motion: bool,
     /// Off until asked for: phones get opened in class.
     pub sound: bool,
+    /// The launcher icon takes the theme's colours (Android). Off until asked
+    /// for: some launchers drop the app from the home screen when it changes.
+    pub icon: bool,
 }
 
 impl Default for Appearance {
@@ -72,6 +75,7 @@ impl Default for Appearance {
             font: Font::Auto,
             motion: true,
             sound: false,
+            icon: false,
         }
     }
 }
@@ -125,13 +129,14 @@ impl Appearance {
 
     fn to_text(self) -> String {
         format!(
-            "mode={}\nlight={}\ndark={}\nfont={}\nmotion={}\nsound={}\n",
+            "mode={}\nlight={}\ndark={}\nfont={}\nmotion={}\nsound={}\nicon={}\n",
             self.mode.attr(),
             self.light,
             self.dark,
             self.font.attr(),
             on_off(self.motion),
-            on_off(self.sound)
+            on_off(self.sound),
+            on_off(self.icon)
         )
     }
 
@@ -168,6 +173,7 @@ impl Appearance {
                 // Not enough on their own to call this an appearance file.
                 "motion" => out.motion = value != "off",
                 "sound" => out.sound = value == "on",
+                "icon" => out.icon = value == "on",
                 _ => {}
             }
         }
@@ -306,6 +312,7 @@ mod appearance_tests {
             font: Font::Manrope,
             motion: false,
             sound: true,
+            icon: true,
         }
     }
 

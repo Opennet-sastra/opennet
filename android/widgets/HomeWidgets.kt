@@ -209,7 +209,7 @@ abstract class HomeWidget : AppWidgetProvider() {
     }
 
     protected fun open(context: Context, destination: String): PendingIntent {
-        val intent = Intent(context, MainActivity::class.java)
+        val intent = Intent(context, AppActivity::class.java)
             .setAction("dev.dioxus.main.OPEN.$destination")
             .putExtra("opennet_widget", destination)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)

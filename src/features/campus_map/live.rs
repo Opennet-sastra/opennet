@@ -61,6 +61,15 @@ pub fn normalize(text: &str) -> Option<String> {
     (!rest.is_empty() && !t.contains(char::is_whitespace)).then(|| t.to_string())
 }
 
+/// Asks the page for the map it kept from an earlier visit: `ready` and the
+/// rest follow when there is one, else a `build` message asks for
+/// [`map_script`]. Building takes seconds on a phone, and the bundled map
+/// never changes while the app runs.
+pub const RESUME_JS: &str = "\
+if (await window.opennetMap?.resume?.(dioxus)) await new Promise(() => {});
+dioxus.send({ kind: 'build' });
+await new Promise(() => {});";
+
 /// The map script for the Map tab: the bundled `map.js` and map, or, with a
 /// live URL, both fetched from it (falling back to the bundled ones).
 /// `start_args` is the JSON of the options passed to `opennetMap.start`.

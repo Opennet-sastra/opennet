@@ -13,7 +13,6 @@
 
 mod background;
 mod core;
-mod farewell;
 mod features;
 mod screens;
 mod ui;
@@ -30,11 +29,7 @@ fn main() {
 
 #[cfg(target_os = "android")]
 fn launch() {
-    if cfg!(feature = "farewell") {
-        dioxus::launch(farewell::FarewellRoot);
-    } else {
-        dioxus::launch(ui::layout::AppRoot);
-    }
+    dioxus::launch(ui::layout::AppRoot);
 }
 
 /// Desktop window: our title and icon instead of Dioxus' defaults ("Dioxus
@@ -51,10 +46,7 @@ fn launch() {
         Ok(icon) => config = config.with_icon(icon),
         Err(err) => log::warn!("window icon: {err}"),
     }
-    let root = if cfg!(feature = "farewell") {
-        farewell::FarewellRoot
-    } else {
-        ui::layout::AppRoot
-    };
-    dioxus::LaunchBuilder::new().with_cfg(config).launch(root);
+    dioxus::LaunchBuilder::new()
+        .with_cfg(config)
+        .launch(ui::layout::AppRoot);
 }

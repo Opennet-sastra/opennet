@@ -60,8 +60,8 @@ pub fn check_due(last_check: Option<i64>, now: i64) -> bool {
 
 /// The newest published (non-draft) release with a valid version tag.
 /// Prefers the stable-named APK, then a versioned one (`opennet-vX.Y.Z-arm64.apk`),
-/// then the release page. `*-android-arm64.apk` is the old package's farewell
-/// build (or a release from before the move), never this app.
+/// then the release page. `*-android-arm64.apk` is the old package's last
+/// update (or a release from before the move), never this app.
 pub fn pick_release(releases: &[ReleaseDto]) -> Option<UpdateInfo> {
     let release = releases
         .iter()
@@ -142,7 +142,7 @@ mod tests {
                 "v0.1.10",
                 false,
                 &[
-                    "opennet-android-arm64.apk", // the old package's farewell build
+                    "opennet-android-arm64.apk", // the old package's last update
                     "opennet-v0.1.10-arm64.apk",
                     "opennet-arm64.apk",
                 ],

@@ -32,7 +32,10 @@ constantly and read by key, so it suits a separate store.
 
 - **Students only:** the token's email must be `<register number>@sastra.ac.in`.
 - **A spot is a grid square, never coordinates.** One packed integer, deleted
-  by MongoDB's TTL index 30 minutes after the last update.
+  by MongoDB's TTL index a day after the last update. For 30 minutes it counts
+  as where you are; after that, or once you leave campus, as where you last
+  were, which friends see only by tapping your name. Ghost mode, switching
+  sharing off and signing out delete it at once.
 - **Each friend is a separate switch:** you can hide your spot from one
   friend, or go ghost for everyone.
 - **At most 5 friends** per person.

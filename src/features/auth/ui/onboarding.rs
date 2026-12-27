@@ -105,7 +105,8 @@ fn StepDots(step: u8, total: u8) -> Element {
 
 /// The app logo (`.github/assets/logo.svg`) with hooks for the entrance:
 /// `ob__ring` draws itself (normalised `pathLength`), `ob__spark` fades in.
-const LOGO_SVG: &str = r##"<svg viewBox="0 0 512 512" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="ob-logo-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4C7449"/><stop offset="1" stop-color="#2C4A2A"/></linearGradient></defs><rect width="512" height="512" rx="112" fill="url(#ob-logo-g)"/><path class="ob__ring" pathLength="1" d="M 348.9 257.6 A 127 127 0 1 1 281.6 149.9" fill="none" stroke="#F6F8EF" stroke-width="52" stroke-linecap="round"/><g class="ob__spark"><path d="M 289.6 149.9 L 395 152 L 352.9 243.6" fill="none" stroke="#C5E3B5" stroke-width="11" stroke-linejoin="round" stroke-linecap="round"/><circle cx="395" cy="152" r="30" fill="#C5E3B5"/><circle cx="395" cy="152" r="13" fill="#2C4A2A"/></g></svg>"##;
+/// Its colours are the theme's.
+const LOGO_SVG: &str = r#"<svg viewBox="0 0 512 512" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><rect width="512" height="512" rx="112" fill="var(--c-surface)"/><path class="ob__ring" pathLength="1" d="M375.3 230.6A122 122 0 1 1 281.4 136.7" fill="none" stroke="var(--c-text)" stroke-width="58" stroke-linecap="round"/><circle class="ob__spark" cx="342.3" cy="169.7" r="32" fill="var(--c-primary)"/></svg>"#;
 
 /// The hero sits at a fixed offset from the top (not centred in the space
 /// left by the card), so it stays put when the next step's card is taller.

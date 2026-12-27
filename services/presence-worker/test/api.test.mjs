@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID, randomBytes } from "node:crypto";
 import { SignJWT } from "jose";
-import { MongoClient } from "mongodb";
+import { MongoClient, UUID } from "mongodb";
 
 const W = process.env.WORKER_URL ?? "http://127.0.0.1:8787";
 const ISS = "http://127.0.0.1:54321/auth/v1";
@@ -40,6 +40,18 @@ async function student(name = "Student") {
   const r = await call("POST", "/v1/me", tok, { key: k });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   return { id, reg, tok, name, key: k };
+}
+
+const uuid = (id) => new UUID(id);
+
+/** Runs `f` on the Worker's presence collection. */
+async function presence(f) {
+  const client = await MongoClient.connect(MONGO);
+  try {
+    return await f(client.db(DB).collection("presence"));
+  } finally {
+    await client.close();
+  }
 }
 
 async function befriend(a, b) {
@@ -188,10 +200,50 @@ test("a spot after expiry rebuilds viewers from friendships", async () => {
   await call("PUT", "/v1/me/spot", a.tok, { s: 1000 });
   await befriend(a, b);
   assert.equal((await call("GET", "/v1/friends", b.tok)).body.length, 1);
-  // Document gone (as after the 30-minute TTL), next spot rebuilds it.
+  // Document gone (as after the TTL), next spot rebuilds it.
   await call("DELETE", "/v1/me", a.tok);
   await call("PUT", "/v1/me/spot", a.tok, { s: 1008 });
   assert.equal((await call("GET", "/v1/friends", b.tok)).body[0].s, 1008);
+});
+
+test("the last spot stays after leaving campus, and goes when hidden", async () => {
+  const [a, b, c] = [await student(), await student(), await student()];
+  await befriend(a, b);
+  await befriend(a, c);
+  const now = (who) => call("GET", "/v1/friends", who.tok).then((r) => r.body);
+  const last = (who) => call("GET", "/v1/friends?last=1", who.tok).then((r) => r.body);
+  await call("PUT", "/v1/me/spot", a.tok, { s: 1000 });
+  assert.equal((await last(b))[0].s, 1000, "there now: s");
+  assert.equal((await last(b))[0].p, undefined);
+  const at = (await last(b))[0].t;
+
+  // Left campus: not there now, last spot with the time they were there.
+  await call("PUT", "/v1/me/spot", a.tok, { s: null });
+  assert.deepEqual(await last(b), [{ i: a.id, t: at, p: 1000 }]);
+  assert.equal((await now(b))[0].s, undefined, "older apps never get it as live");
+  assert.equal((await now(b))[0].p, undefined);
+
+  // Quiet for two hours without leaving: the same.
+  await call("PUT", "/v1/me/spot", a.tok, { s: 1008 });
+  await presence((col) => col.updateOne({ s: 1008, v: uuid(b.id) }, { $set: { t: new Date(Date.now() - 2 * 3600_000) } }));
+  assert.equal((await last(b))[0].p, 1008);
+  assert.equal((await last(b))[0].s, undefined);
+  assert.deepEqual(await now(b), []);
+
+  // Hidden from C only, then from everyone.
+  await call("PUT", `/v1/friends/${c.reg}/share`, a.tok, { on: false });
+  assert.deepEqual(await last(c), []);
+  assert.equal((await last(b))[0].p, 1008);
+  await call("PUT", "/v1/me/sharing", a.tok, { on: false });
+  assert.equal((await last(b))[0].p, undefined, "ghost mode deletes it");
+  await call("PUT", "/v1/me/sharing", a.tok, { on: true });
+  assert.deepEqual(await last(b), [], "and it doesn't come back");
+});
+
+test("spots are deleted by MongoDB after a day", async () => {
+  await student(); // the Worker has connected
+  const ttl = await presence((col) => col.indexes()).then((ix) => ix.find((i) => i.key.t));
+  assert.equal(ttl.expireAfterSeconds, 24 * 3600);
 });
 
 test("account deletion removes friendships and spot", async () => {

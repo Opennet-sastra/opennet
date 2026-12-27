@@ -19,11 +19,11 @@ Signing in with another student account is that student's own identity.
 | --- | --- |
 | `POST /v1/me` `{"key"?}` | Creates or refreshes my profile (name and picture from the token) and my card key (X25519 public key, base64url). Returns `{reg, name, avatar, sharing}`. |
 | `PUT /v1/me/sharing` `{"on"}` | Ghost mode off/on. |
-| `PUT /v1/me/spot` `{"s"}` | My packed grid spot, or `null`. |
+| `PUT /v1/me/spot` `{"s"}` | My packed grid spot, or `null` when I left campus (my last spot stays). |
 | `DELETE /v1/me` | My spot (sign-out). Friends stay. |
 | `DELETE /v1/me/account` | My profile, friendships, requests and spot. |
 | `GET /v1/roster` | `{friends, incoming, outgoing, limits, supporter}` with `ETag` (`limits` and `supporter` as in Supporters). A friend has `i, reg, name, avatar?, share, ghost, card?, needs_card?`. |
-| `GET /v1/friends` | Friends' spots `[{i, s?, t}]` with `ETag`. |
+| `GET /v1/friends` | Friends' spots `[{i, s?, t}]` with `ETag`: only who is there now (30 minutes, `FRESH_S`). `?last=1` adds the others with their last spot as `p`, for a day (`KEEP_S`). |
 | `POST /v1/requests` `{"reg"}` | Sends a request (`requested`), or accepts theirs if they had asked (`friends`). |
 | `POST /v1/requests/:reg/accept` | Accept. |
 | `DELETE /v1/requests/:reg` | Decline theirs, or cancel mine. |
@@ -42,8 +42,9 @@ links    { _id: "<lo>|<hi>", u: [lo, hi], f: friends?, by: requester,
            cl?, ch?: sealed cards (lo's for hi, hi's for lo),
            zl, zh: lo shows hi their spot, hi shows lo, t }
          index u (multikey)
-presence { _id: UUID, s?: packed spot, t, v: [viewer UUIDs], g?: true }
-         TTL index t (30 min), index v (multikey)
+presence { _id: UUID, s?: packed spot, t, v: [viewer UUIDs], g?: true,
+           o?: when I left campus }
+         TTL index t (1 day), index v (multikey)
 ```
 
 - One `links` document per pair: a request (`f: false`) becomes the
@@ -53,7 +54,12 @@ presence { _id: UUID, s?: packed spot, t, v: [viewer UUIDs], g?: true }
   (`refreshViewers`) whenever a friendship, a share switch or ghost mode
   changes. Phones never send it, so they can't widen it.
 - A spot write is one MongoDB write. Only the first one after the document
-  expired (30 minutes) reads profile and links to rebuild it.
+  expired (a day) reads profile and links to rebuild it.
+- The last spot stays when I leave campus. Ghost mode unsets it; sign-out and
+  turning sharing off in the app (`DELETE /v1/me`) delete the document.
+- **Changing `KEEP_S`:** the Worker changes the TTL index in place on its next
+  start. Versions from before 27 Dec 2026 can't do that and fail to start on a
+  changed index: before rolling back to one, run `db.presence.dropIndex("t_1")`.
 - **Timetables** are not stored. Once friends, each phone seals its own reg
   no + DOB to the other's card key and leaves it in `links`; the friend's
   phone opens it and reads the timetable from SASTRA's parent portal. The

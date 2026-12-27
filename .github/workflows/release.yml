@@ -9,9 +9,8 @@ name: Release
 #   opennet-arm64.apk          (Android; package io.github.opennet_sastra.opennet)
 #   opennet-windows-x86_64-setup.exe
 #   opennet-linux-amd64.deb
-# plus opennet-android-arm64.apk: the farewell build for the pre-1.1 Android
-# package (src/farewell.rs), which old installs update into. It is no longer
-# built: each release carries the previous release's copy forward.
+# plus opennet-android-arm64.apk: the "opennet moved" app for the pre-1.1
+# Android package, which old installs update into. It is no longer built: each release carries the previous release's copy forward.
 #
 # When it runs:
 # - push to master: only if the `version` in Cargo.toml has no `v<version>` tag
@@ -342,24 +341,20 @@ jobs:
       - name: Install the Dioxus CLI
         run: cargo binstall -y --force "dioxus-cli@$DX_VERSION"
 
-      # Package ids. The app is io.github.opennet_sastra.opennet since 1.1;
-      # the farewell build (src/farewell.rs) keeps the old com.example.Opennet
-      # so installs from before the move update into it. Forks (dev builds)
-      # add ".dev" to both, so they install next to the production apps
-      # (Android allows one app per package; the two are signed differently).
-      - name: Package ids
+      # Package id. Forks (dev builds) add ".dev", so they install next to the
+      # production app (Android allows one app per package; the two are signed
+      # differently).
+      - name: Package id
         id: pkg
         shell: bash
         run: |
           set -euo pipefail
           app=io.github.opennet_sastra.opennet
-          old=com.example.Opennet
           if [ "$GITHUB_REPOSITORY" != "Opennet-sastra/opennet" ]; then
-            app="$app.dev"; old="$old.dev"
+            app="$app.dev"
           fi
           echo "app=$app" >> "$GITHUB_OUTPUT"
-          echo "old=$old" >> "$GITHUB_OUTPUT"
-          echo "Packages: app $app, farewell $old"
+          echo "Package: $app"
 
       # Points Dioxus.toml's [android] identifier and MainActivity's
       # BuildConfig at $1 (they must match: dx generates BuildConfig there).
@@ -416,7 +411,7 @@ jobs:
           path: dist
           merge-multiple: true
 
-      # Pre-1.1 installs update into the farewell APK (src/farewell.rs) under
+      # Pre-1.1 installs update into the "opennet moved" APK under
       # this name from releases/latest. It is no longer built (it never
       # changes): copy it from the previous release so the link keeps working.
       - name: Carry the farewell APK forward

@@ -2,8 +2,8 @@
 //! in (worked out on-device in Rust) and friends' zones from
 //! Supabase. Only your zone id is ever shared, never coordinates.
 
-use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::OnceLock;
 use std::time::Duration;
 
 use base64::Engine as _;
@@ -57,6 +57,18 @@ const DEMO_FRIENDS: &[(&str, &str)] = &[
 
 /// `MapLibre` is ~1 MB; evaluate it once per `WebView`, not on every tab switch.
 static MAPLIBRE_LOADED: AtomicBool = AtomicBool::new(false);
+/// A friend (account id) to show when the map next opens: set by the Friends
+/// screen's "On the map" row before it navigates here.
+pub static SHOW_FRIEND: GlobalSignal<Option<String>> = Signal::global(|| None);
+
+/// The searchable places, parsed once per process.
+fn place_index() -> &'static PlaceIndex {
+    static PLACES: OnceLock<PlaceIndex> = OnceLock::new();
+    PLACES.get_or_init(|| {
+        PlaceIndex::from_geojson(CAMPUS_GEOJSON).expect("bundled campus.geojson is valid")
+    })
+}
+
 /// The limit popup shows once per app run, not on every poll.
 static LIMIT_POPUP_SHOWN: AtomicBool = AtomicBool::new(false);
 
@@ -86,6 +98,8 @@ fn limit_popup_for(e: &PresenceError) -> Option<(&'static str, &'static str)> {
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
 enum JsMsg {
+    /// No map kept from an earlier visit: build it.
+    Build,
     Ready,
     Fix {
         lat: f64,
@@ -123,6 +137,17 @@ fn map_call(call: &str) {
     document::eval(&format!("window.opennetMap && window.opennetMap.{call}"));
 }
 
+/// Moves the camera to a friend's place.
+fn fly_to_place(place: &SharedPlace) {
+    match place {
+        SharedPlace::Spot { lat, lon, .. } => map_call(&format!("flyToPoint({lat}, {lon})")),
+        SharedPlace::Zone { id, .. } => {
+            let js_id = serde_json::to_string(id).unwrap_or_default();
+            map_call(&format!("flyToZone({js_id})"));
+        }
+    }
+}
+
 /// Replays are seeded per route so a run is reproducible.
 fn route_seed(ix: usize) -> u64 {
     0x5A57_0000 + ix as u64
@@ -143,13 +168,8 @@ fn now_secs() -> i64 {
 #[component]
 pub fn CampusMap() -> Element {
     let account = use_account();
-    let index = use_hook(|| {
-        Rc::new(ZoneIndex::from_geojson(CAMPUS_GEOJSON).expect("bundled campus.geojson is valid"))
-    });
-
-    let places = use_hook(|| {
-        Rc::new(PlaceIndex::from_geojson(CAMPUS_GEOJSON).expect("bundled campus.geojson is valid"))
-    });
+    let index: &'static ZoneIndex = crate::background::campus::index();
+    let places = place_index();
 
     // Where you are.
     let mut whereabouts = use_signal(|| Whereabouts::Locating);
@@ -178,6 +198,13 @@ pub fn CampusMap() -> Element {
     let mut friends_loaded = use_signal(|| false);
     let mut demo_on = use_signal(|| false);
     let mut refreshing = use_signal(|| false);
+    // The friend tapped in the list: the one whose time shows, and whose last
+    // place is on the map even though they left.
+    let mut opened = use_signal(|| SHOW_FRIEND.write().take());
+    // Fly to them once their place is known and the map is ready.
+    let mut fly_pending = use_signal(|| opened.peek().is_some());
+    // Bumped on every poll: "there now" depends on the clock.
+    let mut tick = use_signal(|| 0u32);
 
     // Developer simulator.
     let mut sim_on = use_signal(|| false);
@@ -206,11 +233,8 @@ pub fn CampusMap() -> Element {
     };
 
     // Map bridge: load MapLibre + our script, then handle its messages.
-    let idx = index.clone();
-    let pins = places.clone();
+    let idx = index;
     use_future(move || {
-        let idx = idx.clone();
-        let pins = pins.clone();
         async move {
             // Evals run in order in the WebView, so this one need not be awaited
             // (awaiting it is racy: a fast script reports `EvalError::Finished`).
@@ -226,12 +250,22 @@ pub fn CampusMap() -> Element {
             });
             // Dev builds may draw a live map from a URL (Developer tools).
             let live = crate::features::campus_map::live::url();
-            let mut ev = document::eval(&crate::features::campus_map::live::map_script(
-                live.as_deref(),
-                MAP_JS,
-                CAMPUS_GEOJSON,
-                &opts.to_string(),
-            ));
+            let is_live = live.is_some();
+            let build = move || {
+                document::eval(&crate::features::campus_map::live::map_script(
+                    live.as_deref(),
+                    MAP_JS,
+                    CAMPUS_GEOJSON,
+                    &opts.to_string(),
+                ))
+            };
+            // A live map may have changed, so it is always loaded again.
+            let mut ev = if is_live {
+                map_call("stop()");
+                build()
+            } else {
+                document::eval(crate::features::campus_map::live::RESUME_JS)
+            };
             loop {
                 let raw = match ev.recv::<serde_json::Value>().await {
                     Ok(v) => v,
@@ -245,6 +279,7 @@ pub fn CampusMap() -> Element {
                     continue;
                 };
                 match msg {
+                    JsMsg::Build => ev = build(),
                     JsMsg::Ready => {
                         map_ready.set(true);
                         if !*sim_on.peek() {
@@ -266,8 +301,8 @@ pub fn CampusMap() -> Element {
                                 zone_kind: zone.map_or_else(String::new, |z| z.kind.clone()),
                                 area_m2: zone.map(|z| z.area_m2),
                                 at: zone
-                                    .map(|z| sim::representative_point(&idx, z))
-                                    .or_else(|| pins.get(&id).and_then(|p| p.at)),
+                                    .map(|z| sim::representative_point(idx, z))
+                                    .or_else(|| places.get(&id).and_then(|p| p.at)),
                                 name,
                                 class,
                                 levels,
@@ -275,6 +310,10 @@ pub fn CampusMap() -> Element {
                                 about,
                             }
                         });
+                        // Empty map tapped: put a friend's last place away too.
+                        if place.is_none() {
+                            opened.set(None);
+                        }
                         selected.set(place);
                     }
                     JsMsg::Fix {
@@ -292,7 +331,7 @@ pub fn CampusMap() -> Element {
                         let located = idx.locate(lat, lon, snap);
                         let away_km = located
                             .is_none()
-                            .then(|| sim::distance_from_campus_m(&idx, lat, lon))
+                            .then(|| sim::distance_from_campus_m(idx, lat, lon))
                             .flatten()
                             .map(|m| m / 1000.0);
                         let detail = match (&located, away_km) {
@@ -305,7 +344,7 @@ pub fn CampusMap() -> Element {
                             lon,
                             accuracy_m: accuracy,
                         };
-                        let update = tracker.write().update(&idx, fix);
+                        let update = tracker.write().update(idx, fix);
                         if update == Update::Rejected {
                             status.set(format!("{src} ±{accuracy:.0} m · too inaccurate, ignored"));
                             continue;
@@ -374,6 +413,7 @@ pub fn CampusMap() -> Element {
     use_future(move || async move {
         loop {
             fetch_friends().await;
+            tick += 1;
             tokio::time::sleep(Duration::from_secs(presence::POLL_SECS)).await;
         }
     });
@@ -388,7 +428,7 @@ pub fn CampusMap() -> Element {
         }
     });
 
-    // Heartbeat: keep the shared zone fresh (the server forgets it after 30 min).
+    // Heartbeat: keep the shared zone fresh (after 30 min you no longer count as there).
     use_future(move || async move {
         loop {
             tokio::time::sleep(Duration::from_secs(presence::HEARTBEAT_SECS)).await;
@@ -399,23 +439,33 @@ pub fn CampusMap() -> Element {
         }
     });
 
-    // Friend markers on the map follow the list.
-    let marker_index = index.clone();
+    // Friend markers: whoever is there now, plus the tapped friend's place.
+    let marker_index = index;
     use_effect(move || {
         if !map_ready() {
             return;
         }
+        tick.read();
         let now = now_secs();
+        let open = opened.read().clone();
         let markers: Vec<_> = friends
             .read()
             .iter()
             .filter_map(|f| {
+                let tapped = open.as_ref() == Some(&f.id);
+                let past = !f.is_here(now);
+                if past && !tapped {
+                    return None;
+                }
                 let code = f.zone_id.as_ref()?;
-                let ago = f.updated_at.map(|t| presence::ago(t, now));
-                Some(match SharedPlace::from_code(&marker_index, code)? {
+                let ago = f
+                    .updated_at
+                    .filter(|_| tapped)
+                    .map(|t| presence::ago(t, now));
+                Some(match SharedPlace::from_code(marker_index, code)? {
                     SharedPlace::Spot { lat, lon, label } => serde_json::json!({
                         "name": f.name, "key": code, "lat": lat, "lon": lon,
-                        "label": label, "ago": ago,
+                        "label": label, "ago": ago, "past": past,
                     }),
                     // "On campus" (an older app's campus outline) has no spot
                     // to pin: a marker at the campus centre would mislead.
@@ -423,7 +473,7 @@ pub fn CampusMap() -> Element {
                         return None
                     }
                     SharedPlace::Zone { id, label } => serde_json::json!({
-                        "name": f.name, "key": id, "zone": id, "label": label, "ago": ago,
+                        "name": f.name, "key": id, "zone": id, "label": label, "ago": ago, "past": past,
                     }),
                 })
             })
@@ -432,6 +482,25 @@ pub fn CampusMap() -> Element {
             "setFriends({})",
             serde_json::Value::Array(markers)
         ));
+    });
+
+    // Opened from the Friends screen: fly to that friend once.
+    use_effect(move || {
+        if !map_ready() || !fly_pending() {
+            return;
+        }
+        let Some(id) = opened.read().clone() else {
+            return;
+        };
+        let place = friends
+            .read()
+            .iter()
+            .find(|f| f.id == id)
+            .and_then(|f| SharedPlace::from_code(index, f.zone_id.as_deref()?));
+        if let Some(place) = place {
+            fly_pending.set(false);
+            fly_to_place(&place);
+        }
     });
 
     // Route replay clock: one fix per tick while playing.
@@ -450,7 +519,8 @@ pub fn CampusMap() -> Element {
         }
     });
 
-    use_drop(|| map_call("stop()"));
+    // Kept for the next visit, not torn down: see `live::RESUME_JS`.
+    use_drop(|| map_call("park()"));
 
     // Switch between real GPS and the simulator, from a clean slate.
     let mut set_source = move |on: bool| {
@@ -481,7 +551,7 @@ pub fn CampusMap() -> Element {
     };
 
     let teleport = {
-        let idx = index.clone();
+        let idx = index;
         move |id: String| {
             let Some(z) = idx.get(&id) else { return };
             set_source(true);
@@ -489,7 +559,7 @@ pub fn CampusMap() -> Element {
             replay.set(None);
             // A teleport is a jump, not a walk: accept it without debounce.
             tracker.set(ZoneTracker::new(TrackerConfig::default()));
-            emit_sim_fix(sim::teleport_fix(&idx, z), "fly");
+            emit_sim_fix(sim::teleport_fix(idx, z), "fly");
         }
     };
 
@@ -512,7 +582,7 @@ pub fn CampusMap() -> Element {
     };
 
     let toggle_demo = {
-        let idx = index.clone();
+        let idx = index;
         move |()| {
             let on = !demo_on();
             demo_on.set(on);
@@ -531,7 +601,9 @@ pub fn CampusMap() -> Element {
                         name: (*name).into(),
                         avatar_url: None,
                         zone_id: Some(z.id.clone()),
-                        updated_at: Some(now - 60 * (i * 4 + 1)),
+                        updated_at: Some(now - 60 * (i * i * 12 + 1)),
+                        // The last one left a while ago.
+                        here: i < 2,
                         ghost: false,
                     })
                 })
@@ -552,13 +624,9 @@ pub fn CampusMap() -> Element {
         }
         spawn(async move {
             fetch_friends().await;
+            tick += 1;
             refreshing.set(false);
         });
-    };
-
-    let fly_to = move |id: String| {
-        let js_id = serde_json::to_string(&id).unwrap_or_default();
-        map_call(&format!("flyToZone({js_id})"));
     };
 
     // A search pick: the map flies there and answers with a `select` message,
@@ -624,36 +692,33 @@ pub fn CampusMap() -> Element {
             )
         }
     };
-    let targets: Vec<(String, String)> = sim::teleport_zones(&index)
+    let targets: Vec<(String, String)> = sim::teleport_zones(index)
         .into_iter()
         .map(|z| (z.id.clone(), z.name.clone()))
         .collect();
 
+    tick.read();
     let friend_list = friends.read().clone();
     let friend_rows = friend_list.into_iter().map(|f| {
         let place = f
             .zone_id
             .as_deref()
-            .and_then(|code| SharedPlace::from_code(&index, code));
-        let subtitle = match (place.as_ref().map(SharedPlace::label), f.updated_at) {
-            (Some(p), Some(t)) => format!("{p} · {}", presence::ago(t, now)),
-            (Some(p), None) => p.to_owned(),
-            (None, _) => presence::no_place_label(&f).to_owned(),
-        };
-        let zone = place;
+            .and_then(|code| SharedPlace::from_code(index, code));
+        let open = opened.read().as_ref() == Some(&f.id);
+        let subtitle = presence::row_line(&f, place.as_ref().map(SharedPlace::label), open, now);
+        let id = f.id.clone();
         rsx! {
             ListRow {
                 key: "{f.id}",
                 title: f.name.clone(),
                 subtitle,
                 initial: presence::initial(&f.name),
-                chevron: zone.is_some(),
-                onclick: move |_| match zone.clone() {
-                    Some(SharedPlace::Spot { lat, lon, .. }) => {
-                        map_call(&format!("flyToPoint({lat}, {lon})"));
+                chevron: place.is_some(),
+                onclick: move |_| {
+                    if let Some(place) = &place {
+                        opened.set(Some(id.clone()));
+                        fly_to_place(place);
                     }
-                    Some(SharedPlace::Zone { id, .. }) => fly_to(id),
-                    None => {}
                 },
             }
         }
@@ -882,7 +947,7 @@ fn FriendsFooter(signed_in: bool, loaded: bool, empty: bool, error: Option<Strin
                 Stack { gap: Space::Sm,
                     Text { variant: TextVariant::Heading, "No friends yet" }
                     Text { variant: TextVariant::Caption,
-                        "Scan a friend's QR on the Friends screen. They only see the 30 m square you're in."
+                        "Scan a friend's QR on the Friends screen. They see the 30 m square you're in, and where you last were for a day."
                     }
                     Button {
                         label: "Add friends",

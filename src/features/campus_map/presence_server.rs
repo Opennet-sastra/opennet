@@ -127,7 +127,10 @@ pub fn unpack(s: i32) -> Option<String> {
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
 struct Entry {
     i: String,
+    /// Where they are now.
     s: Option<i32>,
+    /// Where they last were, when they aren't there now.
+    p: Option<i32>,
     t: i64,
 }
 
@@ -333,13 +336,26 @@ pub(crate) async fn put_spot(
 }
 
 /// `DELETE /v1/me` on sign-out, so friends stop seeing me at once (otherwise
-/// the spot expires after 30 minutes). Best effort: a failure is only logged.
+/// they see where I last was for a day). Best effort: a failure is only logged.
 pub async fn forget(token: &str) {
+    if super::presence::check_enabled().is_ok() {
+        delete_spot(token).await;
+    } else {
+        clear_caches(); // switching it off already deleted the spot
+    }
+}
+
+/// Deletes my spot when sharing is switched off. The one call made with
+/// "Friends and live map" just turned off: it is what makes me disappear.
+pub async fn stop_sharing(account: AccountState) {
+    if let Some(session) = account.fresh_session().await {
+        delete_spot(&session.access_token).await;
+    }
+}
+
+async fn delete_spot(token: &str) {
     let Some(base) = url() else { return };
     clear_caches();
-    if super::presence::check_enabled().is_err() {
-        return;
-    }
     let result = http()
         .delete(format!("{base}/v1/me"))
         .bearer_auth(token)
@@ -348,8 +364,8 @@ pub async fn forget(token: &str) {
         .await;
     match result {
         Ok(r) if r.status().is_success() => {}
-        Ok(r) => log::info!("presence server: sign-out delete answered {}", r.status()),
-        Err(e) => log::info!("presence server: sign-out delete failed: {e}"),
+        Ok(r) => log::info!("presence server: spot delete answered {}", r.status()),
+        Err(e) => log::info!("presence server: spot delete failed: {e}"),
     }
 }
 
@@ -380,7 +396,7 @@ pub async fn friends(
 
     let etag = with_caches(&user, |c| c.friends.as_ref().map(|(e, _)| e.clone()));
     let mut req = http()
-        .get(format!("{base}/v1/friends"))
+        .get(format!("{base}/v1/friends?last=1"))
         .bearer_auth(&s.access_token);
     if let Some(e) = &etag {
         req = req.header(reqwest::header::IF_NONE_MATCH, e);
@@ -417,17 +433,19 @@ fn join(roster: &[RemoteFriend], entries: &[Entry]) -> Vec<FriendPresence> {
                 id: f.id.clone(),
                 name: f.name.clone(),
                 avatar_url: f.avatar_url.clone(),
-                zone_id: e.s.and_then(unpack),
+                zone_id: e.s.or(e.p).and_then(unpack),
                 updated_at: Some(e.t),
-                ghost: e.s.is_none(),
+                here: e.s.is_some(),
+                ghost: e.s.or(e.p).is_none(),
             },
-            // Not sharing with me, or no spot in the last 30 minutes.
+            // Not sharing with me, or no spot in the last day.
             None => FriendPresence {
                 id: f.id.clone(),
                 name: f.name.clone(),
                 avatar_url: f.avatar_url.clone(),
                 zone_id: None,
                 updated_at: None,
+                here: false,
                 ghost: f.ghost,
             },
         })
@@ -545,29 +563,42 @@ mod tests {
             friend("a", true, false),
             friend("b", true, false),
             friend("c", false, true),
+            friend("d", true, false),
         ];
         let entries = [
             Entry {
                 i: "a".into(),
                 s: Some(2_687_255),
+                p: None,
                 t: 100,
             },
             Entry {
                 i: "b".into(),
                 s: None,
+                p: None,
                 t: 90,
             },
             Entry {
                 i: "stranger".into(),
                 s: Some(1),
+                p: None,
                 t: 1,
+            },
+            Entry {
+                i: "d".into(),
+                s: None,
+                p: Some(2_687_255),
+                t: 50,
             },
         ];
         let out = join(&roster, &entries);
-        assert_eq!(out.len(), 3, "only friends in the roster");
+        assert_eq!(out.len(), 4, "only friends in the roster");
         assert_eq!(out[0].name, "A");
         assert_eq!(out[0].zone_id.as_deref(), Some("g30:41:17:21"));
         assert_eq!(out[0].updated_at, Some(100));
+        assert!(out[0].here);
+        assert!(!out[3].here && !out[3].ghost, "a last place is not here");
+        assert_eq!(out[3].zone_id.as_deref(), Some("g30:41:17:21"));
         assert!(out[1].ghost && out[1].zone_id.is_none());
         assert!(out[2].ghost, "hidden from me per Supabase");
         assert!(out[2].updated_at.is_none());

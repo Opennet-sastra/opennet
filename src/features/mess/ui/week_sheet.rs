@@ -299,8 +299,10 @@ var b=m.closest('.ui-sheet__body');if(!b)return;var h=b.querySelector('.mw-head'
 var over=m.getBoundingClientRect().bottom-b.getBoundingClientRect().bottom;\
 if(over>0)b.scrollTop+=Math.min(over+16,m.getBoundingClientRect().top-b.getBoundingClientRect().top-(h?h.offsetHeight:0)-8);})();";
 
+/// `.mw-head` sticks above the sheet body's top padding: at `top:0` it would
+/// stop below it, and dishes would scroll past in the gap.
 pub(crate) const CSS: &str = "\
-.mw-head{position:sticky;top:0;z-index:1;margin-top:calc(-1 * var(--space-lg));padding:var(--space-lg) 0 var(--space-sm);background:var(--c-surface);display:flex;flex-direction:column;gap:var(--space-sm)}\
+.mw-head{position:sticky;top:calc(-1 * var(--space-lg));z-index:1;margin-top:calc(-1 * var(--space-lg));padding:var(--space-lg) 0 var(--space-sm);background:var(--c-surface);display:flex;flex-direction:column;gap:var(--space-sm)}\
 .mw-sub{font-size:var(--fs-sm);font-weight:400;color:var(--c-text-secondary)}\
 .mw-nav{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-xs) var(--space-sm)}\
 .mw-arrows{flex:none;display:flex;margin-right:calc(-1 * var(--space-sm))}\

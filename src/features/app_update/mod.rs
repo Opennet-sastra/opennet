@@ -26,8 +26,8 @@ pub fn releases_api() -> Option<String> {
 
 /// Release asset name that never changes, so one link always downloads the
 /// newest APK (`release.yml` uploads it next to the versioned file). The old
-/// name, `opennet-android-arm64.apk`, now serves the farewell build for the
-/// old package id (src/farewell.rs) and must never be picked here.
+/// name, `opennet-android-arm64.apk`, now serves the "opennet moved" app for
+/// the old package id and must never be picked here.
 pub const STABLE_APK_NAME: &str = "opennet-arm64.apk";
 
 /// Permanent "download the latest app" link (shared with friends).

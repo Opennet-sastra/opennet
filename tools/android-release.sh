@@ -33,7 +33,7 @@ gradle_file="$root/app/build.gradle.kts"
 [[ -d "$res" && -f "$gradle_file" ]] || die "unexpected Gradle project layout in $root"
 
 # 1 and 3. Icons, background components and home-screen widgets.
-bash tools/android-stage.sh "$root" "${2:-}"
+bash tools/android-stage.sh "$root"
 
 # 2. versionCode.
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)

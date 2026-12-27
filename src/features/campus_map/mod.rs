@@ -18,4 +18,4 @@ pub mod tracker;
 pub mod ui;
 pub mod zones;
 
-pub use ui::CampusMap;
+pub use ui::{CampusMap, SHOW_FRIEND};

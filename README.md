@@ -1,14 +1,14 @@
 <div align="center">
 
-<img src=".github/assets/banner.svg" alt="opennet: the open-source student app for SASTRA" width="100%">
+<img src=".github/assets/banner.svg" alt="opennet: the open-source student app for SASTRA, shown in six of its themes in turn" width="100%">
 
 <br>
 
-[![Latest release](https://img.shields.io/github/v/release/Opennet-sastra/opennet?style=flat-square&color=375534&label=release)](https://github.com/Opennet-sastra/opennet/releases/latest)
+[![Latest release](https://img.shields.io/github/v/release/Opennet-sastra/opennet?style=flat-square&color=E95D57&label=release)](https://github.com/Opennet-sastra/opennet/releases/latest)
 [![CI](https://img.shields.io/github/actions/workflow/status/Opennet-sastra/opennet/ci.yml?branch=master&style=flat-square&label=CI)](https://github.com/Opennet-sastra/opennet/actions/workflows/ci.yml)
-[![Downloads](https://img.shields.io/github/downloads/Opennet-sastra/opennet/total?style=flat-square&color=375534)](https://github.com/Opennet-sastra/opennet/releases)
-[![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-375534?style=flat-square)](LICENSE)
-[![Built with Rust](https://img.shields.io/badge/built%20with-Rust%20%2B%20Dioxus-375534?style=flat-square&logo=rust)](https://dioxuslabs.com/)
+[![Downloads](https://img.shields.io/github/downloads/Opennet-sastra/opennet/total?style=flat-square&color=E95D57)](https://github.com/Opennet-sastra/opennet/releases)
+[![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-E95D57?style=flat-square)](LICENSE)
+[![Built with Rust](https://img.shields.io/badge/built%20with-Rust%20%2B%20Dioxus-E95D57?style=flat-square&logo=rust)](https://dioxuslabs.com/)
 
 **[Download](#download)** · **[Features](#features)** · **[Privacy](#privacy)** · **[Build from source](#building-from-source)** · **[Website](https://opennet.punith.tech)**
 
@@ -22,14 +22,25 @@ menu and a live campus map. It logs in to the student portal for you (the
 captcha is solved on your phone) and keeps your data on your device.
 
 <div align="center">
-<img src=".github/assets/screenshots/home.webp" width="23%" alt="Home: next meal, attendance, CGPA and quick links">
-<img src=".github/assets/screenshots/attendance.webp" width="23%" alt="Attendance per course with skips left">
-<img src=".github/assets/screenshots/map.webp" width="23%" alt="Offline campus map">
-<img src=".github/assets/screenshots/calendar.webp" width="23%" alt="Academic calendar">
+<img src=".github/assets/screens/home.svg" width="32%" alt="Home in the Stormforge theme: next class, attendance, lunch and quick links">
+<img src=".github/assets/screens/attendance.svg" width="32%" alt="Attendance in the Tidebreaker theme: overall percentage, hours you can skip and each course">
+<img src=".github/assets/screens/timetable.svg" width="32%" alt="Timetable in the Sakura Night theme">
 <br><br>
-<img src=".github/assets/screenshots/updates.webp" width="23%" alt="Academic updates from sastra.edu">
-<img src=".github/assets/screenshots/more.webp" width="23%" alt="Everything else in More">
+<img src=".github/assets/screens/map.svg" width="32%" alt="The campus map in the Hidden Leaf theme, with friends who are there now">
+<img src=".github/assets/screens/friends.svg" width="32%" alt="Friends in the Grand Voyage theme">
+<img src=".github/assets/screens/themes.svg" width="32%" alt="The Themes page in the Cursed Void theme">
+<br>
+<sub>The app in six special themes, with sample data. The map is the app's own.</sub>
 </div>
+
+## Special themes
+
+<img src=".github/assets/special-themes.svg" alt="All 23 special themes: Webline, Stormforge, Arc Core, Sanctum, Gamma, Vanguard, Night Claw, Tidebreaker, Trickster, Merc, Red Vault, Feral, Chaos, Hidden Leaf, Cursed Void, Shadow Rank, Grand Voyage, Outer Wall, Manga Ink, Sakura, Sakura Night, Aura and Ronin" width="100%">
+
+Pick one in **More → Themes → Special**. Motion and sound have their own
+switches: motion is on and follows the phone's reduced-motion setting, sound is
+off until you turn it on. The background holds still while you scroll, and
+slower phones draw the effects at a lower resolution.
 
 ## Download
 
@@ -63,10 +74,11 @@ here: install the new opennet, sign in again, then uninstall the old one.
 | **Notifications** | Hostel roll-call reminder (time from your hostel and gender, only if the hostel log doesn't show you in), an evening summary of today's present, absent and not-updated classes, and a heads-up when new marks, exam changes or fee dues arrive |
 | **Campus map** | Offline 3D campus map (opens tilted, full-screen mode, place search) that knows which building you're in; optional friends on the map, even with the app closed |
 | **Campus life** | Mess menu (next meal on Home), academic calendar, news and circulars, faculty directory |
-| **Friends** | Add friends by register number or QR (up to 5), see their timetables and, if they share, where they are on campus |
+| **Friends** | Add friends by register number or QR (up to 5, or 10 for supporters), see their timetables and who is free, and, if they share, where they are on campus or were last. One switch turns friends and the live map off |
 | **Widgets** | Android home-screen widgets: attendance, current class, timetable and mess menu |
 | **You** | Profile, hostel in/out logs, fee dues and receipts |
-| **Made to fit** | Light, Dark and Auto, plus 22 named themes with a live-preview gallery; works offline from the last sync |
+| **Themes** | 23 special themes with scenery, motion and sound, and 22 plain ones, all with a live preview; can follow the phone's light or dark setting, and on Android the app icon can match |
+| **Offline** | Everything you have synced stays readable without a connection |
 
 ## How it works
 
@@ -87,8 +99,10 @@ open-source Rust library that any SASTRA app can use.
   student account):** a small Cloudflare Worker with MongoDB stores your
   register number (from your email), name and photo, your friends and
   requests, and the campus *grid spot* you are in (a 30 m square, not
-  coordinates), which expires after 30 minutes. Friends you added see it only
-  while sharing is on, and you can hide it from one friend. Raw GPS
+  coordinates). Friends you added see where you are for 30 minutes and, if they
+  tap your name, where you last were for up to a day; then it is deleted.
+  Ghost mode, turning sharing off or signing out deletes it at once, and you
+  can hide it from one friend. Raw GPS
   coordinates never leave the phone. With the app closed this needs location
   "Allow all the time"; it only runs inside the campus geofence, and you can
   turn it off in More → Notifications. Timetables are still read from SASTRA's
@@ -125,48 +139,46 @@ and `ui/` (one component per file).
 
 ## Building from source
 
-**Prerequisites**
+### 1. Install what your platform needs
 
-- Rust stable (pinned in `rust-toolchain.toml`; `rustup` picks it up).
-- [`just`](https://github.com/casey/just) for the shortcuts below (optional).
-- **Windows desktop:** nothing extra. `build.rs` copies `WebView2Loader.dll`
-  next to the binary.
-- **Linux desktop:** WebKitGTK and friends, e.g. on Ubuntu:
-  `sudo apt install pkg-config libssl-dev libwebkit2gtk-4.1-dev libgtk-3-dev libxdo-dev`
-- **Android:** the [Dioxus CLI](https://dioxuslabs.com/learn/0.7/getting_started)
-  (`dx`, same version as `dioxus` in `Cargo.toml`), the Android SDK + NDK
-  (r26 or r27) and a JDK (Android Studio's `jbr` works as `JAVA_HOME`).
-  **On Windows, turn on Developer Mode** (Settings → System → For developers):
-  `dx` symlinks native libraries into the APK and fails with
-  `os error 1314` otherwise.
+You always need [Rust](https://rustup.rs) (`rustup` picks the right version by
+itself) and, for the short commands below, [`just`](https://github.com/casey/just).
+
+| To build for | Also install |
+|---|---|
+| **Windows** | Nothing else |
+| **Linux** (Ubuntu, Debian) | `sudo apt install pkg-config libssl-dev libwebkit2gtk-4.1-dev libgtk-3-dev libxdo-dev` |
+| **Android** | [Dioxus CLI](https://dioxuslabs.com/learn/0.7/getting_started) (`dx`, the same version as `dioxus` in `Cargo.toml`), Android SDK, NDK r26 or r27, a JDK and Python 3 |
+
+### 2. Get the code and run it
 
 ```bash
-just run      # run the desktop app
-just desktop  # optimised desktop build
-just apk      # Android APK for ARM64 phones
-just check    # fmt + clippy + tests, the same gate as CI
+git clone https://github.com/Opennet-sastra/opennet
+cd opennet
+just run
 ```
 
-Bumping `version` in `Cargo.toml` on `master` publishes a release; see
-[docs/releasing.md](docs/releasing.md).
+| Command | Does |
+|---|---|
+| `just run` | Runs the desktop app |
+| `just desktop` | Optimised desktop build |
+| `just apk` | Android APK for ARM64 phones |
+| `just check` | Formatting, lints and tests, the same as CI |
 
-**Campus map data** is private and not in this repository. Builds without it
-use a small sample map (campus outline only) and skip the map tests;
-everything else works the same. Maintainers fetch the real map with
-`tools/fetch-map.sh`.
+### Good to know
 
-Logs: the library logs through the `log` crate. Run with `RUST_LOG=debug` on
-desktop, or read them with `adb logcat` on Android.
-
-**Captcha auto-solve** needs no setup: sastrakit runs the OCR model on
-[`tract`](https://github.com/sonos/tract), a pure-Rust runtime compiled into
-the app, on every platform.
-
-### Working on the library at the same time
-
-`Cargo.toml` pins sastrakit to a commit. To try local library changes,
-clone sastrakit next to this repository and uncomment the `[patch]` section at
-the bottom of `Cargo.toml`.
+- **The campus map looks almost empty.** The real map data is private, so your
+  build uses a small sample with only the campus outline. Everything else
+  works. Maintainers get the real map with `tools/fetch-map.sh`.
+- **Android build fails with `os error 1314` on Windows.** Turn on Developer
+  Mode in Settings → System → For developers.
+- **`JAVA_HOME` is not set.** Point it at Android Studio's `jbr` folder.
+- **Seeing logs.** Desktop: run with `RUST_LOG=debug`. Android: `adb logcat`.
+- **Changing [sastrakit](https://github.com/Opennet-sastra/sastrakit) too.**
+  Clone it next to this folder and uncomment `[patch]` at the end of
+  `Cargo.toml`.
+- **Publishing a version** is for maintainers: see
+  [docs/releasing.md](docs/releasing.md).
 
 ## Contributing
 

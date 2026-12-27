@@ -2,14 +2,10 @@
 <!-- The mark from ic_launcher_foreground without its safe-zone margins, so it
      fills the small box in a card header. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp" android:height="24dp" android:viewportWidth="360" android:viewportHeight="360">
-    <group android:translateX="-67" android:translateY="-88">
-        <path android:pathData="M348.9,257.6 A127,127 0 1,1 281.6,149.9"
-            android:strokeColor="@color/widget_primary" android:strokeWidth="52" android:strokeLineCap="round" />
-        <path android:pathData="M289.6,149.9 L395,152 L352.9,243.6"
-            android:strokeColor="@color/widget_primary" android:strokeWidth="11"
-            android:strokeLineCap="round" android:strokeLineJoin="round" />
-        <path android:fillColor="@color/widget_primary"
-            android:pathData="M365,152 a30,30 0 1,0 60,0 a30,30 0 1,0 -60,0" />
+    android:width="24dp" android:height="24dp" android:viewportWidth="316" android:viewportHeight="316">
+    <group android:translateX="-98" android:translateY="-98">
+        <path android:pathData="M281.4 136.7A122 122 0 1 0 375.3 230.6"
+            android:strokeColor="@color/widget_primary" android:strokeWidth="58" android:strokeLineCap="round" />
+        <path android:fillColor="@color/widget_primary" android:pathData="M310.3,169.7 a32,32 0 1,0 64,0 a32,32 0 1,0 -64,0" />
     </group>
 </vector>

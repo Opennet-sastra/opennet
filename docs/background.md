@@ -75,7 +75,7 @@ stops them and clears your building. What keeps it working:
   button that fixes each failed item.
 - **Missed exits:** a fix outside the circle by more than its accuracy is
   handled as leaving (updates stop, building cleared). The server also
-  forgets a building 30 minutes after the last update.
+  stops showing you there 30 minutes after the last update, and forgets it after a day.
 - **No stale re-share:** fix and left-campus jobs share one JobScheduler id,
   so the newest campus event replaces a pending older one.
 - **Sharing off or permission withdrawn:** the geofence is removed and your

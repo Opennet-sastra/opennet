@@ -91,7 +91,7 @@ mod tests {
             account,
             timetable,
         };
-        let here = "Not on campus right now".to_owned();
+        let here = "Tap to see them on the map".to_owned();
         let row = |p: Person| row_text(&p, 0);
         assert_eq!(
             row(person(Some(account.clone()), None)),

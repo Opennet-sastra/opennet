@@ -37,7 +37,7 @@ pub fn AppRoot() -> Element {
         online: Signal::new(true),
     });
     let auth = use_auth_provider();
-    if cfg!(all(target_os = "android", not(feature = "farewell"))) {
+    if cfg!(target_os = "android") {
         // Follow the open handle across switches and the signed-in flag
         // across login/logout, including a return to the same legacy slot.
         use_resource(move || async move {

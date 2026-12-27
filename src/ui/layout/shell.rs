@@ -238,7 +238,7 @@ pub fn AppShell() -> Element {
 
     rsx! {
         div { class,
-            if cfg!(all(target_os = "android", not(feature = "farewell"))) && auth.logged_in() {
+            if cfg!(target_os = "android") && auth.logged_in() {
                 WidgetLanding {}
             }
             OfflineBanner {}

@@ -162,8 +162,10 @@ shows the raw fix, which makes debugging easy.
 5. **Runs the simulator.** A second `use_future` ticks once a second and, while
    a route is playing, feeds the next replay fix to `simFix`. Switching the
    source resets the tracker; fixes from the other source are ignored.
-6. **Cleans up.** `use_drop` calls `window.opennetMap.stop()`, which stops the
-   GPS watch and removes the map.
+6. **Keeps the map.** `use_drop` calls `window.opennetMap.park()`: GPS stops, the
+   built map stays in memory. The next visit runs `live::RESUME_JS`, which puts
+   it back at once, or answers `build` when there is none (first visit, or the
+   GPU context was lost).
 
 **Demo friends.** `DEMO_FRIENDS` is a hard-coded list of `(name, zone name)`
 pairs. It has the same shape a future "who's where" query would return. The 👥
@@ -200,7 +202,9 @@ app's own header and tab bar. It also respects `env(safe-area-inset-*)` for notc
 | `resetView()` | Fits the campus outline. |
 | `setSource("gps" \| "sim")` | `sim` clears the geolocation watch; `gps` starts it again. |
 | `simFix(lat, lon, accuracy, move)` | Draws a simulated fix, moves the camera (`"fly"`, `"follow"` keeps it in view, `"none"`) and reports it as a `fix` with `simulated: true`. |
-| `stop()` | Clears the GPS watch and removes the map. |
+| `park()` | The tab closed: clears the GPS watch and what the visit drew, keeps the built map off screen. |
+| `resume(dioxus)` | The tab opened again: puts the kept map back (milliseconds). `false` when there is none or the GPU dropped it; then `start()` builds it. |
+| `stop()` | Removes the map. |
 
 GPS options: `enableHighAccuracy: true, maximumAge: 5000, timeout: 30000`.
 
@@ -297,8 +301,9 @@ used to show as just "on campus". Sharing therefore uses a grid
 - **When.** Only when the square changes: you must be 8 m past its edge, and
   (on the map screen) seen there in 2 fixes in a row. Moving inside a square
   sends nothing. The spot is the one from the fix that crossed the edge.
-  Every 10 min the last value is re-sent unchanged (the server forgets after
-  30 min). Fixes worse than 50 m are ignored; outside the campus circle clears.
+  Every 10 min the last value is re-sent unchanged (after 30 min you no
+  longer count as there). Fixes worse than 50 m are ignored; outside the campus circle
+  sends "left campus"; the last spot stays for friends who tap your name.
 - **Background.** Each location update (every 2–5 min on campus) runs in a
   fresh process, so the last sent value is kept in `presence-last.json` and
   `grid::background_send` decides: new square, heartbeat, or nothing.

@@ -97,12 +97,24 @@ impl ThemeHandle {
     }
 }
 
+/// Tells Android which theme's icon to show; "" is the default one.
+fn icon_script(choice: &Appearance) -> String {
+    let [light, dark] = if choice.icon {
+        [choice.resolved_id(false), choice.resolved_id(true)]
+    } else {
+        ["", ""]
+    };
+    format!(
+        "window.OpennetAndroid?.setAppIcon?.(\
+         matchMedia('(prefers-color-scheme: dark)').matches ? '{dark}' : '{light}')"
+    )
+}
+
 /// Loads the saved appearance synchronously before first paint (no flash of
 /// the wrong theme), provides `ThemeHandle` via context, and renders a root
 /// `div` carrying `data-theme` (mode), `data-light` and `data-dark` (the chosen
 /// themes), `data-fx` / `data-fx-sound` (motion and sound of a special theme,
 /// see `effects`) and, only when the person overrides the typeface, `data-font`.
-/// The app root and the farewell build both use this one provider.
 #[component]
 pub fn ThemeProvider(children: Element) -> Element {
     let appearance = use_signal(prefs::load);
@@ -117,6 +129,13 @@ pub fn ThemeProvider(children: Element) -> Element {
                 }
             }
         });
+    });
+    // The launcher icon follows, if asked to; Kotlin's `AppIcon` changes it
+    // when the app is left and knows which themes have an icon.
+    use_effect(move || {
+        if cfg!(target_os = "android") {
+            document::eval(&icon_script(&appearance.read()));
+        }
     });
     let choice = appearance();
     // Auto may switch at any moment, so both of its themes are ready.

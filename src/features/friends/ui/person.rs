@@ -7,6 +7,7 @@ use super::FriendsStore;
 use crate::features::account::state::use_account;
 use crate::features::campus_map::grid::SharedPlace;
 use crate::features::campus_map::presence;
+use crate::features::campus_map::SHOW_FRIEND;
 use crate::features::friends::remote::{self, RemoteFriend};
 use crate::features::friends::state::Person;
 use crate::ui::layout::{use_toast, Route};
@@ -16,7 +17,8 @@ use crate::ui::{
     TextVariant,
 };
 
-/// "Library · 5 min ago", "Ghost mode · location hidden", "Not on campus right now".
+/// "Library · 5 min ago", "Location hidden", or a pointer to the map, which is
+/// what asks the presence server for places.
 pub(super) fn spot_line(f: &RemoteFriend, now: i64) -> String {
     let place = f
         .zone_id
@@ -27,7 +29,7 @@ pub(super) fn spot_line(f: &RemoteFriend, now: i64) -> String {
         (Some(p), Some(t)) => format!("{p} · {}", presence::ago(t, now)),
         (Some(p), None) => p,
         (None, _) if f.ghost => "Location hidden".to_owned(),
-        (None, _) => "Not on campus right now".to_owned(),
+        (None, _) => "Tap to see them on the map".to_owned(),
     }
 }
 
@@ -81,7 +83,7 @@ pub fn PersonSheet(store: FriendsStore, person: Person, on_close: EventHandler<(
             ListRow {
                 title: label.clone(),
                 subtitle: if on {
-                    "They see the 30 m square you're in on campus".to_owned()
+                    "They see the 30 m square you're in, and your last one for a day".to_owned()
                 } else {
                     "Hidden from them, still shown to other friends".to_owned()
                 },
@@ -118,6 +120,7 @@ pub fn PersonSheet(store: FriendsStore, person: Person, on_close: EventHandler<(
         (Some(_), None) => "You'll stop seeing each other on the map.",
         _ => "Their timetable is deleted from this phone.",
     };
+    let account_id = person.account.as_ref().map(|a| a.id.clone());
     let open_reg = person.timetable.as_ref().map(|t| t.reg_no.clone());
 
     rsx! {
@@ -139,6 +142,7 @@ pub fn PersonSheet(store: FriendsStore, person: Person, on_close: EventHandler<(
                             None => "Not friends on the map. Scan each other's QR to add it.".to_owned(),
                         },
                         onclick: move |_| {
+                            SHOW_FRIEND.write().clone_from(&account_id);
                             on_close.call(());
                             navigator().push(Route::CampusMap {});
                         },

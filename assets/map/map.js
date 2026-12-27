@@ -4,8 +4,9 @@
 // JS -> Rust:  {kind: "ready"} | {kind: "fix", lat, lon, accuracy, simulated} | {kind: "error", message}
 //              | {kind: "select", id, name, class, levels, height, about}   (tap on a zone, or showPlace; all null
 //                for empty map; class/levels/height/about from the map data or null; not while source is "sim")
-// Rust -> JS:  window.opennetMap.highlight(zoneId) / .flyToZone(zoneId) / .showPlace(id) / .setFriends([{name, zone, ago?}])
+// Rust -> JS:  window.opennetMap.highlight(zoneId) / .flyToZone(zoneId) / .showPlace(id) / .setFriends([{name, zone, ago?, past?}])
 //               .recenter() / .resetView() / .stop() / .setTheme()
+//               .park() when the Map tab closes: the map stays built, off screen; .resume(dioxus) shows it again
 //               .setSource("gps" | "sim") / .simFix(lat, lon, accuracy, move)
 // Opening view: tilted (55°) on the SOC / LTC block; the first on-campus fix flies to the user once.
 // Colours come from the app's --c-* CSS variables (read from .ui-theme); the
@@ -32,6 +33,10 @@ window.opennetMap = (() => {
   let theme = null;
   let scenery = { trees: [], goals: [] }; // what three.js draws besides buildings
   let cleanup = [];
+  let holder = null; // our own element inside #campus-map; it outlives the tab
+  let parked = false; // the Map tab is closed, the map is kept
+  let contextLost = false; // the GPU dropped the map: build it again next time
+  let unwatchTheme = () => {};
   let lastFriends = [];
 
   const reduced = () => !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -460,6 +465,7 @@ window.opennetMap = (() => {
 .onm-dot{width:8px;height:8px;margin-top:7px;border-radius:50%;border:2px solid var(--c-surface);box-shadow:0 1px 4px rgba(0,0,0,.35)}
 .onm-bub:active .onm-card{transform:scale(.97)}
 @keyframes onm-pop{from{opacity:0;transform:translateY(8px) scale(.92)}}
+.onm-past .onm-card{opacity:.82}.onm-past .onm-av,.onm-past .onm-dot{filter:grayscale(.7)}
 @media (prefers-reduced-motion:reduce){.onm-in{animation:none}}
 .maplibregl-canvas{outline:none}`;
   function injectCss() {
@@ -1313,7 +1319,14 @@ window.opennetMap = (() => {
     renderFriends();
   }
 
+  const GPS_ERRORS = {
+    1: "Can't see your location. Allow it for opennet to show where you are.",
+    2: "No location right now. Trying again.",
+    3: "Still looking for your location.",
+  };
+
   function startGps() {
+    if (watchId !== null) return;
     if (!navigator.geolocation) {
       send({ kind: "error", message: "Location is not available in this WebView" });
       return;
@@ -1324,7 +1337,10 @@ window.opennetMap = (() => {
         send({ kind: "fix", lat: p.coords.latitude, lon: p.coords.longitude,
                accuracy: p.coords.accuracy, simulated: false });
       },
-      (e) => send({ kind: "error", message: `GPS error ${e.code}: ${e.message}` }),
+      (e) => {
+        console.warn("map: location", e.code, e.message);
+        send({ kind: "error", message: GPS_ERRORS[e.code] || GPS_ERRORS[2] });
+      },
       { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 },
     );
   }
@@ -1397,7 +1413,10 @@ window.opennetMap = (() => {
     mapReady = false;
     flewToMe = false;
     const b = campusBounds;
-    const container = document.getElementById("campus-map");
+    const container = holder = document.createElement("div");
+    holder.style.cssText = "position:absolute;inset:0";
+    document.getElementById("campus-map").append(holder);
+    parked = contextLost = false;
     theme = readTheme();
     map = new maplibregl.Map({
       container,
@@ -1430,18 +1449,59 @@ window.opennetMap = (() => {
         map.jumpTo(openCamera());
       }
       if (opts.buildings3d !== false) void installBuildings(map, geo);
+      if (parked) return; // resume() reports and starts GPS
       send({ kind: "ready" });
       if (source === "gps") startGps();
     });
+    map.getCanvas().addEventListener("webglcontextlost", () => { contextLost = true; });
     map.on("click", (e) => selectAt(e.point));
     // The container can be laid out after the map is created; keep the canvas in sync.
-    const ro = new ResizeObserver(() => map && map.resize());
+    const ro = new ResizeObserver(() => map && !parked && map.resize());
     ro.observe(container);
     cleanup.push(() => ro.disconnect());
     watchTheme();
     installPlacement(opts.simulateTaps);
     // Keep the eval channel open for as long as the map lives.
     await new Promise(() => {});
+  }
+
+  // The Map tab closed: stop GPS, clear what belonged to that visit and keep
+  // the built map. Its element leaves the page with #campus-map; MapLibre draws
+  // nothing while nothing changes.
+  function park() {
+    if (!map) return;
+    parked = true;
+    send = () => {};
+    if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+    watchId = null;
+    source = "gps";
+    map.stop();
+    highlight(null);
+    setFriends([]);
+  }
+
+  // The Map tab opened again: put the kept map back. False: there is none (or
+  // the GPU dropped it), so it has to be built with start().
+  async function resume(dioxus) {
+    if (!map || contextLost) { stop(); return false; }
+    const owner = map;
+    const deadline = Date.now() + 15000;
+    while (!document.getElementById("campus-map")) {
+      if (Date.now() > deadline || map !== owner) return false;
+      await new Promise((r) => setTimeout(r, 16));
+    }
+    send = (m) => dioxus.send(m);
+    parked = false;
+    document.getElementById("campus-map").append(holder);
+    map.resize();
+    unwatchTheme();
+    watchTheme(); // the themed element may be a new one
+    setTheme();
+    if (mapReady) {
+      send({ kind: "ready" });
+      if (source === "gps") startGps();
+    }
+    return true;
   }
 
   // Re-theme when the app flips light/dark: data-theme (or class/style) changes
@@ -1458,12 +1518,9 @@ window.opennetMap = (() => {
     const el = themeElement();
     mo.observe(el, opts);
     if (el !== document.documentElement) mo.observe(document.documentElement, opts);
-    cleanup.push(() => mo.disconnect());
-    if (window.matchMedia) {
-      const mq = window.matchMedia("(prefers-color-scheme: dark)");
-      mq.addEventListener("change", later);
-      cleanup.push(() => mq.removeEventListener("change", later));
-    }
+    const mq = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)");
+    mq?.addEventListener("change", later);
+    unwatchTheme = () => { mo.disconnect(); mq?.removeEventListener("change", later); };
   }
 
   // --- Location simulator (see docs/campus-map.md, "Testing without being on campus") ---
@@ -1616,7 +1673,8 @@ window.opennetMap = (() => {
     if (map && campusBounds) map.easeTo({ ...homeCamera(), duration: dur(600) });
   }
 
-  // friends: [{name, key, lat?, lon?, zone?, label?, ago?}]. A grid spot comes
+  // friends: [{name, key, lat?, lon?, zone?, label?, ago?, past?}] (`past`: a last
+  // place, not where they are; drawn faded, never sharing a card). A grid spot comes
   // with lat/lon (its centre) and a label ("near LTC"); an older zone share
   // with `zone`, drawn at the zone's label point. One bubble card per spot,
   // its tail and dot on it: initial, name and "Place · 2 min ago"; friends
@@ -1651,13 +1709,13 @@ window.opennetMap = (() => {
     const byKey = {};
     for (const f of lastFriends) {
       if (!at(f)) continue;
-      const key = f.key || f.zone;
+      const key = (f.past ? "past " : "") + (f.key || f.zone);
       (byKey[key] = byKey[key] || []).push(f);
     }
     Object.values(byKey).forEach((list, k) => {
       const zone = list[0].zone || null;
       const place = list[0].label || (zone && zoneInfo[zone] && zoneInfo[zone].name) || "";
-      const root = el("div", "onm-bub");
+      const root = el("div", list[0].past ? "onm-bub onm-past" : "onm-bub");
       const inner = el("div", "onm-in");
       inner.style.animationDelay = `${k * 70}ms`;
       const card = el("div", "onm-card");
@@ -1704,15 +1762,19 @@ window.opennetMap = (() => {
     watchId = null;
     for (const c of cleanup) c();
     cleanup = [];
+    unwatchTheme();
     if (buildings3d && map?.getLayer(buildings3d.id)) map.removeLayer(buildings3d.id);
     buildings3d = null;
     selectedId = null;
     if (map) map.remove();
     map = null;
+    holder?.remove();
+    holder = null;
+    mapReady = parked = contextLost = false;
     friendMarkers = [];
     lastFriends = [];
     send = () => {};
   }
 
-  return { start, highlight, flyToZone, showPlace, flyToPoint, setFriends, recenter, resetView, stop, setSource, simFix, setTheme };
+  return { start, highlight, flyToZone, showPlace, flyToPoint, setFriends, recenter, resetView, stop, park, resume, setSource, simFix, setTheme };
 })();

@@ -86,7 +86,7 @@ that never changes, which is what download buttons should link to.
 | Stable name | Contents |
 |---|---|
 | `opennet-arm64.apk` | Signed release build for ARM64 phones, package `io.github.opennet_sastra.opennet` (also `opennet-vX.Y.Z-arm64.apk`). |
-| `opennet-android-arm64.apk` | **Not the app.** The farewell build for the pre-1.1 package `com.example.Opennet` (see below). |
+| `opennet-android-arm64.apk` | **Not the app.** The last update of the pre-1.1 package `com.example.Opennet` (see below). |
 | `opennet-windows-x86_64-setup.exe` | NSIS installer: per-user install (no admin), Start menu entry, uninstaller; installs WebView2 if the PC lacks it. |
 | `opennet-linux-amd64.deb` | Debian/Ubuntu package with a menu entry; `apt` installs `libwebkit2gtk-4.1` with it. |
 | `SHA256SUMS.txt` | Checksums of every file. |
@@ -200,35 +200,24 @@ package name (permanent since 1.1); `[bundle] identifier` keys the Windows
 install, so changing it makes the next installer install a second copy
 instead of upgrading.
 
-## The package move (1.1) and the farewell build
+## The package move (1.1)
 
 Releases up to 1.0.3 used dx's default package `com.example.Opennet`; from
 1.1 the app is `io.github.opennet_sastra.opennet`. Android treats a new
-package as a different app, so installs can't update into it. Releases 1.1
-to 1.2.0 therefore also built the old package once more with
-`--features farewell` (`src/farewell.rs`) and uploaded it as
-`opennet-android-arm64.apk`, the name the pre-1.1 in-app updater downloads. That build replaces the old app in
-place (same package and key, newer version) and:
-
-- shows one screen: install the new opennet, sign in again, uninstall this;
-- clears its alarms and campus geofence when opened;
-- until then answers any background job with one "opennet has moved"
-  notification, and nothing else.
+package as a different app, so old installs can't update into it. They update
+once more into `opennet-android-arm64.apk`, which only says that the app moved
+and links to the new one. It was last built for 1.2.0: the Release workflow
+copies it from the previous release into each new one, so the old in-app
+updater always finds it. Its source was removed after 1.5.0 (tag
+`published/v1.5.0`, `src/farewell.rs`).
 
 The new app's updater only takes `opennet-arm64.apk` / `opennet-vX.Y.Z-arm64.apk`.
-Since 1.2.0 the farewell APK is no longer built (about 5 minutes a release,
-and it never changes): the Release workflow copies `opennet-android-arm64.apk`
-from the previous release into each new one, so installs that skip versions
-still land on it. To rebuild it (e.g. the text changes), build with
-`--features farewell` under the old package id `com.example.Opennet` (see
-git history of `release.yml` for the step) and attach it to the release.
 
 Google sign-in is tied to package + signing key: each package needs an
 Android OAuth client in Google Cloud (project `opennet-sastra`) with the
 release key's SHA-1 (`F6:AF:D4:90:…:11:75`, see the signing notes):
 `io.github.opennet_sastra.opennet`, and `io.github.opennet_sastra.opennet.dev`
-for dev builds. The farewell build doesn't sign in, so the old clients can
-stay or go.
+for dev builds.
 
 ## Android packaging
 
@@ -249,9 +238,8 @@ the APK is debuggable).
 
 When the Release workflow runs on a fork (any repository other than
 `Opennet-sastra/opennet`), the APK is built as
-`io.github.opennet_sastra.opennet.dev` (and the farewell APK as
-`com.example.Opennet.dev`). They install next to the production apps
-rather than clashing with them. Both show as "Opennet" in the launcher (dx
+`io.github.opennet_sastra.opennet.dev`. It installs next to the production app
+rather than clashing with it. Both show as "Opennet" in the launcher (dx
 names the app after the crate). Local `dx build` keeps the production name.
 
 Google sign-in in a dev build needs its own Android OAuth client in Google

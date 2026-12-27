@@ -14,8 +14,8 @@ location = { precision = "fine", description = "Show which campus building you a
 # Permanent package id (since 1.1). Changing it makes a different app:
 # installed copies can't update and Google sign-in (an Android OAuth client
 # per package + signing SHA-1) stops working. Releases before 1.1 used
-# com.example.Opennet; that package now gets the farewell build
-# (src/farewell.rs, release.yml). Android ids allow no hyphens, hence the
+# com.example.Opennet; that package gets a last "opennet moved"
+# APK, carried from release to release (release.yml). Android ids allow no hyphens, hence the
 # underscore in opennet_sastra.
 identifier = "io.github.opennet_sastra.opennet"
 gradle_dependencies = [

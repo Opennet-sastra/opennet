@@ -128,7 +128,7 @@ import kotlin.concurrent.thread
 import kotlin.math.roundToInt
 
 // Must match [android] identifier in Dioxus.toml (dx's generated Kotlin uses
-// BuildConfig from this package). Fork and farewell builds rewrite both;
+// BuildConfig from this package). Fork builds rewrite both;
 // see release.yml.
 typealias BuildConfig = io.github.opennet_sastra.opennet.BuildConfig
 
@@ -136,7 +136,72 @@ typealias BuildConfig = io.github.opennet_sastra.opennet.BuildConfig
 private const val MIN_TEXT_ZOOM = 85
 private const val MAX_TEXT_ZOOM = 150
 
-class MainActivity : WryActivity() {
+/**
+ * What Android starts (tools/android-icons.py puts it in the manifest). The
+ * name "MainActivity" there is the default launcher entry, an alias that
+ * [AppIcon] may switch off, so code that opens the app names this class.
+ */
+class AppActivity : MainActivity()
+
+/**
+ * The launcher icon in the app theme's colours. Each theme has a launcher
+ * entry (`Icon_<theme>`, tools/android-icons.py); exactly one is on.
+ */
+object AppIcon {
+    private const val PREFIX = "dev.dioxus.main."
+    private const val DEFAULT = "MainActivity"
+    private const val PREFS = "app-icon"
+    private const val KEY = "entry"
+
+    /** Remembers the entry for `theme` ("" for the default icon). */
+    fun want(context: Context, theme: String) {
+        val entry = if (theme.isEmpty()) DEFAULT else "Icon_" + theme.replace('-', '_')
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, entry).apply()
+    }
+
+    /**
+     * Switches to the remembered entry if it isn't on yet. An entry this
+     * version doesn't have means the default one: without any entry the app
+     * would be gone from the launcher.
+     */
+    fun apply(context: Context) {
+        val wanted = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null) ?: return
+        try {
+            val pm = context.packageManager
+            @Suppress("DEPRECATION")
+            val entries = pm.getPackageInfo(
+                context.packageName,
+                PackageManager.GET_ACTIVITIES or PackageManager.MATCH_DISABLED_COMPONENTS,
+            ).activities.orEmpty()
+                .filter { it.targetActivity == AppActivity::class.java.name }
+                .map { it.name.removePrefix(PREFIX) }
+            if (DEFAULT !in entries) return
+            val entry = wanted.takeIf { it in entries } ?: DEFAULT
+            fun set(name: String, on: Boolean) {
+                val component = ComponentName(context.packageName, PREFIX + name)
+                val now = when (pm.getComponentEnabledSetting(component)) {
+                    PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> true
+                    PackageManager.COMPONENT_ENABLED_STATE_DEFAULT -> name == DEFAULT
+                    else -> false
+                }
+                if (now == on) return
+                pm.setComponentEnabledSetting(
+                    component,
+                    if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                    else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                    PackageManager.DONT_KILL_APP,
+                )
+            }
+            // On first, then off: never a moment without an entry.
+            set(entry, true)
+            entries.filter { it != entry }.forEach { set(it, false) }
+        } catch (e: Exception) {
+            Log.w("opennet", "app icon: ${e.message}")
+        }
+    }
+}
+
+open class MainActivity : WryActivity() {
     private val scope = MainScope()
     private var webView: WebView? = null
 
@@ -294,6 +359,28 @@ class MainActivity : WryActivity() {
     }
     // endregion Home widgets
 
+    // The icon changes only once the app is left: launchers redraw then, and
+    // some phones close the app. Not when it opened something itself (a PDF,
+    // a payment, a permission): it has to be there to come back to.
+    private var openedOther = false
+
+    @Deprecated("Deprecated in Java")
+    override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
+        openedOther = true
+        @Suppress("DEPRECATION")
+        super.startActivityForResult(intent, requestCode, options)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        openedOther = false
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!openedOther && !isChangingConfigurations) AppIcon.apply(applicationContext)
+    }
+
     override fun onDestroy() {
         scope.cancel()
         webView = null
@@ -336,6 +423,10 @@ class MainActivity : WryActivity() {
         @JavascriptInterface
         fun refreshWidgets(clear: Boolean) = invalidateWidgets(applicationContext, clear)
         // endregion Home widgets
+
+        /** The launcher icon to use from the next time the app is left. */
+        @JavascriptInterface
+        fun setAppIcon(theme: String) = AppIcon.want(applicationContext, theme)
 
         /** Number of pages, or -1 if the file cannot be read. */
         @JavascriptInterface
@@ -828,6 +919,8 @@ class BgReceiver : BroadcastReceiver() {
                 ?.takeIf { it != BgSchedule.KIND_REARM }
                 ?.let { BgJobs.enqueue(context, it, intent.getStringExtra(BgSchedule.EXTRA_ARG) ?: "") }
         }
+        // An update can drop a theme, and its launcher entry with it.
+        if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) AppIcon.apply(context)
         BgSchedule.apply(context)
     }
 }

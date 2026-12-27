@@ -6,11 +6,11 @@
 //
 //   POST   /v1/me                    {"key"?: x25519 public key}   → my profile
 //   PUT    /v1/me/sharing            {"on": bool}                  ghost mode off/on
-//   PUT    /v1/me/spot               {"s": packed spot | null}
+//   PUT    /v1/me/spot               {"s": packed spot | null}     null: left campus, the last spot stays
 //   DELETE /v1/me                    my spot (sign-out)
 //   DELETE /v1/me/account            everything about me
 //   GET    /v1/roster                friends + open requests (ETag / 304)
-//   GET    /v1/friends               friends' spots (ETag / 304)
+//   GET    /v1/friends[?last=1]      friends' spots, with last=1 also where they last were (ETag / 304)
 //   POST   /v1/requests              {"reg": "128156078"}          send (or accept theirs)
 //   POST   /v1/requests/:reg/accept
 //   DELETE /v1/requests/:reg         decline theirs / cancel mine
@@ -265,7 +265,7 @@ export class Presence extends DurableObject<Env> {
         case "GET /roster":
           return await etagged(request, await this.rosterOf(c, me));
         case "GET /friends":
-          return await etagged(request, await store.friendSpots(c, id));
+          return await etagged(request, await store.friendSpots(c, id, new URL(request.url).searchParams.get("last") === "1"));
         case "POST /requests":
           return await this.request(c, me, request);
         case "POST /requests/:reg/accept":

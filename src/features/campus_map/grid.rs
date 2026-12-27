@@ -9,7 +9,7 @@
 //! Sending happens only when the square changes ([`GridTracker`]), with a
 //! little hysteresis so GPS jitter on an edge doesn't flip squares; the 10 m
 //! spot is whatever the fix that crossed the edge said. A heartbeat re-sends
-//! the last value unchanged, because the server forgets a place after 30 min.
+//! the last value unchanged, because after 30 min you no longer count as there.
 //!
 //! The origin and sizes are constants on purpose: every phone, and every
 //! future version of the map data, must cut the same squares.

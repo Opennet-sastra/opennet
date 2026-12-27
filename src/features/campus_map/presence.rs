@@ -26,11 +26,25 @@ pub struct FriendPresence {
     pub id: String,
     pub name: String,
     pub avatar_url: Option<String>,
+    /// Where they are now or, when not `here`, where they last were.
     pub zone_id: Option<String>,
-    /// Unix seconds.
+    /// Unix seconds: when they were there.
     pub updated_at: Option<i64>,
+    /// There now, as the server sees it (see [`FriendPresence::is_here`]).
+    pub here: bool,
     /// The friend turned sharing off (ghost mode): no place, on purpose.
     pub ghost: bool,
+}
+
+/// A place older than this is where someone was, not where they are.
+pub const FRESH_SECS: i64 = 30 * 60;
+
+impl FriendPresence {
+    /// In their place right now. Checked against the clock too: a list kept
+    /// while the server can't be reached grows old.
+    pub fn is_here(&self, now: i64) -> bool {
+        self.here && self.zone_id.is_some() && self.updated_at.is_none_or(|t| now - t < FRESH_SECS)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -101,6 +115,8 @@ pub fn parse(body: &str) -> Result<Vec<FriendPresence>, String> {
             id: r.friend_id,
             name: r.display_name.unwrap_or_default(),
             avatar_url: r.avatar_url,
+            // This path only ever returns fresh places.
+            here: r.zone_id.is_some(),
             zone_id: r.zone_id,
             updated_at: r
                 .updated_at
@@ -111,17 +127,19 @@ pub fn parse(body: &str) -> Result<Vec<FriendPresence>, String> {
         .collect())
 }
 
-/// Friends with a known zone first, ghosts last, then most recently
+/// Friends who are there now first, then those with a last place, ghosts last, then most recently
 /// updated, then by name.
 pub fn sorted(mut v: Vec<FriendPresence>) -> Vec<FriendPresence> {
     v.sort_by(|a, b| {
         (
+            !a.here,
             a.zone_id.is_none(),
             a.ghost,
             Reverse(a.updated_at),
             a.name.to_lowercase(),
         )
             .cmp(&(
+                !b.here,
                 b.zone_id.is_none(),
                 b.ghost,
                 Reverse(b.updated_at),
@@ -140,15 +158,36 @@ pub fn no_place_label(friend: &FriendPresence) -> &'static str {
     }
 }
 
-/// "just now", "5 min ago", "1 h ago".
+/// A friend's row in the list under the map. When they were there shows only
+/// once the row is tapped (`open`): "Library · 5 min ago", or for someone who
+/// left, "Last seen at Library · 2 hr ago".
+pub fn row_line(friend: &FriendPresence, place: Option<&str>, open: bool, now: i64) -> String {
+    let Some(place) = place else {
+        return no_place_label(friend).to_owned();
+    };
+    let when = friend.updated_at.map(|t| ago(t, now));
+    match (friend.is_here(now), open, when) {
+        (true, true, Some(when)) => format!("{place} · {when}"),
+        (true, ..) => place.to_owned(),
+        (false, true, Some(when)) => format!("Last seen at {place} · {when}"),
+        (false, true, None) => format!("Last seen at {place}"),
+        (false, false, _) => "Not here now · tap for last place".to_owned(),
+    }
+}
+
+/// "just now", "40 sec ago", "5 min ago", "1 hr ago", "2 days ago".
 pub fn ago(updated_at: i64, now: i64) -> String {
     let secs = (now - updated_at).max(0);
-    if secs < 60 {
+    if secs < 10 {
         "just now".to_owned()
+    } else if secs < 60 {
+        format!("{secs} sec ago")
     } else if secs < 3600 {
         format!("{} min ago", secs / 60)
+    } else if secs < 48 * 3600 {
+        format!("{} hr ago", secs / 3600)
     } else {
-        format!("{} h ago", secs / 3600)
+        format!("{} days ago", secs / 86_400)
     }
 }
 
@@ -463,6 +502,7 @@ mod tests {
             name: name.to_owned(),
             avatar_url: None,
             zone_id: zone.map(str::to_owned),
+            here: zone.is_some(),
             updated_at: at,
             ghost: false,
         }
@@ -502,11 +542,34 @@ mod tests {
 
     #[test]
     fn ago_text() {
-        assert_eq!(ago(100, 130), "just now");
+        assert_eq!(ago(100, 105), "just now");
+        assert_eq!(ago(100, 140), "40 sec ago");
         assert_eq!(ago(100, 100 + 300), "5 min ago");
-        assert_eq!(ago(0, 3600), "1 h ago");
-        assert_eq!(ago(0, 3 * 3600 + 5), "3 h ago");
+        assert_eq!(ago(0, 3600), "1 hr ago");
+        assert_eq!(ago(0, 3 * 3600 + 5), "3 hr ago");
+        assert_eq!(ago(0, 3 * 86_400), "3 days ago");
         assert_eq!(ago(500, 100), "just now");
+    }
+
+    #[test]
+    fn the_time_shows_only_when_tapped() {
+        let now = 10_000;
+        let here = fp("A", Some("z"), Some(now - 300));
+        assert!(here.is_here(now) && !here.is_here(now + FRESH_SECS));
+        let row = |f: &FriendPresence, open| row_line(f, Some("Library"), open, now);
+        assert_eq!(row(&here, false), "Library");
+        assert_eq!(row(&here, true), "Library · 5 min ago");
+        let left = FriendPresence {
+            here: false,
+            updated_at: Some(now - 7200),
+            ..here
+        };
+        assert_eq!(row(&left, false), "Not here now · tap for last place");
+        assert_eq!(row(&left, true), "Last seen at Library · 2 hr ago");
+        assert_eq!(
+            row_line(&fp("B", None, None), None, true, now),
+            "Not on campus right now"
+        );
     }
 
     #[test]
