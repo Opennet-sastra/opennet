@@ -31,7 +31,7 @@ pub fn AccountScreen() -> Element {
     }
 }
 
-/// Themes: live preview, one row of category tabs, swatches, then Apply.
+/// Themes: the one in force with its options, then tiles that apply on a tap.
 #[component]
 pub fn ThemesScreen() -> Element {
     rsx! {

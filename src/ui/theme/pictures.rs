@@ -10,7 +10,7 @@ use base64::{engine::general_purpose::STANDARD, Engine as _};
 use super::css::tint_of;
 use super::palette::ThemeEntry;
 
-// `PICTURES` and `FACES`: `&[(&str, &[u8])]`, theme id and WebP bytes.
+// `PICTURES`, `FACES` and `THUMBS`: `&[(&str, &[u8])]`, theme id and WebP bytes.
 include!(concat!(env!("OUT_DIR"), "/theme_pictures.rs"));
 
 /// How much of the page colour lies over the picture.
@@ -22,10 +22,19 @@ pub(crate) fn has_picture(id: &str) -> bool {
     PICTURES.iter().any(|(name, _)| *name == id)
 }
 
-/// The theme's small square picture as an `img` source, for its swatch.
-pub fn theme_face(id: &str) -> Option<String> {
-    let (_, bytes) = FACES.iter().find(|(name, _)| *name == id)?;
+fn image_source(pictures: &[(&str, &[u8])], id: &str) -> Option<String> {
+    let (_, bytes) = pictures.iter().find(|(name, _)| *name == id)?;
     Some(format!("data:image/webp;base64,{}", STANDARD.encode(bytes)))
+}
+
+/// The theme's small square picture as an `img` source, for its tile.
+pub fn theme_face(id: &str) -> Option<String> {
+    image_source(FACES, id)
+}
+
+/// The theme's background picture at tile size, as an `img` source.
+pub fn theme_thumb(id: &str) -> Option<String> {
+    image_source(THUMBS, id)
 }
 
 /// Declarations for a theme rule. Every scope sets all of them, so a preview
@@ -52,8 +61,8 @@ pub(crate) fn vars(entry: &ThemeEntry, picture: bool) -> String {
 }
 
 /// The rule holding a theme's picture; theme rules refer to it by name. The
-/// provider adds it for the theme in force and the Themes screen for the one
-/// being browsed: all of them in the stylesheet would slow down every start.
+/// provider adds it for the theme in force: all of them in the stylesheet would
+/// slow down every start.
 pub(crate) fn picture_css(id: &str) -> Option<String> {
     let (_, bytes) = PICTURES.iter().find(|(name, _)| *name == id)?;
     Some(format!(
@@ -205,17 +214,18 @@ mod tests {
 
     #[test]
     fn every_picture_belongs_to_a_theme() {
-        for (id, bytes) in PICTURES.iter().chain(FACES) {
+        for (id, bytes) in PICTURES.iter().chain(FACES).chain(THUMBS) {
             assert!(palette::find(id).is_some(), "{id} is not a theme");
             assert_eq!(&bytes[8..12], b"WEBP", "{id} is not a WebP file");
         }
     }
 
     #[test]
-    fn every_special_theme_has_a_picture_and_a_face() {
+    fn every_special_theme_has_its_pictures() {
         for entry in palette::all().filter(|e| e.category == Category::Special) {
             assert!(has_picture(entry.id), "{} has no picture", entry.id);
             assert!(theme_face(entry.id).is_some(), "{} has no face", entry.id);
+            assert!(theme_thumb(entry.id).is_some(), "{} has no thumb", entry.id);
         }
         assert!(theme_face("midas-dark").is_none());
     }

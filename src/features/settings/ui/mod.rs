@@ -6,11 +6,13 @@ mod account;
 pub(crate) mod campus_check;
 mod confirm;
 mod dev_tools;
+pub(crate) mod first_theme;
 mod notifications;
 mod row;
 mod screens;
 mod sign_out;
-pub(crate) mod theme_preview;
+pub(crate) mod theme_picker;
 pub(crate) mod themes_screen;
 
+pub use first_theme::FirstTheme;
 pub use screens::{AccountScreen, DevToolsScreen, NotificationsScreen, ThemesScreen};

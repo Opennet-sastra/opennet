@@ -77,7 +77,7 @@ here: install the new opennet, sign in again, then uninstall the old one.
 | **Friends** | Add friends by register number or QR (up to 5, or 10 for supporters), see their timetables and who is free, and, if they share, where they are on campus or were last. One switch turns friends and the live map off |
 | **Widgets** | Android home-screen widgets: attendance, current class, timetable and mess menu |
 | **You** | Profile, hostel in/out logs, fee dues and receipts |
-| **Themes** | 23 special themes with scenery, motion and sound, and 22 plain ones, all with a live preview; can follow the phone's light or dark setting, and on Android the app icon can match |
+| **Themes** | 23 special themes with scenery, motion and sound, and 22 plain ones, picked on first start or any time in More, applied in one tap; can follow the phone's light or dark setting, and on Android the app icon can match |
 | **Offline** | Everything you have synced stays readable without a connection |
 
 ## How it works

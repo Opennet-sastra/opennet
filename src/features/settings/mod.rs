@@ -4,7 +4,7 @@
 pub mod model;
 pub mod service;
 pub mod state;
-pub mod theme_draft;
+pub mod theme_choice;
 pub mod ui;
 
-pub use ui::{AccountScreen, DevToolsScreen, NotificationsScreen, ThemesScreen};
+pub use ui::{AccountScreen, DevToolsScreen, FirstTheme, NotificationsScreen, ThemesScreen};

@@ -21,7 +21,7 @@ pub use effects::Effect;
 pub use fonts::Font;
 pub use palette::{Category, Palette, Scheme, ThemeEntry, Tone, CATALOG};
 pub(crate) use pictures::picture_css;
-pub use pictures::theme_face;
+pub use pictures::{theme_face, theme_thumb};
 pub use prefs::Appearance;
 pub use provider::{use_theme, ThemeHandle, ThemeMode, ThemeProvider};
 pub use tokens::{Elevation, FontSize, FontWeight, Radius, Space};

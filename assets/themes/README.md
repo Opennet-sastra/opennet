@@ -11,8 +11,12 @@ cards, header and tab bar turn into tinted glass over it by themselves.
 - Every text colour must keep 4.5:1 everywhere on it. `cargo test` checks this
   and names the spot that is too bright (or, for a light theme, too dark).
 
-`faces/<theme id>.webp` is the theme's round swatch on the Themes screen: a square
-close-up of the face, 160 x 160, at most 16 KB, without the dimming of the
-background. Without one the swatch shows the theme's colours.
+A theme's tile on the Themes screen uses two more files:
+
+- `thumbs/<theme id>.webp`: the background at 240 x 320, at most 24 KB.
+- `faces/<theme id>.webp`: a square close-up of the face, 160 x 160, at most
+  16 KB, without the dimming of the background.
+
+Without them the tile shows the theme's colours.
 
 Only add pictures this project may publish.

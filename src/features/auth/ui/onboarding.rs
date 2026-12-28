@@ -114,7 +114,7 @@ const LOGO_SVG: &str = r#"<svg viewBox="0 0 512 512" width="100%" height="100%" 
 /// `--base` offsets the card items' stagger: after the hero on a full
 /// entrance, right away on a step handoff.
 const CSS: &str = "\
-.ob{--base:4;--ease:cubic-bezier(.2,.8,.2,1);position:relative;flex:1;min-height:0;overflow:hidden;background:var(--c-bg)}\
+.ob{--base:4;--ease:cubic-bezier(.2,.8,.2,1);position:relative;flex:1;min-height:0;overflow:hidden;background:var(--fx-page)}\
 .ob__glow{position:absolute;inset:0;pointer-events:none;overflow:hidden}\
 .ob__blob{position:absolute;left:50%;border-radius:50%;background:radial-gradient(closest-side,var(--c-primary),transparent);will-change:transform}\
 .ob__blob--a{width:440px;height:440px;top:-150px;margin-left:-280px;opacity:.22;animation:ob-drift-a 18s ease-in-out infinite alternate}\

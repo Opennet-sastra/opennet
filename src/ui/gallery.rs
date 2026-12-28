@@ -556,52 +556,33 @@ fn Gallery() -> Element {
             }
         }
         Specimen { name: "themes",
-            div { class: "ui-themes",
-                crate::features::settings::ui::themes_screen::ThemeBrowser {
-                    selected: "midas-dark",
-                    font: crate::ui::theme::Font::Auto,
-                    onopen: |_| {},
-                    onpick: |_| {},
-                    onkey: |_| {},
-                }
-                crate::features::settings::ui::themes_screen::ThemeOptions {
-                    follow: true,
-                    light: "carbon-coral-light",
-                    dark: "midas-dark",
-                    font: crate::ui::theme::Font::Auto,
-                    onfollow: |_| {},
-                    onfont: |_| {},
-                }
-            }
+            crate::features::settings::ui::themes_screen::ThemeBrowser { selected: "midas-dark", onpick: |_| {}, onoptions: |()| {} }
         }
         Specimen { name: "themes-light",
-            div { class: "ui-themes",
-                crate::features::settings::ui::themes_screen::ThemeBrowser {
-                    selected: "swiss-light",
-                    font: crate::ui::theme::Font::Auto,
-                    onopen: |_| {},
-                    onpick: |_| {},
-                    onkey: |_| {},
-                }
-                crate::features::settings::ui::themes_screen::ThemeOptions {
-                    follow: false,
-                    light: "swiss-light",
-                    dark: "midnight-club-dark",
-                    font: crate::ui::theme::Font::Auto,
-                    onfollow: |_| {},
-                    onfont: |_| {},
-                }
-            }
+            crate::features::settings::ui::themes_screen::ThemeBrowser { selected: "swiss-light", onpick: |_| {}, onoptions: |()| {} }
         }
         Specimen { name: "themes-special",
-            div { class: "ui-themes",
-                crate::features::settings::ui::themes_screen::ThemeBrowser {
-                    selected: "webline-dark",
-                    font: crate::ui::theme::Font::Auto,
-                    onopen: |_| {},
-                    onpick: |_| {},
-                    onkey: |_| {},
-                }
+            crate::features::settings::ui::themes_screen::ThemeBrowser { selected: "webline-dark", onpick: |_| {}, onoptions: |()| {} }
+        }
+        Specimen { name: "theme-options",
+            crate::features::settings::ui::themes_screen::ThemeOptions {
+                saved: crate::ui::theme::Appearance {
+                    dark: "midnight-club-dark",
+                    light: "grand-voyage-light",
+                    ..Default::default()
+                },
+                icon_switch: true,
+                onfollow: |_| {},
+                onchange: |_| {},
+            }
+        }
+        Specimen { name: "first-theme",
+            crate::features::settings::ui::first_theme::FirstThemeBody {
+                selected: "carbon-coral-dark",
+                default_id: "carbon-coral-dark",
+                all: false,
+                onall: |()| {},
+                onpick: |_| {},
             }
         }
         Specimen { name: "sheet-sections",
@@ -1087,7 +1068,7 @@ fn ui_gallery() {
         crate::features::exam_schedule::ui::timeline::CSS,
         crate::features::academic_calendar::ui::CSS,
         crate::features::mess::ui::week_sheet::CSS,
-        crate::features::settings::ui::theme_preview::CSS,
+        crate::features::settings::ui::theme_picker::CSS,
         crate::features::settings::ui::themes_screen::CSS,
         crate::features::campus_map::ui::map_controls::CSS,
     ]

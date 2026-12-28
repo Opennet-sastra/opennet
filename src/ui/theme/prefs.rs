@@ -216,6 +216,17 @@ pub fn save(appearance: &Appearance) -> io::Result<()> {
     save_to(&dir, appearance)
 }
 
+/// True until an appearance is saved for the first time (a new install).
+pub fn never_saved() -> bool {
+    data_dir().is_some_and(|dir| never_saved_in(&dir))
+}
+
+fn never_saved_in(dir: &Path) -> bool {
+    [FILE, OLD_MODE_FILE, OLD_FAMILY_FILE]
+        .iter()
+        .all(|name| !dir.join(name).exists())
+}
+
 fn load_from(dir: &Path) -> Appearance {
     match std::fs::read_to_string(dir.join(FILE)) {
         Ok(text) => Appearance::from_text(&text).unwrap_or_default(),
@@ -488,6 +499,17 @@ mod appearance_tests {
         let fixed = wrong.normalized();
         assert_eq!((fixed.light, fixed.dark), (DEFAULT_LIGHT, DEFAULT_DARK));
         assert_eq!(chosen().normalized(), chosen());
+    }
+
+    #[test]
+    fn only_a_new_install_has_never_saved() {
+        let dir = TempDir::new();
+        assert!(never_saved_in(&dir.0));
+        save_to(&dir.0, &Appearance::default()).unwrap();
+        assert!(!never_saved_in(&dir.0), "keeping the default counts");
+        let old = TempDir::new();
+        std::fs::write(old.0.join(OLD_MODE_FILE), "dark").unwrap();
+        assert!(!never_saved_in(&old.0));
     }
 
     #[test]

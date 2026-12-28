@@ -73,6 +73,14 @@ impl ThemeHandle {
         Ok(())
     }
 
+    /// Saves the choice in force even if it is the default, so the app does not
+    /// ask for a theme again.
+    pub fn keep(&self) {
+        if let Err(e) = prefs::save(&self.appearance.peek()) {
+            log::warn!("theme: could not save appearance: {e}");
+        }
+    }
+
     /// Like [`ThemeHandle::apply`] for a control that has no place to show an
     /// error yet: a failed save is logged and nothing changes.
     fn apply_logged(&mut self, next: Appearance) {

@@ -97,13 +97,14 @@ fn find_webview2_dll(build_dir: &Path) -> Option<PathBuf> {
 // ── Theme pictures ───────────────────────────────────────────────────────────
 //
 // `assets/themes/<theme id>.webp` becomes that theme's background, and
-// `assets/themes/faces/<theme id>.webp` its swatch on the Themes screen. None
-// are needed to build. See assets/themes/README.md.
+// `thumbs/` and `faces/` hold its tile on the Themes screen. None are needed to
+// build. See assets/themes/README.md.
 
 fn theme_pictures() {
     let mut code = String::new();
     embed_pictures(&mut code, "PICTURES", "assets/themes", 400);
     embed_pictures(&mut code, "FACES", "assets/themes/faces", 16);
+    embed_pictures(&mut code, "THUMBS", "assets/themes/thumbs", 24);
     let out = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR")).join("theme_pictures.rs");
     fs::write(out, code).expect("write theme_pictures.rs");
 }
