@@ -232,7 +232,7 @@ fn AttendanceCard() -> Element {
     let kit = use_auth().kit();
     let rows = kit
         .as_ref()
-        .and_then(|k| att_service::read_courses(k).ok())
+        .and_then(|k| Some(att_service::current(k, att_service::read_courses(k).ok()?).rows))
         .unwrap_or_default();
     let status = kit
         .as_ref()
@@ -252,12 +252,18 @@ fn AttendanceCard() -> Element {
         }
     });
     let Some(pct) = summary.percent else {
+        // Courses without hours: the first weeks, before the portal has any.
+        let line = match rows.len() {
+            0 => "No attendance recorded yet. Pull down to refresh.".to_owned(),
+            1 => "No classes marked yet for your course.".to_owned(),
+            n => format!("No classes marked yet for your {n} courses."),
+        };
         return rsx! {
             {banner}
             Card { onclick: open,
                 Stack { gap: Space::Sm,
                     Text { variant: TextVariant::Heading, "Attendance" }
-                    Text { variant: TextVariant::Caption, "No attendance recorded yet. Pull down to refresh." }
+                    Text { variant: TextVariant::Caption, "{line}" }
                 }
             }
         };

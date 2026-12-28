@@ -14,6 +14,11 @@ pub const OFFICIAL_REPO: &str = "Opennet-sastra/opennet";
 /// Built by a fork's release workflow.
 pub const DEV: bool = set(option_env!("OPENNET_DEV_BUILD"));
 
+/// Packaged for the Microsoft Store (`.github/workflows/store.yml`). The Store
+/// updates the app itself and has its own rules for payments, so this build
+/// has no update check and no way to pay (docs/microsoft-store.md).
+pub const STORE: bool = set(option_env!("OPENNET_STORE_BUILD"));
+
 /// Settings → Developer tools and the map simulator are available.
 pub const DEVELOPER_TOOLS: bool = DEV || cfg!(debug_assertions);
 
@@ -26,8 +31,12 @@ const fn set(value: Option<&str>) -> bool {
 }
 
 /// `owner/name` of the public repo this build updates from; `None`: no
-/// update checks (a dev build with no public releases repo configured).
+/// update checks (a dev build with no public releases repo configured, or
+/// the Microsoft Store build).
 pub fn update_repo() -> Option<&'static str> {
+    if STORE {
+        return None;
+    }
     resolve_update_repo(DEV, option_env!("OPENNET_UPDATE_REPO"))
 }
 

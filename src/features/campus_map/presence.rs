@@ -262,6 +262,11 @@ async fn send_unguarded(
     retry: Retry,
     build: impl FnOnce(&SupabaseConfig, &Session) -> reqwest::RequestBuilder,
 ) -> Result<String, PresenceError> {
+    if crate::features::demo::active() {
+        return Err(crate::features::demo::server::refused(
+            crate::features::demo::NOT_IN_DEMO,
+        ));
+    }
     let (cfg, s) = session(account).await?;
     send_with(&cfg, &s, retry, build).await
 }

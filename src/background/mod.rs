@@ -66,7 +66,8 @@ pub fn set_widget_samples_enabled(on: bool) {
 /// Request a fresh local read. An account change also clears all visible
 /// widget rows before any queued read can finish.
 pub fn refresh_widgets(clear: bool) {
-    if cfg!(target_os = "android") {
+    // Widgets show the real accounts, never the demo.
+    if cfg!(target_os = "android") && !crate::core::demo::active() {
         dioxus::prelude::document::eval(&format!(
             "window.OpennetAndroid?.refreshWidgets?.({clear})"
         ));

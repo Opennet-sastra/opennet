@@ -9,6 +9,7 @@ use tokio::sync::broadcast::error::RecvError;
 use super::accounts::{self, AccountEntry, Registry};
 use super::logic::LoginFailure;
 use super::service::{self, KitHandle};
+use crate::features::demo;
 
 /// Provided once by `AppRoot`. `Copy`: it is a bundle of signals.
 #[derive(Clone, Copy)]
@@ -216,6 +217,9 @@ impl AuthState {
     /// Opens a fresh, empty slot; the shell then shows Login. Cancel returns
     /// to the account that was active.
     pub fn add_account(mut self) -> Result<(), String> {
+        if demo::active() {
+            return Err("exit the demo first, then sign in.".into());
+        }
         let previous = self.active_id();
         let slot = accounts::new_slot_id();
         self.switch_to(&slot)?;
@@ -240,10 +244,23 @@ impl AuthState {
         Ok(())
     }
 
+    /// Ends the demo: lets go of its database, so its files can be deleted,
+    /// and goes back to the real data.
+    pub fn leave_demo(mut self) {
+        self.handle.set(None);
+        demo::leave();
+    }
+
     /// Signs the active account out: wipes its data and vault key and removes
     /// it from the list. Switches to another signed-in account if there is
     /// one; otherwise a fresh slot is opened and the caller shows Login.
+    ///
+    /// In the demo this ends the demo.
     pub async fn sign_out(mut self) -> Result<(), String> {
+        if demo::active() {
+            self.leave_demo();
+            return Ok(());
+        }
         let current = self.handle.read().clone();
         if let Some(handle) = current {
             service::wipe(&handle).await?;

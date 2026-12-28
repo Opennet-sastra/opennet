@@ -8,7 +8,11 @@ use crate::ui::primitives::{Align, Axis, ProgressBar, Stack, Text, TextVariant};
 use crate::ui::theme::{Space, Tone};
 
 /// Traffic-light tone of a present/total pair (see `logic::standing`).
+/// Neutral before any class is marked: nothing to warn about yet.
 pub fn standing_tone(present: u32, total: u32, target: Target) -> Tone {
+    if total == 0 {
+        return Tone::Neutral;
+    }
     match logic::standing(present, total, target) {
         Standing::Safe => Tone::Success,
         Standing::Caution => Tone::Warning,
@@ -91,6 +95,7 @@ mod tests {
     fn advice_line_has_no_present_over_total() {
         let t = Target(75);
         assert_eq!(advice(0, 0, t), "No classes yet");
+        assert_eq!(standing_tone(0, 0, t), Tone::Neutral);
         assert_eq!(advice(40, 40, t), "Can skip 13");
         assert_eq!(advice(5, 10, t), "Attend next 10");
     }

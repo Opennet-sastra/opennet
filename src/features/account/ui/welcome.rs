@@ -7,6 +7,7 @@ use crate::features::account::use_account;
 use crate::features::auth::logic::session_redirect;
 use crate::features::auth::ui::{mark_step_done, Onboarding, RedirectTo};
 use crate::features::auth::use_auth;
+use crate::features::demo::TryDemo;
 use crate::features::settings::FirstTheme;
 use crate::ui::layout::Route;
 use crate::ui::primitives::{Banner, Button, ButtonVariant, Spinner};
@@ -84,6 +85,9 @@ pub fn Welcome() -> Element {
                             mark_step_done();
                             account.skip();
                         },
+                    }
+                    if !auth.logged_in() {
+                        TryDemo {}
                     }
                 }
             }

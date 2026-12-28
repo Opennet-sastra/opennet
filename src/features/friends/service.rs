@@ -9,6 +9,7 @@ use sastrakit::{ClientConfig, Credentials, FetchResult, PortalClient, PortalErro
 use super::logic::from_portal;
 use super::model::FriendTimetable;
 use crate::features::auth::service::OcrSolver;
+use crate::features::demo;
 
 /// Why a fetch failed, worded for the user.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -20,6 +21,8 @@ pub enum FetchError {
     NoTimetable,
     /// The page didn't look like a timetable: never show a guess.
     Format,
+    /// Asked for in the demo, which contacts nobody.
+    Demo,
     Other(String),
 }
 
@@ -31,6 +34,7 @@ impl FetchError {
             Self::NoTimetable => "The portal has no timetable for this student yet.".into(),
             // Between semesters the portal shows no timetable table at all.
             Self::Format => "Their timetable isn't on the portal yet (between semesters?). Try again later.".into(),
+            Self::Demo => "The demo can't fetch timetables: it never contacts SASTRA.".into(),
             Self::Other(e) => format!("Couldn't fetch the timetable ({e})."),
         }
     }
@@ -57,6 +61,9 @@ pub async fn fetch_timetable(
     dob: chrono::NaiveDate,
     now_unix: i64,
 ) -> Result<FriendTimetable, FetchError> {
+    if demo::active() {
+        return demo::friend_timetable(reg_no).ok_or(FetchError::Demo);
+    }
     let config = ClientConfig {
         captcha_attempts: 2,
         ..ClientConfig::default()
@@ -103,6 +110,9 @@ impl DobCheck {
 
 /// Logs into the parent portal as `reg_no` / `dob` and straight out again.
 pub async fn check_dob(reg_no: &str, dob: chrono::NaiveDate) -> DobCheck {
+    if demo::active() {
+        return DobCheck::Accepted;
+    }
     let config = ClientConfig {
         captcha_attempts: 2,
         ..ClientConfig::default()

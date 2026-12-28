@@ -48,6 +48,11 @@ pub fn message(e: &PresenceError) -> String {
 }
 
 pub async fn submit(account: AccountState, report: &Report) -> Result<(), PresenceError> {
+    if crate::features::demo::active() {
+        return Err(crate::features::demo::server::refused(
+            "The demo doesn't send reports.",
+        ));
+    }
     let install = install_id().map_err(PresenceError::Server)?;
     let args = serde_json::json!({
         "p_kind": report.kind.key(),

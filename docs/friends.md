@@ -136,12 +136,20 @@ Google sign-in.
 - **Adding:** type a friend's reg no, or scan their QR
   (`https://opennet.punith.tech/#f2.<reg no>`, nothing else in it). They get a
   request and accept. Asking someone who already asked you makes you friends.
-- **Timetables** still come from the parent portal with the friend's DOB.
-  Once friends, each phone seals its own reg no + DOB (the one Student details
-  or Friends checked with the parent portal) to the friend's long-term card
-  key and leaves it on the service, which can't open it
-  (`friends/cloud.rs`, `sync`). Until you give your DOB, friends wait for
-  your timetable and Friends asks for it.
+- **Timetables need no request.** *Add a friend's timetable* (Friends, or
+  Timetable → Friends) asks for the friend's reg no and DOB, and this phone
+  reads their timetable from the parent portal and keeps it on this phone
+  (`ui/add_sheet.rs`, `service::fetch_timetable`). The friend does nothing and
+  isn't told, no opennet account is needed, and nothing goes to our service.
+  It works signed out and with Friends switched off. A friend from a request
+  whose timetable is missing needs only their DOB (tap them → Timetable).
+  The DOB is the parent portal's password, so the sheet asks for it only from
+  friends who gave it.
+- **Cards** still save that step between friends from a request: a phone that
+  already knows its owner's DOB (Student details, checked with the parent
+  portal) seals reg no + DOB to the friend's long-term card key and leaves it
+  on the service, which can't open it (`friends/cloud.rs`, `sync`). Friends
+  no longer asks for your own DOB.
 - **Map:** spot sharing per friend and ghost mode are on the service, which
   works out who may see your spot from friendships itself.
 

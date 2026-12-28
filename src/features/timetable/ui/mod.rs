@@ -15,3 +15,4 @@ pub mod screen;
 pub mod slot_editor_sheet;
 pub mod states;
 pub mod today_card;
+pub mod week_table; // grid button: the whole week in one table

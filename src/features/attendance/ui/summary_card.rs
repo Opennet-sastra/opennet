@@ -37,6 +37,9 @@ pub fn advice(present: u32, total: u32, target: Target) -> String {
 
 /// The one thing to do about the overall percentage, in a few words.
 pub fn headline(present: u32, total: u32, target: Target) -> String {
+    if total == 0 {
+        return "No classes marked yet".to_string();
+    }
     if logic::meets_target(present, total, target) {
         return advice(present, total, target);
     }
@@ -48,10 +51,11 @@ pub fn headline(present: u32, total: u32, target: Target) -> String {
 
 /// "36 of 40 hours", "Target 75%", and how far past the limit when over it.
 pub fn details(present: u32, total: u32, target: Target) -> Vec<String> {
-    let mut lines = vec![
-        format!("{present} of {total} hours"),
-        format!("Target {}%", target.0),
-    ];
+    let mut lines = vec![format!("Target {}%", target.0)];
+    if total == 0 {
+        return lines;
+    }
+    lines.insert(0, format!("{present} of {total} hours"));
     let over = logic::skips_over_limit(present, total, target);
     if over > 0 {
         lines.push(format!("{} over your limit", hours(over)));
@@ -148,6 +152,8 @@ mod tests {
             ["30 of 41 hours", "Target 75%", "1 hour over your limit"]
         );
         assert_eq!(headline(9, 10, Target(100)), "Target can't be reached");
+        assert_eq!(headline(0, 0, t), "No classes marked yet");
+        assert_eq!(details(0, 0, t), ["Target 75%"]);
     }
 
     #[test]

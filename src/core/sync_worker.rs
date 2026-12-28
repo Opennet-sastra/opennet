@@ -80,8 +80,17 @@ where
     rx.await.ok()
 }
 
-/// `kit.sync(options)` on the worker thread.
+/// `kit.sync(options)` on the worker thread. The demo's data is always
+/// up to date, so there it reports success without asking anyone.
 pub async fn sync(kit: &Sastrakit, options: SyncOptions) -> sastrakit::Result<SyncReport> {
+    if super::demo::active() {
+        return Ok(SyncReport {
+            updated: options
+                .resources
+                .unwrap_or_else(|| sastrakit::SYNC_PRIORITY.to_vec()),
+            ..SyncReport::default()
+        });
+    }
     let (job_kit, job_options) = (kit.clone(), options.clone());
     match on_worker(move || async move { job_kit.sync(job_options).await }).await {
         Some(result) => result,

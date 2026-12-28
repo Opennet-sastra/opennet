@@ -14,6 +14,7 @@ use super::building_card::{self, PlaceInfo};
 use super::map_controls::{MapButtons, PlaceCard, PlaceSearch, CSS};
 use super::places::{fmt_km, Whereabouts};
 use super::sim_sheet::{SimSheet, PLACE_TIP};
+use crate::core::channel::STORE;
 use crate::features::account::use_account;
 use crate::features::campus_map::grid::{GridTracker, GridUpdate, SharedPlace, Spot};
 use crate::features::campus_map::presence::{self, FriendPresence, PresenceError};
@@ -21,6 +22,7 @@ use crate::features::campus_map::search::PlaceIndex;
 use crate::features::campus_map::sim::{self, Replay, ROUTES, SPEEDS, TICK_S};
 use crate::features::campus_map::tracker::{Fix, TrackerConfig, Update, ZoneTracker};
 use crate::features::campus_map::zones::{Match, ZoneIndex};
+use crate::features::demo;
 use crate::features::friends::switch;
 use crate::ui::layout::{Route, Screen, TopBar};
 use crate::ui::primitives::{
@@ -57,6 +59,10 @@ const DEMO_FRIENDS: &[(&str, &str)] = &[
 
 /// `MapLibre` is ~1 MB; evaluate it once per `WebView`, not on every tab switch.
 static MAPLIBRE_LOADED: AtomicBool = AtomicBool::new(false);
+
+/// Whether the kept map was built in the demo, whose place is made up. It must
+/// not outlive the demo, nor a real one be used in it.
+static BUILT_IN_DEMO: AtomicBool = AtomicBool::new(false);
 /// A friend (account id) to show when the map next opens: set by the Friends
 /// screen's "On the map" row before it navigates here.
 pub static SHOW_FRIEND: GlobalSignal<Option<String>> = Signal::global(|| None);
@@ -93,6 +99,14 @@ fn limit_popup_for(e: &PresenceError) -> Option<(&'static str, &'static str)> {
         _ => return None,
     };
     (!LIMIT_POPUP_SHOWN.swap(true, Ordering::Relaxed)).then_some(words)
+}
+
+/// `message` without its closing "Supporting opennet …" sentence, for the
+/// Microsoft Store build (no payments there).
+fn without_support(message: &str) -> &str {
+    message
+        .split_once(" Supporting opennet")
+        .map_or(message, |(before, _)| before)
 }
 
 #[derive(Deserialize)]
@@ -247,6 +261,7 @@ pub fn CampusMap() -> Element {
                 "glyphs": base64::engine::general_purpose::STANDARD.encode(LABEL_GLYPHS),
                 "simulateTaps": SIMULATE_TAPS,
                 "buildings3d": true,
+                "fixedAt": demo::active().then_some(demo::MY_SPOT),
             });
             // Dev builds may draw a live map from a URL (Developer tools).
             let live = crate::features::campus_map::live::url();
@@ -259,8 +274,9 @@ pub fn CampusMap() -> Element {
                     &opts.to_string(),
                 ))
             };
+            let was_demo = BUILT_IN_DEMO.swap(demo::active(), Ordering::SeqCst);
             // A live map may have changed, so it is always loaded again.
-            let mut ev = if is_live {
+            let mut ev = if is_live || was_demo != demo::active() {
                 map_call("stop()");
                 build()
             } else {
@@ -755,12 +771,14 @@ pub fn CampusMap() -> Element {
             ConfirmDialog {
                 open: live && limit_popup.read().is_some(),
                 title: limit_popup().map_or_else(String::new, |(t, _)| t.to_owned()),
-                message: limit_popup().map_or_else(String::new, |(_, m)| m.to_owned()),
-                confirm_label: "Support opennet",
-                cancel_label: "Not now",
+                message: limit_popup().map_or_else(String::new, |(_, m)| {
+                    if STORE { without_support(m) } else { m }.to_owned()
+                }),
+                confirm_label: if STORE { "Got it" } else { "Support opennet" },
+                cancel_label: if STORE { "Close" } else { "Not now" },
                 on_confirm: move |()| {
                     limit_popup.set(None);
-                    support_sheet.set(true);
+                    support_sheet.set(!STORE);
                 },
                 on_cancel: move |()| limit_popup.set(None),
             }
@@ -960,4 +978,18 @@ fn FriendsFooter(signed_in: bool, loaded: bool, empty: bool, error: Option<Strin
         };
     }
     rsx! {}
+}
+
+#[cfg(test)]
+mod tests {
+    use super::without_support;
+
+    #[test]
+    fn store_build_drops_the_support_sentence() {
+        assert_eq!(
+            without_support("Yours start again at 5:30 AM. Supporting opennet helps us."),
+            "Yours start again at 5:30 AM."
+        );
+        assert_eq!(without_support("Nothing to drop."), "Nothing to drop.");
+    }
 }

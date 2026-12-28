@@ -102,11 +102,15 @@ pub fn BunkCard(
             }
         }
         None => {
-            let line = format!(
-                "{} to stay at {}% or above.",
-                advice(summary.present, summary.total, target),
-                target.0
-            );
+            let line = if summary.total == 0 {
+                "No classes marked yet, so there is nothing to count.".to_owned()
+            } else {
+                format!(
+                    "{} to stay at {}% or above.",
+                    advice(summary.present, summary.total, target),
+                    target.0
+                )
+            };
             let hint = if ready {
                 "No teaching hours left in this semester's plan. Check Adjust hours and Working days."
             } else {

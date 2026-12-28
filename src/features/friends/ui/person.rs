@@ -3,6 +3,7 @@
 
 use dioxus::prelude::*;
 
+use super::add_sheet::{AddFriendSheet, Known};
 use super::FriendsStore;
 use crate::features::account::state::use_account;
 use crate::features::campus_map::grid::SharedPlace;
@@ -39,6 +40,7 @@ pub fn PersonSheet(store: FriendsStore, person: Person, on_close: EventHandler<(
     let toast = use_toast();
     let mut confirm = use_signal(|| false);
     let mut busy = use_signal(|| false);
+    let mut adding = use_signal(|| false);
     let now = chrono::Utc::now().timestamp();
     let name = person.name.clone();
     let reg = person.reg_no().map(str::to_owned);
@@ -122,6 +124,16 @@ pub fn PersonSheet(store: FriendsStore, person: Person, on_close: EventHandler<(
     };
     let account_id = person.account.as_ref().map(|a| a.id.clone());
     let open_reg = person.timetable.as_ref().map(|t| t.reg_no.clone());
+    // On the map only, and we know who they are: their DOB is all it takes.
+    let known = reg
+        .clone()
+        .filter(|_| person.timetable.is_none())
+        .map(|reg_no| Known {
+            reg_no,
+            name: name.clone(),
+            account_id: account_id.clone(),
+        });
+    let can_add = known.is_some();
 
     rsx! {
         Sheet {
@@ -139,7 +151,7 @@ pub fn PersonSheet(store: FriendsStore, person: Person, on_close: EventHandler<(
                         plain: true,
                         subtitle: match &person.account {
                             Some(a) => spot_line(a, now),
-                            None => "Not friends on the map. Scan each other's QR to add it.".to_owned(),
+                            None => "Not friends on the map. Send them a request to add it.".to_owned(),
                         },
                         onclick: move |_| {
                             SHOW_FRIEND.write().clone_from(&account_id);
@@ -153,15 +165,19 @@ pub fn PersonSheet(store: FriendsStore, person: Person, on_close: EventHandler<(
                         plain: true,
                         subtitle: if person.timetable.is_some() {
                             "See their week and when you're both free".to_owned()
+                        } else if can_add {
+                            "Add it with their date of birth".to_owned()
                         } else {
-                            "No timetable yet. Scan their QR, or add their reg no and DOB.".to_owned()
+                            "No timetable yet. Add it with their reg no and date of birth.".to_owned()
                         },
-                        disabled: person.timetable.is_none(),
+                        disabled: person.timetable.is_none() && !can_add,
                         onclick: move |_| {
                             if let Some(reg) = open_reg.clone() {
                                 *super::list::OPEN_FRIEND.write() = Some(reg);
                                 on_close.call(());
                                 navigator().push(Route::TimetableFriends {});
+                            } else if can_add {
+                                adding.set(true);
                             }
                         },
                     }
@@ -175,6 +191,17 @@ pub fn PersonSheet(store: FriendsStore, person: Person, on_close: EventHandler<(
                     full_width: true,
                     onclick: move |_| confirm.set(true),
                 }
+            }
+        }
+        // Closes on its own once added: the row above then opens the timetable.
+        if let Some(known) = known.filter(|_| adding()) {
+            AddFriendSheet {
+                store,
+                known,
+                on_added: move |name: String| {
+                    toast.show(format!("{name}'s timetable added"), Tone::Success);
+                },
+                on_close: move |()| adding.set(false),
             }
         }
         ConfirmDialog {

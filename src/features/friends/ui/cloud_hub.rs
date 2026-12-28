@@ -2,16 +2,19 @@
 //! with a presence server URL; `features::friends::cloud`).
 //!
 //! You are the reg no in your student email, nothing else. Add a friend by
-//! their reg no (typed, or scanned from their QR); they accept. Once friends,
-//! you see each other on the map, and each phone hands the other its DOB
-//! (sealed) so both read each other's timetable from the parent portal.
+//! their reg no (typed, or scanned from their QR); they accept, and you see
+//! each other on the map.
+//!
+//! Timetables need no request and no account: with a friend's reg no and DOB
+//! this phone reads theirs from the parent portal. Friends whose phones know
+//! their own DOB also hand it over (sealed) once they accept, as before.
 
 use dioxus::prelude::*;
 
+use super::add_sheet::AddTimetableRow;
 use super::limit_card::LimitCard;
 use super::people::FriendRows;
 use super::person::PersonSheet;
-use super::setup::DobForm;
 use super::FriendsStore;
 use crate::features::account::state::{use_account, AccountState};
 use crate::features::campus_map::presence;
@@ -21,7 +24,7 @@ use crate::features::friends::identity::IDENTITY;
 use crate::features::friends::limit;
 use crate::features::friends::qr;
 use crate::features::friends::scan::{scan, ScanResult};
-use crate::features::friends::state::use_friends;
+use crate::features::friends::state::{use_friends, Person};
 use crate::features::share::qr_svg;
 use crate::ui::layout::{use_toast, Route, Screen, ToastHandle, TopBar};
 use crate::ui::theme::{Space, Tone};
@@ -79,11 +82,6 @@ pub fn CloudFriendsScreen() -> Element {
         }
     });
 
-    // My DOB, read so this screen follows a change (the DOB form below).
-    let has_dob = my_reg
-        .as_deref()
-        .and_then(|r| IDENTITY.read().dob_for(r))
-        .is_some_and(|(_, checked)| checked);
     // A DOB just given: send my card to the friends waiting for it.
     use_effect(move || {
         let ready = account
@@ -100,11 +98,14 @@ pub fn CloudFriendsScreen() -> Element {
     let Some(user) = user else {
         return rsx! {
             Screen { header: rsx! { TopBar { title: "Friends", back: true } },
-                Banner {
-                    tone: Tone::Info,
-                    message: "Sign in with your SASTRA student Google account (reg no @sastra.ac.in) to add friends.",
-                    action_label: "Account",
-                    on_action: move |()| { navigator().push(Route::Account {}); },
+                Stack { gap: Space::Md,
+                    Banner {
+                        tone: Tone::Info,
+                        message: "Sign in with your SASTRA student Google account (reg no @sastra.ac.in) to see friends on the map.",
+                        action_label: "Account",
+                        on_action: move |()| { navigator().push(Route::Account {}); },
+                    }
+                    TimetableFriends { store }
                 }
             }
         };
@@ -114,6 +115,7 @@ pub fn CloudFriendsScreen() -> Element {
             Screen { header: rsx! { TopBar { title: "Friends", back: true } },
                 Stack { gap: Space::Md,
                     Banner { tone: Tone::Warning, message: cloud::STUDENTS_ONLY }
+                    TimetableFriends { store }
                     Text { variant: TextVariant::Caption, muted: true, "Signed in as {user.email}" }
                     Button {
                         label: "Sign out",
@@ -317,25 +319,11 @@ pub fn CloudFriendsScreen() -> Element {
                     }
                 }
 
-                if !has_dob {
-                    Card {
-                        DobForm {
-                            reg_no: my_reg.clone(),
-                            intro: if cloud_state.owe_cards > 0 {
-                                format!("{} friend(s) are waiting for your timetable. Add your date of birth: the parent portal checks it, and only your friends' phones can read it.", cloud_state.owe_cards)
-                            } else {
-                                "Add your date of birth so friends can see your timetable. The parent portal checks it, and only your friends' phones can read it.".to_owned()
-                            },
-                            error: None,
-                        }
-                    }
-                }
-
                 FriendRows {
                     people: people.clone(),
                     now,
                     empty: if cloud_state.loaded {
-                        "No friends yet. Scan a friend's QR or type their reg no."
+                        "No friends yet. Add one below."
                     } else {
                         "Loading…"
                     },
@@ -347,8 +335,10 @@ pub fn CloudFriendsScreen() -> Element {
                     LimitCard { cap: limit::cap() }
                     Text { variant: TextVariant::Caption, muted: true, "You: {display_name} · {my_reg}" }
                 } else {
+                    AddTimetableRow { store }
                     Card {
                         Stack { gap: Space::Md,
+                            Text { variant: TextVariant::Heading, "See each other on the map" }
                             div { style: "display:flex;gap:var(--space-sm)",
                                 div { style: "flex:1",
                                     Button {
@@ -372,7 +362,7 @@ pub fn CloudFriendsScreen() -> Element {
                                 }
                             }
                             TextField {
-                                label: "Add by reg no",
+                                label: "Send a request by reg no",
                                 placeholder: "128156078",
                                 kind: FieldKind::Number,
                                 value: reg_input(),
@@ -438,6 +428,38 @@ pub fn CloudFriendsScreen() -> Element {
     }
 }
 
+/// Friends without an opennet account of my own: only their timetables, which
+/// need none. Adding one, and the ones already on this phone.
+#[component]
+fn TimetableFriends(store: FriendsStore) -> Element {
+    let mut open = use_signal(|| None::<String>);
+    let people: Vec<Person> = store
+        .people()
+        .into_iter()
+        .filter(|p| p.timetable.is_some())
+        .collect();
+    let full = limit::reached(people.len(), limit::cap());
+    let person = open().and_then(|key| people.iter().find(|p| p.key == key).cloned());
+    rsx! {
+        if !people.is_empty() {
+            FriendRows {
+                people: people.clone(),
+                now: chrono::Utc::now().timestamp(),
+                empty: "",
+                onopen: move |key: String| open.set(Some(key)),
+            }
+        }
+        if full {
+            LimitCard { cap: limit::cap() }
+        } else {
+            AddTimetableRow { store }
+        }
+        if let Some(person) = person {
+            PersonSheet { store, person, on_close: move |()| open.set(None) }
+        }
+    }
+}
+
 /// My QR: only my reg no. A friend scanning it sends me a request.
 #[component]
 fn StudentQrSheet(reg: String, on_close: EventHandler<()>) -> Element {
@@ -460,7 +482,7 @@ fn StudentQrSheet(reg: String, on_close: EventHandler<()>) -> Element {
                 }
                 Text { variant: TextVariant::Heading, "{reg}" }
                 Text { variant: TextVariant::Body,
-                    "Your friend opens Friends → Scan QR in opennet, or types your reg no. Accept their request and you'll see each other on the map and in timetables."
+                    "Your friend opens Friends → Scan QR in opennet, or types your reg no. Accept their request and you'll see each other on the map."
                 }
                 Text { variant: TextVariant::Caption, muted: true,
                     "The QR holds only your reg no. Your date of birth goes only to friends you accept, sealed so the server can't read it."

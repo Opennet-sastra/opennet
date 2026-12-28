@@ -35,6 +35,7 @@ use crate::core::supabase::http;
 use crate::features::account::state::AccountState;
 use crate::features::campus_map::presence::{self, PresenceError};
 use crate::features::campus_map::presence_server;
+use crate::features::demo;
 
 /// The map asks for the roster again after this long. The ask carries the
 /// last `ETag`, so an unchanged roster is a `304` with no body: cheap enough
@@ -259,6 +260,10 @@ async fn call(
     etag: Option<&str>,
 ) -> Result<(Option<String>, Option<String>), PresenceError> {
     presence::check_enabled()?;
+    if demo::active() {
+        presence::session(account).await?;
+        return demo::server::call(&method, path, body.as_ref()).map(|b| (Some(b), None));
+    }
     let base = base().ok_or(PresenceError::NotConfigured)?;
     // Sign-out and account deletion go through even past the daily limit.
     let always = method == reqwest::Method::DELETE && path.starts_with("/me");

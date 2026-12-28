@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::logic::{pick_release, ReleaseDto, UpdateInfo};
+use super::logic::{pick_release, Installer, ReleaseDto, UpdateInfo};
 use super::releases_api;
 
 /// Persisted update settings and the last check's result.
@@ -53,6 +53,9 @@ pub fn now_unix() -> i64 {
 /// Asks GitHub for the update repo's recent releases (`core::channel`) and
 /// returns the newest one (whether or not it is newer than this build).
 pub async fn fetch_latest() -> Result<Option<UpdateInfo>, String> {
+    if crate::core::demo::active() {
+        return Err("The demo doesn't check for updates.".into());
+    }
     let api = releases_api().ok_or("This dev build doesn't check for updates.")?;
     let response = reqwest::Client::new()
         .get(api)
@@ -69,7 +72,7 @@ pub async fn fetch_latest() -> Result<Option<UpdateInfo>, String> {
         .json()
         .await
         .map_err(|e| format!("Couldn't read the release list ({e})."))?;
-    Ok(pick_release(&releases))
+    Ok(pick_release(&releases, Installer::HERE))
 }
 
 #[cfg(test)]

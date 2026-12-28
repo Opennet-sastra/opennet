@@ -28,6 +28,9 @@ pub fn pdf(kit: &Sastrakit, course_code: &str) -> Result<Option<SyllabusPdfView>
 /// Downloads the current semester's syllabi that are not stored yet.
 /// Returns the failure message for `course_code`, if its download failed.
 pub async fn fetch_missing(kit: &Sastrakit, course_code: &str) -> Result<(), String> {
+    if crate::core::demo::active() {
+        return Err("The demo has no syllabus PDFs.".into());
+    }
     let report = kit.sync_syllabi(false).await.map_err(|e| e.to_string())?;
     match report.failed.into_iter().find(|(c, _)| c == course_code) {
         Some((_, reason)) => Err(reason),

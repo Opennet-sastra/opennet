@@ -68,6 +68,9 @@ impl MessService {
 
     /// `GET /rest/v1/messes?select=id,name,mess_keywords,hostel_keywords&active=is.true`.
     pub async fn fetch_directory(&self) -> Result<Vec<MessInfo>, MessError> {
+        if crate::core::demo::active() {
+            return Ok(self.cached_directory());
+        }
         let response = self
             .get("messes")
             .query(&[
@@ -97,6 +100,9 @@ impl MessService {
         known: Option<&str>,
         force: bool,
     ) -> Result<Option<MessMenu>, MessError> {
+        if crate::core::demo::active() {
+            return Ok(self.cached(mess));
+        }
         if !force {
             if let Some(known) = known {
                 let response = self

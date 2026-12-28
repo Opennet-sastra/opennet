@@ -225,6 +225,55 @@ fn day_fixture() -> crate::features::timetable::model::DaySchedule {
     }
 }
 
+/// A full week: revision suffixes, a two-hour lab, lunch at different hours,
+/// long room names, a long course name and a working Saturday.
+fn week_fixture() -> Vec<crate::features::timetable::ui::week_table::DaySlots> {
+    use crate::features::timetable::model::{ResolvedSlot, SlotKind, TEACHING_DAYS};
+    const STARTS: [u16; 8] = [525, 585, 660, 720, 780, 840, 915, 975];
+    const COURSES: [(&str, &str, &str); 5] = [
+        ("CSE301R01", "Design and Analysis of Algorithms", "LTC-204"),
+        (
+            "MAT302",
+            "Probability, Statistics and Queueing Theory",
+            "VKJ 304",
+        ),
+        ("ECE305R02", "Microprocessors", "Chanakya 112"),
+        ("INT428", "Artificial Intelligence", "VKJ Block, Room 304"),
+        ("CSE311", "Compiler Design Laboratory", "Lab 5"),
+    ];
+    let slot = |no: usize, course: usize| {
+        let (code, name, room) = COURSES[course];
+        let mut slot = class_slot(
+            u8::try_from(no).unwrap_or(1),
+            STARTS[no - 1],
+            name,
+            Some(room),
+        );
+        if let SlotKind::Class(c) = &mut slot.kind {
+            c.course.code = code.into();
+        }
+        slot
+    };
+    let rest = |no: usize, kind| ResolvedSlot {
+        kind,
+        ..slot(no, 0)
+    };
+    TEACHING_DAYS
+        .iter()
+        .enumerate()
+        .map(|(d, day)| {
+            let mut slots: Vec<ResolvedSlot> = (1..=8).map(|no| slot(no, (no + d) % 4)).collect();
+            slots[4 - d % 2] = rest(5 - d % 2, SlotKind::Lunch);
+            slots[1] = rest(2, SlotKind::Free);
+            if d % 2 == 0 {
+                slots[6] = slot(7, 4);
+                slots[7] = slot(8, 4);
+            }
+            (*day, slots)
+        })
+        .collect()
+}
+
 /// Home's first card in its main states.
 fn now_texts() -> Vec<crate::features::timetable::ui::now_banner::NowText> {
     use crate::features::home::logic::now_card;
@@ -394,6 +443,27 @@ fn Gallery() -> Element {
                 on_select: |_| {},
             }
         }
+        Specimen { name: "attendance-from-timetable",
+            crate::features::attendance::ui::banners::AttendanceBanners {
+                on_retry: |()| {},
+                semester_note: Some("This semester's attendance isn't on the portal yet. These courses are from your timetable.".to_string()),
+                switch_label: "Last semester",
+                on_switch: |()| {},
+            }
+            crate::features::attendance::ui::summary_card::SummaryCard {
+                summary: crate::features::attendance::model::Summary::default(),
+                target: crate::features::attendance::model::Target(75),
+                on_target: |_| {},
+            }
+            crate::features::attendance::ui::course_list::CourseList {
+                courses: vec![
+                    course_view("CSE300R01", "Design and Analysis of Algorithms with Advanced Data Structures Laboratory", 0, 0),
+                    course_view("MAT101", "Engineering Mathematics III", 0, 0),
+                ],
+                target: crate::features::attendance::model::Target(75),
+                on_select: |_| {},
+            }
+        }
         Specimen { name: "cgpa",
             crate::features::cgpa::ui::hero::CgpaHero {
                 snapshot: crate::features::cgpa::logic::gpa::snapshot(grades_attempts(), &[]),
@@ -429,6 +499,12 @@ fn Gallery() -> Element {
                 },
             }
             crate::features::timetable::ui::day_view::DayView { day: day_fixture(), now: now_fixture(), on_edit: |_| {} }
+        }
+        Specimen { name: "timetable-week",
+            crate::features::timetable::ui::week_table::WeekTable {
+                week: week_fixture(),
+                today: Some(crate::features::timetable::model::Weekday::Thu),
+            }
         }
         Specimen { name: "home-now",
             for text in now_texts() {

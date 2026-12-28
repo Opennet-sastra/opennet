@@ -1447,6 +1447,8 @@
   }
   function thunder(at, vol) { noise(at, 0.1, 'highpass', 2600, 1100, vol); noise(at + 0.02, 0.35, 'bandpass', 1500, 180, vol * 0.9); noise(at + 0.05, 1.9, 'lowpass', 700, 45, vol * 1.3); noise(at + 0.4, 1.5, 'lowpass', 240, 50, vol); tone(at + 0.01, 0.9, 'sine', 84, 30, vol); }
   function thwip(at, vol) { noise(at, 0.045, 'highpass', 5200, 2600, vol); noise(at + 0.03, 0.15, 'bandpass', 1100, 6200, vol, 2.6); tone(at + 0.02, 0.07, 'triangle', 1900, 420, vol * 0.3); noise(at + 0.17, 0.05, 'lowpass', 1400, 500, vol * 0.7); }
+  // A soft airy swish that settles: falling band of air, then a low, quiet landing.
+  function flick(at, vol) { noise(at, 0.11, 'bandpass', 3000, 850, vol, 1.1); noise(at + 0.07, 0.08, 'lowpass', 650, 220, vol * 0.45); }
   function claws(at, vol) { [0, 0.04, 0.08, 0.12].forEach(function (d, i) { noise(at + d, 0.13, 'bandpass', 2300 + i * 350, 7200, vol, 1.8); tone(at + d, 0.16, 'sine', 3100 + i * 420, 2500 + i * 380, vol * 0.16); }); }
   function boom(at, vol) { tone(at, 0.75, 'sine', 110, 25, vol); noise(at, 0.3, 'lowpass', 1500, 80, vol * 0.8); [0.1, 0.19, 0.31, 0.46].forEach(function (d) { noise(at + d, 0.1, 'bandpass', rnd(350, 900), 180, vol * 0.3, 1.2); }); }
   // Air beaten by something spinning, `beat` times a second.
@@ -1460,8 +1462,8 @@
   // beat by beat, `swap` is a tab change and anything else is a tap.
   var SOUNDS = {
     web: function (t, how) {
-      thwip(t, 0.6); if (how === 'swap') thwip(t + 0.1, 0.4);
-      if (how === 'enter') { thwip(t + 0.16, 0.5); noise(t + 0.25, 0.7, 'bandpass', 2600, 700, 0.14, 6); tone(t + 1, 0.3, 'triangle', 180, 120, 0.2); noise(t + 2.05, 0.45, 'bandpass', 700, 3000, 0.2, 6); }
+      if (how === 'enter') { thwip(t, 0.6); thwip(t + 0.16, 0.5); noise(t + 0.25, 0.7, 'bandpass', 2600, 700, 0.14, 6); tone(t + 1, 0.3, 'triangle', 180, 120, 0.2); noise(t + 2.05, 0.45, 'bandpass', 700, 3000, 0.2, 6); }
+      else { flick(t, 0.3); if (how === 'swap') flick(t + 0.09, 0.2); }
     },
     storm: function (t, how) {
       if (how === 'enter') { noise(t, 0.42, 'bandpass', 1100, 220, 0.2, 1.6); tone(t + 0.42, 0.3, 'sine', 130, 40, 0.26); strike(t + 0.42, 310, 1.1, 0.07); thunder(t + 1.05, 0.3); noise(t + 1.6, 0.8, 'bandpass', 300, 1300, 0.12, 1.6); thunder(t + 1.96, 0.1); }

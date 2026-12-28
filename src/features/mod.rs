@@ -9,6 +9,7 @@ pub mod app_update;
 pub mod auth;
 pub mod campus_map;
 pub mod courses;
+pub mod demo;
 pub mod faculty;
 pub mod feedback;
 pub mod fundraiser;

@@ -32,7 +32,7 @@ pub(crate) fn FriendsOff(on_turn_on: EventHandler<()>) -> Element {
         EmptyState {
             icon: IconName::Users,
             title: "Friends and live map are off",
-            message: "opennet isn't contacting the map server. The campus map still works offline.",
+            message: "opennet isn't contacting the map server. The campus map still works offline, and so do friends' timetables: Timetable → Friends.",
             action_label: "Turn on",
             on_action: move |()| on_turn_on.call(()),
         }

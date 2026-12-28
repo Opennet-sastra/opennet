@@ -67,7 +67,7 @@ here: install the new opennet, sign in again, then uninstall the old one.
 | | |
 |---|---|
 | **Attendance** | Per-course attendance, your target percentage, and a bunk planner for how many classes you can miss |
-| **Timetable** | Your week with the day order from the academic calendar, friends' timetables side by side |
+| **Timetable** | Today's classes with the day order from the academic calendar, the whole week in one table, friends' timetables side by side |
 | **Marks & grades** | CIA and assignment scores, results, SGPA/CGPA and a target planner |
 | **Exams** | Upcoming exams and halls |
 | **Courses & syllabus** | This semester's courses with their syllabus PDFs, saved for offline reading; curriculum by semester |

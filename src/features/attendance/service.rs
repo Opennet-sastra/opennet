@@ -3,6 +3,7 @@
 
 use sastrakit::{Freshness, Resource, Sastrakit, SyncOptions};
 
+use super::from_timetable::{self, Context, Current, Source};
 use super::model::{AttendanceRecord, DayRecord, Target, ViewMode};
 use crate::features::timetable::logic::title_case;
 
@@ -133,6 +134,63 @@ pub fn read_courses(kit: &Sastrakit) -> Result<Vec<AttendanceRecord>, Attendance
         row.course_title = row.course_title.as_deref().map(title_case);
     }
     Ok(rows)
+}
+
+/// What to show for `rows` (the portal's): the rows themselves, or the
+/// timetable's courses while the portal has none for this semester. Local
+/// store only.
+pub fn current(kit: &Sastrakit, rows: Vec<AttendanceRecord>) -> Current {
+    use crate::features::semester_status::{logic::timetable_is_old, service as semester};
+    use crate::features::timetable::service::TimetableService;
+
+    let Some(timetable) = TimetableService::new(kit.clone()).cached() else {
+        return Current {
+            rows,
+            source: Source::Portal,
+        };
+    };
+    let status = semester::status(kit, semester::today());
+    let codes: Vec<String> = timetable.courses.iter().map(|c| c.code.clone()).collect();
+    let timetable_old = status.finished.is_some_and(|f| {
+        timetable_is_old(
+            &codes,
+            &semester::course_codes(kit, f),
+            &semester::newer_course_codes(kit, f),
+        )
+    });
+    let row_semester = rows.iter().filter_map(|r| r.semester_no).max();
+    let newer_codes = row_semester.map_or_else(Vec::new, |s| semester::newer_course_codes(kit, s));
+    from_timetable::current(
+        rows,
+        &Context {
+            timetable: &timetable.courses,
+            timetable_old,
+            rows_finished: status.is_finished(row_semester),
+            newer_codes: &newer_codes,
+        },
+    )
+}
+
+/// The hour-wise days that go with `source`: none of last semester's under
+/// the new semester's courses.
+pub fn current_days(source: Source, days: Vec<DayRecord>) -> Vec<DayRecord> {
+    match source {
+        Source::Portal => days,
+        // Hours can be posted before the course table is; months-old ones
+        // are last semester's.
+        Source::Timetable => {
+            let today = crate::features::semester_status::service::today();
+            let recent = days.iter().any(|d| {
+                crate::features::academic_calendar::logic::month::days_between(d.date, today) <= 30
+            });
+            if recent {
+                days
+            } else {
+                Vec::new()
+            }
+        }
+        Source::NewSemester => Vec::new(),
+    }
 }
 
 /// Sync state of the course-wise table.

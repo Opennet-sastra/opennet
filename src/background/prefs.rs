@@ -167,6 +167,11 @@ fn path() -> Option<std::path::PathBuf> {
     crate::ui::theme::prefs::data_dir().map(|d| d.join(FILE))
 }
 
+/// Forgets the cached switch: the next [`friends_live`] reads the file.
+pub(crate) fn reload() {
+    FRIENDS_LIVE.store(0, std::sync::atomic::Ordering::Relaxed);
+}
+
 /// Stored prefs; defaults when missing or unreadable. The first load picks
 /// this phone's random `seed` and saves it, so alarm times stay put.
 pub fn load() -> BackgroundPrefs {
@@ -233,6 +238,10 @@ pub fn save(prefs: BackgroundPrefs) -> Result<(), String> {
 /// (no-op elsewhere: the bridge only exists in the Android app). Android
 /// keeps it across reboots and app updates.
 pub fn push_schedule(prefs: BackgroundPrefs, signed_in_friends: bool) {
+    // The demo leaves the phone's real reminders as they are.
+    if crate::core::demo::active() {
+        return;
+    }
     let mut schedule = prefs.schedule(signed_in_friends);
     schedule.class_alerts = super::class_alerts::load().minutes;
     let Ok(json) = serde_json::to_string(&schedule) else {
@@ -256,6 +265,9 @@ pub fn request_notifications() {
 /// Asks Android for location "Allow all the time" (fine location first),
 /// for campus sharing. Does nothing once granted, or off Android.
 pub fn request_background_location() {
+    if crate::core::demo::active() {
+        return;
+    }
     dioxus::prelude::document::eval(
         "window.OpennetAndroid && window.OpennetAndroid.requestBackgroundLocation && window.OpennetAndroid.requestBackgroundLocation();",
     );
@@ -264,6 +276,9 @@ pub fn request_background_location() {
 /// Asks Android for the permissions `prefs` need: notifications (Android 13+)
 /// and, for campus presence, location "all the time".
 pub fn request_permissions(prefs: BackgroundPrefs) {
+    if crate::core::demo::active() {
+        return;
+    }
     let mut js = String::new();
     if prefs.wants_notifications() {
         js.push_str("window.OpennetAndroid && window.OpennetAndroid.requestNotifications();");

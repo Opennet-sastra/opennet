@@ -29,8 +29,21 @@ const VIEWPORT: &str =
 ///
 /// Feature state is NOT provided here; features create their own contexts
 /// lazily inside their screens.
+///
+/// All of it is keyed by the demo's generation: starting or ending the demo
+/// builds every context again from the data folder now in force.
 #[component]
 pub fn AppRoot() -> Element {
+    let generation = crate::features::demo::GENERATION();
+    rsx! {
+        for id in [generation] {
+            Providers { key: "{id}" }
+        }
+    }
+}
+
+#[component]
+fn Providers() -> Element {
     use_context_provider(ToastHandle::new);
     use_context_provider(crate::ui::primitives::OverlayStack::new);
     use_context_provider(|| Connectivity {

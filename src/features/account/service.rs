@@ -23,6 +23,7 @@ use tokio::sync::oneshot;
 use super::logic::{self, Callback, CALLBACK_PATH};
 use super::model::{Profile, Session};
 use crate::core::supabase::{http, SupabaseConfig};
+use crate::features::demo;
 use crate::ui::theme::prefs::data_dir;
 
 /// How long the loopback listener waits for the browser to come back.
@@ -106,6 +107,11 @@ async fn session_from_id_token(
 /// reports its errors; only where there is no bridge (desktop) does it use
 /// the browser flow.
 pub async fn sign_in_with_google() -> Result<Session, String> {
+    if demo::active() {
+        let session = demo::session();
+        save_session(&session);
+        return Ok(session);
+    }
     let cfg = config()?;
     if let Some(client_id) = web_client_id() {
         let mut random = [0u8; 32];
@@ -448,6 +454,12 @@ impl Drop for RefreshLock {
 /// The caller's own `profiles` row, read through RLS with their token. Proves
 /// the database trigger and policies work end to end.
 pub async fn fetch_profile(session: &Session) -> Result<Option<Profile>, String> {
+    if demo::active() {
+        return Ok(Some(Profile {
+            display_name: session.user.name.clone(),
+            sharing: demo::server::sharing(),
+        }));
+    }
     let cfg = config()?;
     let response = http()
         .get(format!("{}/rest/v1/profiles", cfg.url))
@@ -472,6 +484,10 @@ pub async fn fetch_profile(session: &Session) -> Result<Option<Profile>, String>
 
 /// Revokes the session on the server (best effort) and forgets it here.
 pub async fn sign_out(session: &Session) {
+    if demo::active() {
+        clear_session();
+        return;
+    }
     if let Ok(cfg) = config() {
         let result = http()
             .post(format!("{}/auth/v1/logout", cfg.url))
@@ -499,7 +515,14 @@ fn session_path() -> Option<PathBuf> {
     data_dir().map(|d| d.join(SESSION_FILE))
 }
 
-fn vault() -> Option<Arc<OsVault>> {
+fn vault() -> Option<Arc<dyn Vault>> {
+    if demo::active() {
+        return Some(Arc::new(demo::PlainVault));
+    }
+    os_vault().map(|v| v as Arc<dyn Vault>)
+}
+
+fn os_vault() -> Option<Arc<OsVault>> {
     static VAULT: std::sync::OnceLock<Option<Arc<OsVault>>> = std::sync::OnceLock::new();
     VAULT
         .get_or_init(|| {

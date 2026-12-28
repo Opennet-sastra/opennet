@@ -29,6 +29,7 @@ use super::grid::{Cell, Spot};
 use super::presence::{FriendPresence, PresenceError};
 use crate::core::supabase::http;
 use crate::features::account::state::AccountState;
+use crate::features::demo;
 use crate::features::friends::cloud;
 use crate::features::friends::remote::RemoteFriend;
 
@@ -43,6 +44,11 @@ const BUILT_IN: Option<&str> = option_env!("OPENNET_PRESENCE_URL");
 /// The presence server URL without a trailing `/`; `None`: Supabase.
 /// The saved setting wins; `off` turns a built-in URL off.
 pub fn url() -> Option<String> {
+    // Never called: the demo answers itself. Any address keeps friends on
+    // this service's path.
+    if demo::active() {
+        return Some("https://demo.invalid".to_owned());
+    }
     if !crate::core::channel::DEVELOPER_TOOLS {
         return built_in();
     }
@@ -158,7 +164,7 @@ fn with_caches<R>(user: &str, f: impl FnOnce(&mut Caches) -> R) -> R {
     f(c)
 }
 
-fn clear_caches() {
+pub(crate) fn clear_caches() {
     *CACHES
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
@@ -307,6 +313,9 @@ pub(crate) async fn put_spot(
     code: Option<&str>,
 ) -> Result<(), PresenceError> {
     super::presence::check_enabled()?;
+    if demo::active() {
+        return Ok(());
+    }
     let s = match code {
         None => None,
         Some(c) => {
@@ -354,6 +363,9 @@ pub async fn stop_sharing(account: AccountState) {
 }
 
 async fn delete_spot(token: &str) {
+    if demo::active() {
+        return;
+    }
     let Some(base) = url() else { return };
     clear_caches();
     let result = http()
@@ -376,6 +388,9 @@ pub async fn set_my_zone(
     zone: Option<&str>,
 ) -> Result<(), PresenceError> {
     super::presence::check_enabled()?;
+    if demo::active() {
+        return Ok(());
+    }
     check_quiet()?;
     check_daily()?;
     let (_, s) = super::presence::session(account).await?;
@@ -388,6 +403,13 @@ pub async fn friends(
     base: &str,
 ) -> Result<Vec<FriendPresence>, PresenceError> {
     super::presence::check_enabled()?;
+    if demo::active() {
+        // Signed out of the demo's account: no friends, like the real map.
+        super::presence::session(account).await?;
+        let entries: Vec<Entry> =
+            serde_json::from_value(demo::server::places()).map_err(super::presence::unexpected)?;
+        return Ok(join(&cloud::friends(account).await?, &entries));
+    }
     check_quiet()?;
     check_daily()?;
     let (_, s) = super::presence::session(account).await?;

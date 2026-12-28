@@ -6,12 +6,15 @@ use serde::Deserialize;
 /// Seconds between automatic checks.
 pub const CHECK_EVERY_SECS: i64 = 24 * 60 * 60;
 
+/// The Windows installer's name on every release (`release.yml`).
+const WINDOWS_SETUP_NAME: &str = "opennet-windows-x86_64-setup.exe";
+
 /// A release the app can update to.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, Deserialize)]
 pub struct UpdateInfo {
     /// "0.1.5" (no leading "v").
     pub version: String,
-    /// Direct APK download, or the release page when it has no APK.
+    /// Direct download of this device's installer, or the release page.
     pub download_url: String,
     /// The release page (notes).
     pub page_url: String,
@@ -58,30 +61,55 @@ pub fn check_due(last_check: Option<i64>, now: i64) -> bool {
     last_check.is_none_or(|last| now < last || now - last >= CHECK_EVERY_SECS)
 }
 
-/// The newest published (non-draft) release with a valid version tag.
-/// Prefers the stable-named APK, then a versioned one (`opennet-vX.Y.Z-arm64.apk`),
-/// then the release page. `*-android-arm64.apk` is the old package's last
-/// update (or a release from before the move), never this app.
-pub fn pick_release(releases: &[ReleaseDto]) -> Option<UpdateInfo> {
+/// The kind of file this device installs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Installer {
+    /// Prefers the stable-named APK, then a versioned one
+    /// (`opennet-vX.Y.Z-arm64.apk`). `*-android-arm64.apk` is the old
+    /// package's last update (or a release from before the move), never this
+    /// app.
+    Apk,
+    /// The Windows setup program.
+    WindowsSetup,
+    /// Several packages exist (Linux) or none does: the release page.
+    Page,
+}
+
+impl Installer {
+    pub const HERE: Self = if cfg!(target_os = "android") {
+        Self::Apk
+    } else if cfg!(target_os = "windows") {
+        Self::WindowsSetup
+    } else {
+        Self::Page
+    };
+}
+
+/// The newest published (non-draft) release with a valid version tag, with
+/// the download for `installer`; the release page when it lacks that file.
+pub fn pick_release(releases: &[ReleaseDto], installer: Installer) -> Option<UpdateInfo> {
     let release = releases
         .iter()
         .filter(|r| !r.draft)
         .filter_map(|r| parse_version(&r.tag_name).map(|v| (v, r)))
         .max_by_key(|(v, _)| *v)?
         .1;
-    let apk = |want: &dyn Fn(&str) -> bool| {
+    let file = |want: &dyn Fn(&str) -> bool| {
         release
             .assets
             .iter()
             .find(|a| want(&a.name))
             .map(|a| a.browser_download_url.clone())
     };
-    let download_url = apk(&|n| n == super::STABLE_APK_NAME)
-        .or_else(|| apk(&|n| n.ends_with("-arm64.apk") && !n.ends_with("android-arm64.apk")))
-        .unwrap_or_else(|| release.html_url.clone());
+    let download = match installer {
+        Installer::Apk => file(&|n| n == super::STABLE_APK_NAME)
+            .or_else(|| file(&|n| n.ends_with("-arm64.apk") && !n.ends_with("android-arm64.apk"))),
+        Installer::WindowsSetup => file(&|n| n == WINDOWS_SETUP_NAME),
+        Installer::Page => None,
+    };
     Some(UpdateInfo {
         version: release.tag_name.trim_start_matches('v').to_string(),
-        download_url,
+        download_url: download.unwrap_or_else(|| release.html_url.clone()),
         page_url: release.html_url.clone(),
     })
 }
@@ -149,7 +177,7 @@ mod tests {
             ),
             release("nightly", false, &[]),
         ];
-        let u = pick_release(&list).unwrap();
+        let u = pick_release(&list, Installer::Apk).unwrap();
         assert_eq!(u.version, "0.1.10");
         assert_eq!(u.download_url, "https://dl/opennet-arm64.apk");
 
@@ -159,7 +187,9 @@ mod tests {
             &["opennet-android-arm64.apk", "opennet-v0.1.4-arm64.apk"],
         )];
         assert_eq!(
-            pick_release(&only_versioned).unwrap().download_url,
+            pick_release(&only_versioned, Installer::Apk)
+                .unwrap()
+                .download_url,
             "https://dl/opennet-v0.1.4-arm64.apk"
         );
         // Only the old package's APK: the release page, never that file.
@@ -172,15 +202,45 @@ mod tests {
             ],
         )];
         assert_eq!(
-            pick_release(&old_only).unwrap().download_url,
+            pick_release(&old_only, Installer::Apk)
+                .unwrap()
+                .download_url,
             "https://x/v0.1.4"
         );
         let no_apk = vec![release("v0.1.4", false, &["notes.txt"])];
         assert_eq!(
-            pick_release(&no_apk).unwrap().download_url,
+            pick_release(&no_apk, Installer::Apk).unwrap().download_url,
             "https://x/v0.1.4"
         );
-        assert!(pick_release(&[]).is_none());
+        assert!(pick_release(&[], Installer::Apk).is_none());
+    }
+
+    #[test]
+    fn each_platform_gets_its_own_installer() {
+        let list = vec![release(
+            "v1.6.2",
+            false,
+            &[
+                "opennet-arm64.apk",
+                "opennet-linux-amd64.deb",
+                "opennet-windows-x86_64-setup.exe",
+            ],
+        )];
+        let url = |i| pick_release(&list, i).unwrap().download_url;
+        assert_eq!(url(Installer::Apk), "https://dl/opennet-arm64.apk");
+        assert_eq!(
+            url(Installer::WindowsSetup),
+            "https://dl/opennet-windows-x86_64-setup.exe"
+        );
+        assert_eq!(url(Installer::Page), "https://x/v1.6.2");
+        // No setup program in the release: its page, never the APK.
+        let phone_only = vec![release("v1.6.2", false, &["opennet-arm64.apk"])];
+        assert_eq!(
+            pick_release(&phone_only, Installer::WindowsSetup)
+                .unwrap()
+                .download_url,
+            "https://x/v1.6.2"
+        );
     }
 
     #[test]

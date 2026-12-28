@@ -4,7 +4,7 @@
 //! (`option_env!`), like the release workflow does (docs/releasing.md). The
 //! anon key is public by design: every table is protected by row level security.
 
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 /// Project URL (no trailing slash) and anon key.
@@ -16,7 +16,14 @@ pub struct SupabaseConfig {
 
 impl SupabaseConfig {
     /// The compiled-in project, or `None` when this build was made without it.
+    /// The demo gets an address that can't exist, never the real project.
     pub fn from_build_env() -> Option<Self> {
+        if super::demo::active() {
+            return Some(Self {
+                url: "https://demo.invalid".to_owned(),
+                anon_key: "demo".to_owned(),
+            });
+        }
         let url = option_env!("SUPABASE_URL")?.trim().trim_end_matches('/');
         let anon_key = option_env!("SUPABASE_ANON_KEY")?.trim();
         (!url.is_empty() && !anon_key.is_empty()).then(|| Self {
@@ -26,9 +33,34 @@ impl SupabaseConfig {
     }
 }
 
-/// Shared client (connection pool), 15 s timeout.
+/// Finds no host: every request made with it fails before it leaves the device.
+struct NoHosts;
+
+impl reqwest::dns::Resolve for NoHosts {
+    fn resolve(&self, _name: reqwest::dns::Name) -> reqwest::dns::Resolving {
+        Box::pin(std::future::ready(Err("no network in the demo".into())))
+    }
+}
+
+/// The demo's client.
+fn no_network() -> &'static reqwest::Client {
+    static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
+    CLIENT.get_or_init(|| {
+        reqwest::Client::builder()
+            .no_proxy()
+            .dns_resolver(Arc::new(NoHosts))
+            .build()
+            .expect("HTTP client")
+    })
+}
+
+/// Shared client (connection pool), 15 s timeout. In the demo: one that can't
+/// reach anything.
 pub fn http() -> &'static reqwest::Client {
     static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
+    if super::demo::active() {
+        return no_network();
+    }
     CLIENT.get_or_init(|| {
         reqwest::Client::builder()
             .timeout(Duration::from_secs(15))

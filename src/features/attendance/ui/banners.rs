@@ -30,9 +30,34 @@ pub fn AttendanceBanners(
     #[props(default)] od_marks: u32,
     #[props(default)] absent_marks: u32,
     #[props(default)] semester_note: Option<String>,
+    /// Button on the semester notice: swaps last semester's attendance and
+    /// the new courses.
+    switch_label: Option<String>,
+    on_switch: Option<EventHandler<()>>,
+    /// The attendance has never loaded; the courses are the timetable's.
+    #[props(default)]
+    never_loaded: bool,
 ) -> Element {
     rsx! {
-        if let Some(message) = semester_note {
+        if never_loaded {
+            Banner {
+                tone: Tone::Warning,
+                icon: IconName::Alert,
+                message: "Couldn't load your attendance. These courses are from your timetable.",
+                action_label: "Retry",
+                on_action: move |()| on_retry.call(()),
+            }
+        } else if let (Some(message), Some(label), Some(switch)) =
+            (semester_note.clone(), switch_label, on_switch)
+        {
+            Banner {
+                tone: Tone::Info,
+                icon: IconName::Calendar,
+                message,
+                action_label: label,
+                on_action: move |()| switch.call(()),
+            }
+        } else if let Some(message) = semester_note {
             SemesterNotice { message }
         }
         if let Some(when) = stale_since {

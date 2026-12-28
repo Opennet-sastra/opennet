@@ -3,6 +3,7 @@
 
 use dioxus::prelude::*;
 
+use super::add_sheet::AddFriendSheet;
 use super::detail::FriendDetail;
 use super::{use_friends_store, FriendsStore};
 use crate::features::friends::logic::{status_at, to_timetable};
@@ -10,7 +11,7 @@ use crate::features::friends::model::{Friend, FriendNow};
 use crate::features::timetable::logic::{format_clock, today_schedule};
 use crate::features::timetable::model::{ClockTime, UserEdits};
 use crate::features::timetable::state::use_timetable_state;
-use crate::ui::layout::Route;
+use crate::ui::layout::{use_toast, Route};
 use crate::ui::theme::Space;
 use crate::ui::{
     Banner, Button, ButtonVariant, Card, CardVariant, EmptyState, IconName, ListRow, Stack, Text,
@@ -64,12 +65,14 @@ fn free_line(free: &[&str]) -> String {
 /// screen's "Timetable" row before it navigates here.
 pub static OPEN_FRIEND: GlobalSignal<Option<String>> = Signal::global(|| None);
 
-/// The tab body. Owns which friend is open. Adding and managing friends
-/// happens on the Friends screen.
+/// The tab body. Owns which friend is open. A friend's timetable is added
+/// right here; requests and the map are on the Friends screen.
 #[component]
 pub fn FriendsTab() -> Element {
     let store = use_friends_store();
     let mut open = use_signal(|| OPEN_FRIEND.write().take());
+    let mut adding = use_signal(|| false);
+    let toast = use_toast();
 
     let friend = open.read().as_ref().and_then(|reg| {
         store
@@ -88,7 +91,17 @@ pub fn FriendsTab() -> Element {
         FriendsList {
             store,
             on_open: move |reg: String| open.set(Some(reg)),
-            on_add: move |()| { navigator().push(Route::Friends {}); },
+            on_add: move |()| adding.set(true),
+            on_manage: move |()| { navigator().push(Route::Friends {}); },
+        }
+        if adding() {
+            AddFriendSheet {
+                store,
+                on_added: move |name: String| {
+                    toast.show(format!("{name}'s timetable added"), Tone::Success);
+                },
+                on_close: move |()| adding.set(false),
+            }
         }
     }
 }
@@ -98,6 +111,7 @@ fn FriendsList(
     store: FriendsStore,
     on_open: EventHandler<String>,
     on_add: EventHandler<()>,
+    on_manage: EventHandler<()>,
 ) -> Element {
     let state = use_timetable_state();
     let now = *state.now.read();
@@ -107,8 +121,8 @@ fn FriendsList(
             EmptyState {
                 icon: IconName::Users,
                 title: "See when friends are free",
-                message: "Scan a friend's QR on the Friends screen. Their timetable is read from SASTRA's parent portal and kept only on this phone.",
-                action_label: "Add friends",
+                message: "Add a friend with their reg no and date of birth. This phone reads their timetable from SASTRA's parent portal and keeps it only here.",
+                action_label: "Add a friend",
                 on_action: move |()| on_add.call(()),
             }
         };
@@ -169,11 +183,18 @@ fn FriendsList(
                 }
             }
             Button {
-                label: "Manage friends",
-                icon: IconName::Users,
+                label: "Add a friend",
+                icon: IconName::Plus,
                 variant: ButtonVariant::Secondary,
                 full_width: true,
                 onclick: move |_| on_add.call(()),
+            }
+            Button {
+                label: "Manage friends",
+                icon: IconName::Users,
+                variant: ButtonVariant::Ghost,
+                full_width: true,
+                onclick: move |_| on_manage.call(()),
             }
         }
     }

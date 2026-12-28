@@ -101,6 +101,8 @@ const PARTS: &[&str] = &[
     tab_bar::CSS,
     toast_host::CSS,
     offline_banner::CSS,
+    crate::features::demo::CSS,
+    crate::features::timetable::ui::week_table::CSS,
     crash_screen::CSS,
     // motion last: its entrance rules wrap everything above
     super::motion::CSS,

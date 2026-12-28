@@ -7,6 +7,7 @@ mod sample;
 mod state;
 
 use crate::features::attendance::{
+    from_timetable::Source,
     logic,
     model::{AttendanceRecord, DayRecord, Target},
     overrides::{logic as marks, model::OverrideStore},
@@ -232,7 +233,13 @@ pub fn snapshot(system_dark: bool) -> String {
     let campus = crate::features::mess::service::now_ist();
     let cards = state::read_current(active_slot, |slot| {
         let kit = super::jobs::kit_for_slot(slot)?;
-        let courses = service::read_courses(&kit).unwrap_or_default();
+        // Only hours the portal has posted: a finished semester's percentage
+        // goes once the new timetable is out.
+        let current = service::current(&kit, service::read_courses(&kit).unwrap_or_default());
+        let courses = match current.source {
+            Source::Portal => current.rows,
+            Source::Timetable | Source::NewSemester => Vec::new(),
+        };
         let attendance = attendance(
             &courses,
             service::read_days(&kit).unwrap_or_default(),

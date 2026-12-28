@@ -26,7 +26,14 @@ const OLD_FAMILY_FILE: &str = "theme-family";
 ///   `:bg` style process suffix).
 /// - Desktop: `$XDG_CONFIG_HOME/opennet`, `~/.config/opennet` or
 ///   `%APPDATA%\opennet`.
+///
+/// While the demo runs this is the demo's own folder instead, so everything
+/// the app keeps stays apart from the real data (`features::demo`).
 pub(crate) fn data_dir() -> Option<PathBuf> {
+    crate::core::demo::dir().or_else(device_data_dir)
+}
+
+fn device_data_dir() -> Option<PathBuf> {
     if cfg!(target_os = "android") {
         let cmdline = std::fs::read("/proc/self/cmdline").ok()?;
         let package = cmdline.split(|b| *b == 0).next()?;

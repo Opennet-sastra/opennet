@@ -21,6 +21,7 @@ use crate::features::attendance::bunk_planner::model::{
     CourseInputs, CoursePlanGap, DailyHours, OverallBunkPlan, PlannerInputs, WorkingDayCorrection,
 };
 use crate::features::attendance::bunk_planner::service as bunk_service;
+use crate::features::attendance::from_timetable::Source;
 use crate::features::attendance::logic;
 use crate::features::attendance::model::{
     AttendanceRecord, DayRecord, EditMode, HourCell, HourOverride, LocalDate, Target, ViewMode,
@@ -77,6 +78,22 @@ fn finished_note(kit: &sastrakit::Sastrakit, rows: &[AttendanceRecord]) -> Optio
     old.then(|| notice(Subject::Attendance, finished, st.next, today))
 }
 
+/// A finished semester's attendance, still on the portal while the new
+/// semester's courses are shown.
+#[derive(Clone, Debug, PartialEq)]
+struct Previous {
+    rows: Vec<AttendanceRecord>,
+    days: Vec<DayRecord>,
+    note: String,
+}
+
+/// Note over courses taken from the timetable.
+const FROM_TIMETABLE: &str =
+    "No attendance on the portal yet. These courses are from your timetable.";
+const NEW_SEMESTER: &str =
+    "This semester's attendance isn't on the portal yet. These courses are from your timetable.";
+const LAST_SEMESTER: &str = "This is last semester's attendance.";
+
 /// Layout: stale Banner -> SummaryCard -> `PlannerRow` (BunkCard hidden
 /// until opened) -> ViewModeToggle ->
 /// CourseList | Hour-wise EmptyState.
@@ -92,6 +109,12 @@ pub fn AttendanceScreen() -> Element {
     let mut stale_since = use_signal(|| None::<String>);
     // "Semester N is over" notice while the rows are from a finished semester.
     let mut semester_note = use_signal(|| None::<String>);
+    // Where `courses` come from, and last semester's attendance while the
+    // new semester's courses are shown instead of it.
+    let mut source = use_signal(Source::default);
+    let mut previous = use_signal(|| None::<Previous>);
+    let mut show_previous = use_signal(|| false);
+    let mut never_synced = use_signal(|| false);
     let mut mode = use_signal(service::load_view_mode);
     let mut semester = use_signal(|| None::<SemesterProgress>);
     // Bunk planner: calendar + timetable inputs, user hours and corrections.
@@ -170,6 +193,39 @@ pub fn AttendanceScreen() -> Element {
         }
     };
 
+    // Reads what is saved into the signals: the portal's attendance, or the
+    // timetable's courses while it has none for this semester. Returns the
+    // portal's hour-wise grid (`None`: unreadable, the shown days stay).
+    let mut show_saved =
+        move |kit: &sastrakit::Sastrakit| -> Result<Option<Vec<DayRecord>>, AttendanceError> {
+            let grid = service::read_days(kit).ok();
+            never_synced.set(service::portal_status(kit).last_success_at.is_none());
+            let rows = service::read_courses(kit)?;
+            let now = service::current(kit, rows.clone());
+            let note = finished_note(kit, &rows);
+            if now.source == Source::NewSemester {
+                previous.set(Some(Previous {
+                    rows,
+                    days: grid.clone().unwrap_or_default(),
+                    note: note.unwrap_or_else(|| LAST_SEMESTER.to_owned()),
+                }));
+                semester_note.set(Some(NEW_SEMESTER.to_owned()));
+            } else {
+                previous.set(None);
+                show_previous.set(false);
+                semester_note.set(match now.source {
+                    Source::Timetable => Some(FROM_TIMETABLE.to_owned()),
+                    _ => note,
+                });
+            }
+            if let Some(d) = grid.clone() {
+                days.set(service::current_days(now.source, d));
+            }
+            source.set(now.source);
+            courses.set(now.rows);
+            Ok(grid)
+        };
+
     let mut load = move |force: bool| {
         let Some(kit) = auth.kit() else {
             error.set(Some(AttendanceError::NoSession));
@@ -179,24 +235,20 @@ pub fn AttendanceScreen() -> Element {
         if !force {
             overrides.set(marks_service::load(&kit));
         }
-        if let Ok(rows) = service::read_courses(&kit) {
-            courses.set(rows);
-        }
-        if let Ok(d) = service::read_days(&kit) {
-            days.set(d);
-        }
-        semester_note.set(finished_note(&kit, &courses.peek()));
+        // A failed read shows after the sync, which reads again.
+        let _ = show_saved(&kit);
         syncing.set(true);
         spawn(async move {
             let result = service::sync(&kit, force).await;
-            match service::read_courses(&kit) {
-                Ok(rows) => courses.set(rows),
-                Err(e) => error.set(Some(e)),
+            // Nothing posted and no timetable saved yet: fetch it once, for
+            // its courses.
+            if service::read_courses(&kit).is_ok_and(|rows| rows.is_empty()) {
+                semester_service::ensure_timetable(&kit).await;
             }
-            // Hour-wise: keep the cached days if this read fails.
-            if let Ok(d) = service::read_days(&kit) {
-                reconcile_marks(&kit, &d);
-                days.set(d);
+            match show_saved(&kit) {
+                Ok(Some(grid)) => reconcile_marks(&kit, &grid),
+                Ok(None) => {}
+                Err(e) => error.set(Some(e)),
             }
             let status = service::portal_status(&kit);
             let failed = result.is_err() || status.failed;
@@ -210,7 +262,6 @@ pub fn AttendanceScreen() -> Element {
                     .last_success_at
                     .map_or_else(|| "an earlier sync".to_string(), when)
             }));
-            semester_note.set(finished_note(&kit, &courses.peek()));
             syncing.set(false);
         });
     };
@@ -220,7 +271,10 @@ pub fn AttendanceScreen() -> Element {
     // Grid with the student's OD marks applied; recomputed only when its
     // inputs change.
     let shown_days = use_memo(move || {
-        let mut grid = days();
+        let mut grid = match previous.read().as_ref() {
+            Some(p) if show_previous() => p.days.clone(),
+            _ => days(),
+        };
         marks::apply_to_grid(&overrides(), &mut grid);
         grid
     });
@@ -234,7 +288,13 @@ pub fn AttendanceScreen() -> Element {
                 HourOverride::ManualAbsent => (o, a + 1),
                 _ => (o, a),
             });
-    let views = logic::adjust_courses(&courses.read(), &shown_days.read());
+    let last_semester = previous().filter(|_| show_previous());
+    let shown_courses = last_semester
+        .as_ref()
+        .map_or_else(|| courses.read().clone(), |p| p.rows.clone());
+    let views = logic::adjust_courses(&shown_courses, &shown_days.read());
+    // The timetable's courses, with the portal never read: not "nothing posted".
+    let never_loaded = never_synced() && source() == Source::Timetable;
 
     // "Mark OD" in the absent-dates list toggles one hour: apply at once,
     // save, undo on failure.
@@ -338,7 +398,7 @@ pub fn AttendanceScreen() -> Element {
         )
     });
 
-    let body = if !has_rows && syncing() {
+    let body = if (!has_rows || never_loaded) && syncing() {
         rsx! {
             Stack { gap: Space::Md,
                 Card { Skeleton { height: 96, lines: 2 } }
@@ -381,11 +441,18 @@ pub fn AttendanceScreen() -> Element {
         rsx! {
             Stack { gap: Space::Md,
                 AttendanceBanners {
-                    stale_since: stale_since(),
+                    stale_since: stale_since().filter(|_| !never_loaded),
                     on_retry: move |()| load(true),
                     od_marks,
                     absent_marks,
-                    semester_note: semester_note(),
+                    semester_note: last_semester
+                        .as_ref()
+                        .map_or_else(&*semester_note, |p| Some(p.note.clone())),
+                    switch_label: previous.read().is_some().then(|| {
+                        if show_previous() { "New courses" } else { "Last semester" }.to_owned()
+                    }),
+                    on_switch: move |()| show_previous.toggle(),
+                    never_loaded,
                 }
                 SummaryCard {
                     summary,

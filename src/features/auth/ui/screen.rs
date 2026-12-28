@@ -8,6 +8,7 @@ use super::redirect::RedirectTo;
 use crate::features::account::use_account;
 use crate::features::auth::logic::{can_submit, session_redirect, SIGNING_IN_STATUS};
 use crate::features::auth::{service, use_auth};
+use crate::features::demo::TryDemo;
 use crate::ui::layout::Route;
 use crate::ui::primitives::{Banner, Button, ButtonSize, ButtonVariant, FieldKind, TextField};
 use crate::ui::theme::Tone;
@@ -113,6 +114,9 @@ pub fn Login() -> Element {
                 }
                 if busy() {
                     p { class: "ob__hint ob-pop", "{SIGNING_IN_STATUS}" }
+                }
+                if !adding && !busy() {
+                    TryDemo {}
                 }
                 if adding && !busy() {
                     Button {

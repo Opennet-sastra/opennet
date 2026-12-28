@@ -29,6 +29,7 @@ fn main() {
 
 #[cfg(target_os = "android")]
 fn launch() {
+    features::demo::clean_up();
     dioxus::launch(ui::layout::AppRoot);
 }
 
@@ -38,6 +39,8 @@ fn launch() {
 #[cfg(not(target_os = "android"))]
 fn launch() {
     use dioxus::mobile::{icon_from_memory, tao::window::Icon, Config, WindowBuilder};
+
+    features::demo::clean_up();
 
     let mut config = Config::new()
         .with_window(WindowBuilder::new().with_title("opennet"))

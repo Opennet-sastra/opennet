@@ -1,5 +1,7 @@
-//! Add friend: nickname, register number, date of birth. The captcha is
-//! solved on the device; on success the friend is saved with their timetable.
+//! Add a friend's timetable: their register number and date of birth (and a
+//! nickname). Nothing for the friend to do: this phone reads the timetable
+//! from the parent portal, solving the captcha itself, and saves it with the
+//! friend.
 
 use dioxus::prelude::*;
 
@@ -10,12 +12,32 @@ use crate::features::friends::logic::normalize_reg;
 use crate::features::friends::model::Friend;
 use crate::features::friends::service::fetch_timetable;
 use crate::features::student_details::logic::parse_dob;
+use crate::ui::layout::use_toast;
 use crate::ui::primitives::FieldKind;
 use crate::ui::theme::Space;
-use crate::ui::{Banner, Button, Sheet, Stack, Text, TextField, TextVariant, Tone};
+use crate::ui::{
+    Banner, Button, Card, IconName, ListRow, Sheet, Stack, Text, TextField, TextVariant, Tone,
+};
+
+/// A friend already in the list (by request) whose timetable is missing: only
+/// their date of birth is asked for.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Known {
+    pub reg_no: String,
+    pub name: String,
+    pub account_id: Option<String>,
+}
 
 #[component]
-pub fn AddFriendSheet(store: FriendsStore, on_close: EventHandler<()>) -> Element {
+pub fn AddFriendSheet(
+    store: FriendsStore,
+    known: Option<Known>,
+    /// The friend's name, once their timetable is saved.
+    on_added: Option<EventHandler<String>>,
+    on_close: EventHandler<()>,
+) -> Element {
+    let asks_who = known.is_none();
+    let whose = known.as_ref().map(|k| k.name.clone());
     let mut nickname = use_signal(String::new);
     let mut reg_no = use_signal(String::new);
     let mut dob_text = use_signal(String::new);
@@ -26,8 +48,19 @@ pub fn AddFriendSheet(store: FriendsStore, on_close: EventHandler<()>) -> Elemen
         if busy() {
             return;
         }
-        let reg = normalize_reg(&reg_no.peek());
-        let name = nickname.peek().trim().to_string();
+        let (reg, name, account_id) = match known.clone() {
+            Some(k) => (normalize_reg(&k.reg_no), k.name, k.account_id),
+            None => (
+                normalize_reg(&reg_no.peek()),
+                nickname.peek().trim().to_string(),
+                None,
+            ),
+        };
+        // First, as the first field: the portal would only refuse it.
+        if reg.is_empty() {
+            error.set(Some("Enter their register number.".into()));
+            return;
+        }
         let today = chrono::Local::now().date_naive();
         let dob = match parse_dob(&dob_text.peek(), today) {
             Ok(d) => d,
@@ -36,10 +69,6 @@ pub fn AddFriendSheet(store: FriendsStore, on_close: EventHandler<()>) -> Elemen
                 return;
             }
         };
-        if reg.is_empty() {
-            error.set(Some("Enter their register number.".into()));
-            return;
-        }
         if flow::blocked(store, &reg) {
             error.set(Some(limit::limit_message(limit::cap())));
             return;
@@ -52,12 +81,15 @@ pub fn AddFriendSheet(store: FriendsStore, on_close: EventHandler<()>) -> Elemen
                 Ok(timetable) => {
                     store.upsert(Friend {
                         reg_no: reg,
-                        nickname: name,
+                        nickname: name.clone(),
                         dob: dob.format("%Y-%m-%d").to_string(),
                         timetable,
-                        account_id: None,
+                        account_id,
                     });
                     busy.set(false);
+                    if let Some(added) = on_added {
+                        added.call(name);
+                    }
                     on_close.call(());
                 }
                 Err(e) => {
@@ -72,12 +104,13 @@ pub fn AddFriendSheet(store: FriendsStore, on_close: EventHandler<()>) -> Elemen
         Sheet {
             open: true,
             on_close,
-            title: "Add friend",
+            title: "Add a friend's timetable",
+            subtitle: whose,
             dismissible: !busy(),
             unsaved: [nickname(), reg_no(), dob_text()].iter().any(|t| !t.trim().is_empty()),
             footer: rsx! {
                 Button {
-                    label: if busy() { "Fetching timetable…" } else { "Add friend" },
+                    label: if busy() { "Fetching timetable…" } else { "Add timetable" },
                     full_width: true,
                     loading: busy(),
                     onclick: submit,
@@ -85,21 +118,16 @@ pub fn AddFriendSheet(store: FriendsStore, on_close: EventHandler<()>) -> Elemen
             },
             Stack { gap: Space::Md,
                 Text { variant: TextVariant::Caption,
-                    "Their timetable is read from SASTRA's parent portal by this phone and stored only here. Their date of birth is kept so you can refresh with one tap."
+                    "This phone reads their timetable from SASTRA's parent portal and keeps it, with their date of birth, only here. Add only friends who gave you their date of birth."
                 }
-                TextField {
-                    label: "Name (optional)",
-                    placeholder: "What you call them",
-                    value: nickname(),
-                    disabled: busy(),
-                    oninput: move |v: String| nickname.set(v),
-                }
-                TextField {
-                    label: "Register number",
-                    kind: FieldKind::Number,
-                    value: reg_no(),
-                    disabled: busy(),
-                    oninput: move |v: String| reg_no.set(v),
+                if asks_who {
+                    TextField {
+                        label: "Register number",
+                        kind: FieldKind::Number,
+                        value: reg_no(),
+                        disabled: busy(),
+                        oninput: move |v: String| reg_no.set(v),
+                    }
                 }
                 TextField {
                     label: "Date of birth",
@@ -108,9 +136,47 @@ pub fn AddFriendSheet(store: FriendsStore, on_close: EventHandler<()>) -> Elemen
                     disabled: busy(),
                     oninput: move |v: String| dob_text.set(v),
                 }
+                if asks_who {
+                    TextField {
+                        label: "Name (optional)",
+                        placeholder: "What you call them",
+                        value: nickname(),
+                        disabled: busy(),
+                        oninput: move |v: String| nickname.set(v),
+                    }
+                }
                 if let Some(e) = error() {
                     Banner { tone: Tone::Danger, message: e }
                 }
+            }
+        }
+    }
+}
+
+/// The way in from the Friends screen, signed in or not: a row that opens the
+/// sheet.
+#[component]
+pub fn AddTimetableRow(store: FriendsStore) -> Element {
+    let toast = use_toast();
+    let mut open = use_signal(|| false);
+    rsx! {
+        Card { padded: false,
+            ListRow {
+                title: "Add a friend's timetable",
+                subtitle: "With their reg no and date of birth. No request needed.",
+                leading: IconName::Calendar,
+                plain: true,
+                chevron: true,
+                onclick: move |_| open.set(true),
+            }
+        }
+        if open() {
+            AddFriendSheet {
+                store,
+                on_added: move |name: String| {
+                    toast.show(format!("{name}'s timetable added"), Tone::Success);
+                },
+                on_close: move |()| open.set(false),
             }
         }
     }

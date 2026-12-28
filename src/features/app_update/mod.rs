@@ -120,6 +120,9 @@ pub fn use_update_provider() -> UpdateState {
     });
     use_hook(move || {
         let prefs = state.prefs.peek().clone();
+        if crate::core::demo::active() {
+            return;
+        }
         if releases_api().is_some() && check_due(prefs.last_check, service::now_unix()) {
             spawn(async move {
                 if let Err(e) = state.check_now().await {

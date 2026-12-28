@@ -4,6 +4,8 @@ The Release workflow (`.github/workflows/release.yml`) builds the Android APK,
 the Windows installer and the Linux `.deb` on GitHub's machines and publishes
 them as a GitHub Release.
 
+The Microsoft Store package is separate: see [microsoft-store.md](microsoft-store.md).
+
 ## Making a release
 
 1. Bump `version` in `Cargo.toml` (for example `0.1.0` → `0.2.0`) in your PR.

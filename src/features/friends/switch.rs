@@ -36,3 +36,8 @@ pub fn follow(on: bool) {
         *FRIENDS_LIVE.write() = on;
     }
 }
+
+/// Reads the setting again (the demo starts or ends).
+pub(crate) fn reload() {
+    *FRIENDS_LIVE.write() = prefs::friends_live();
+}

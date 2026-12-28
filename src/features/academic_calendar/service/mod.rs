@@ -50,6 +50,9 @@ impl CalendarService {
 
     /// Selectable tracks (network, falls back to the cached list).
     pub async fn tracks(&self) -> Result<Vec<CalendarTrack>, CalendarError> {
+        if crate::core::demo::active() {
+            return parse_tracks(&cache::load_tracks());
+        }
         let rows = match self.client.fetch_tracks().await {
             Ok(rows) => {
                 // Keep a copy for offline use; a failed save isn't fatal.
@@ -79,6 +82,9 @@ impl CalendarService {
         known: Option<&Revision>,
         force: bool,
     ) -> Result<Option<AcademicCalendar>, CalendarError> {
+        if crate::core::demo::active() {
+            return Ok(self.cached(&track.id));
+        }
         // Cheap check first: a ~60-byte revision instead of the whole calendar.
         if let (Some(known), false) = (known, force) {
             let server = self.client.fetch_revision(&track.id).await?;

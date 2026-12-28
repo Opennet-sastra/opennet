@@ -150,6 +150,11 @@ pub fn apply(limits: Option<Limits>, supporter: Option<Supporter>) {
     }
 }
 
+/// Reads the file again (the demo starts or ends).
+pub(crate) fn reload() {
+    *SUPPORT.write() = load();
+}
+
 /// Back to the free plan (sign-out, URL change).
 pub fn reset() {
     apply(None, None);

@@ -5,6 +5,7 @@
 //! Layering: `model` (plain data) <- `logic` (pure math, no IO, no UI)
 //! <- `service` (sastrakit + local storage IO) <- `state` (signals) <- `ui`.
 
+pub mod from_timetable; // courses before the portal posts any attendance
 pub mod logic; // pure attendance math (percentages, bunks, recovery, summaries)
 pub mod model; // domain types layered on top of sastrakit's AttendanceRecord
 pub mod service; // fetch from sastrakit, cache, load/save local settings

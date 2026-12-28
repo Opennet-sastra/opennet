@@ -1,10 +1,10 @@
 //! Root timetable screen: provides state, picks the body for the current
 //! load state and view mode.
 //!
-//! Top-bar actions: "Class alerts" (the alerts sheet) and "More options": day
-//! order (correct the selected date) and lab batch (the split-batch sheet). Tapping
-//! a class opens its note; a free hour, the slot editor. (No week grid: the
-//! Timetable tab is Day | Friends by design.)
+//! Top-bar actions: "Whole week" (the week in one table), "Class alerts" (the
+//! alerts sheet) and "More options": day order (correct the selected date) and
+//! lab batch (the split-batch sheet). Tapping a class opens its note; a free
+//! hour, the slot editor.
 
 use dioxus::prelude::*;
 
@@ -19,6 +19,7 @@ use super::header::TimetableHeader;
 use super::now_banner::NowBanner;
 use super::slot_editor_sheet::SlotEditorSheet;
 use super::states::{StaleBanner, TimetableEmpty, TimetableFailed, TimetableLoading};
+use super::week_table::{has_week, WeekSheet};
 use crate::background::class_alerts::{self, ClassAlert, ClassAlerts};
 use crate::background::prefs;
 use crate::features::account::use_account;
@@ -55,7 +56,7 @@ impl PartialEq for KitProp {
     }
 }
 
-/// Timetable tab. Layout: top bar (class alerts, more options),
+/// Timetable tab. Layout: top bar (whole week, class alerts, more options),
 /// Day/Friends switch, now banner, day tabs, day-order note, day card.
 /// Tapping a class opens its note (and "Change this class"); tapping a free
 /// hour opens the slot editor.
@@ -104,6 +105,7 @@ fn TimetableRoot(kit: KitProp, start: ViewMode) -> Element {
         }
     );
     let mut batch_open = use_context_provider(|| BatchOpen(Signal::new(false))).0;
+    let mut week_open = use_context_provider(|| WeekOpen(Signal::new(false))).0;
     let mut alerts_open = use_signal(|| false);
     let mut menu_open = use_signal(|| false);
     let mut alerts = use_signal(|| class_alerts::load().alerts);
@@ -146,7 +148,16 @@ fn TimetableRoot(kit: KitProp, start: ViewMode) -> Element {
             }
         }
     });
+    let whole_week = use_memo(move || alert_week(state));
     let actions = rsx! {
+        if has_week(&whole_week.read()) {
+            Button {
+                icon: IconName::Grid,
+                aria_label: "Whole week",
+                variant: ButtonVariant::Ghost,
+                onclick: move |_| week_open.set(true),
+            }
+        }
         Button {
             icon: IconName::Bell,
             aria_label: "Class alerts",
@@ -189,6 +200,13 @@ fn TimetableRoot(kit: KitProp, start: ViewMode) -> Element {
                         batch_open.set(true);
                     }
                 },
+            }
+            if week_open() {
+                WeekSheet {
+                    week: whole_week(),
+                    today: Some(weekday_of(state.now.read().date)),
+                    on_close: move |()| week_open.set(false),
+                }
             }
             if alerts_open() {
                 ClassAlertsSheet {
@@ -374,6 +392,10 @@ fn alert_week(state: TimetableState) -> Vec<(Weekday, Vec<ResolvedSlot>)> {
 #[derive(Clone, Copy)]
 struct BatchOpen(Signal<bool>);
 
+/// Opens the week table from anywhere on the screen.
+#[derive(Clone, Copy)]
+struct WeekOpen(Signal<bool>);
+
 /// Split-batch groups of the loaded timetable (empty before it loads).
 fn split_groups(state: TimetableState) -> Vec<SplitChoice> {
     match &*state.load.read() {
@@ -504,6 +526,7 @@ fn DayContent() -> Element {
             .any(|o| o.date == d.date)
     });
     let mut batch_open = use_context::<BatchOpen>().0;
+    let mut week_open = use_context::<WeekOpen>().0;
     let needs_batch = split_groups(state)
         .iter()
         .any(|g| g.picked_first_day.is_none());
@@ -542,6 +565,7 @@ fn DayContent() -> Element {
                 };
                 let date = day.date;
                 let slots = day.slots.clone();
+                let no_classes = slots.is_empty();
                 rsx! {
                     DayView {
                         day,
@@ -562,6 +586,16 @@ fn DayContent() -> Element {
                             state.open_sheet(Some(sheet));
                         },
                         on_day_order: move |()| state.open_sheet(Some(OpenSheet::DayOrder { date })),
+                    }
+                    // Holidays, exams, before college opens: the week is one tap away.
+                    if no_classes && has_week(&alert_week(state)) {
+                        Button {
+                            label: "See your whole week",
+                            icon: IconName::Grid,
+                            variant: ButtonVariant::Secondary,
+                            full_width: true,
+                            onclick: move |_| week_open.set(true),
+                        }
                     }
                 }
             }

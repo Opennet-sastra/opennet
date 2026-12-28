@@ -12,6 +12,7 @@ use crate::features::account::use_account;
 use crate::features::auth::logic::session_redirect;
 use crate::features::auth::ui::{CredentialsDialog, RedirectTo};
 use crate::features::auth::use_auth;
+use crate::features::demo::{self, DemoBar};
 use crate::features::student_details::ui::DetailsPrompt;
 use crate::ui::primitives::OverlayStack;
 use crate::ui::theme::Tone;
@@ -128,6 +129,7 @@ fn WidgetLanding() -> Element {
 }
 
 /// Persistent chrome around `Outlet::<Route>`:
+/// - `DemoBar` at the very top (only in the demo).
 /// - `OfflineBanner` at the top (only when offline).
 /// - the routed screen.
 /// - `TabBar` at the bottom, shown only on tab-root routes.
@@ -231,6 +233,10 @@ pub fn AppShell() -> Element {
         class.push_str(" ui-shell--offline");
     }
 
+    if demo::active() {
+        class.push_str(" ui-shell--demo");
+    }
+
     // Signed out: nothing of the shell renders, the user goes to Login.
     if let Some(to) = session_redirect(&route, account.passed_welcome(), auth.logged_in()) {
         return rsx! { RedirectTo { to } };
@@ -241,6 +247,7 @@ pub fn AppShell() -> Element {
             if cfg!(target_os = "android") && auth.logged_in() {
                 WidgetLanding {}
             }
+            DemoBar {}
             OfflineBanner {}
             main { class: "ui-shell__main",
                 Outlet::<Route> {}

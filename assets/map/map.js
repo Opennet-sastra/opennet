@@ -28,6 +28,7 @@ window.opennetMap = (() => {
   let me = null;
   let campusRing = null; // boundary (else campus) outline, for the "is the user on campus" test
   let mapReady = false;
+  let fixedAt = null; // the demo's made-up [lat, lon]; the real location is then never read
   let flewToMe = false; // the one-off fly to the first on-campus fix; reset when the map starts
   let source = "gps"; // "gps": real geolocation watch; "sim": fixes come from simFix()
   let theme = null;
@@ -1327,6 +1328,7 @@ window.opennetMap = (() => {
 
   function startGps() {
     if (watchId !== null) return;
+    if (fixedAt) { standAt(fixedAt); return; }
     if (!navigator.geolocation) {
       send({ kind: "error", message: "Location is not available in this WebView" });
       return;
@@ -1343,6 +1345,20 @@ window.opennetMap = (() => {
       },
       { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 },
     );
+  }
+
+  // The demo: a few identical fixes, as many as it takes to settle on a place.
+  function standAt([lat, lon]) {
+    const accuracy = 5;
+    const owner = map;
+    setMe(lat, lon, accuracy);
+    for (let i = 0; i < 5; i++) {
+      setTimeout(() => {
+        if (map === owner && !parked && source === "gps") {
+          send({ kind: "fix", lat, lon, accuracy, simulated: false });
+        }
+      }, i * 300);
+    }
   }
 
   function ringBox(geom) {
@@ -1376,8 +1392,9 @@ window.opennetMap = (() => {
     }
   }
 
-  // opts: {glyphs: base64 PBF, simulateTaps: bool}
+  // opts: {glyphs: base64 PBF, simulateTaps: bool, fixedAt: [lat, lon] | null}
   async function start(dioxus, geo, opts) {
+    fixedAt = opts.fixedAt || null;
     send = (m) => dioxus.send(m);
     // Wait for our container and for the separately-evaluated MapLibre bundle.
     const deadline = Date.now() + 15000;

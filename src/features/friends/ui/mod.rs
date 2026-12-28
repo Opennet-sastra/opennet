@@ -14,7 +14,7 @@ mod person;
 mod setup;
 
 pub use hub::FriendsScreen;
-pub use list::FriendsTab;
+pub use list::{FriendsTab, OPEN_FRIEND};
 
 /// Unix seconds now (device clock).
 pub(super) fn now_unix() -> i64 {

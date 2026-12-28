@@ -100,7 +100,8 @@ impl CaptchaSolver for OcrSolver {
 #[derive(Clone)]
 pub struct KitHandle {
     pub kit: Sastrakit,
-    vault: Arc<OsVault>,
+    /// `None` in the demo, which has no real secrets.
+    vault: Option<Arc<OsVault>>,
 }
 
 /// Opens the OS vault and sastrakit for account slot `slot` (see
@@ -109,6 +110,12 @@ pub struct KitHandle {
 pub fn open_kit(slot: &str) -> Result<KitHandle, String> {
     let base = data_dir().ok_or("The app has no writable data folder on this device.")?;
     let (vault_dir, kit_dir) = accounts::slot_dirs(&base, slot);
+    if crate::features::demo::active() {
+        return Ok(KitHandle {
+            kit: crate::features::demo::open_kit(&kit_dir)?,
+            vault: None,
+        });
+    }
     let vault_account = if slot == accounts::LEGACY_SLOT {
         VAULT_ACCOUNT
     } else {
@@ -124,7 +131,10 @@ pub fn open_kit(slot: &str) -> Result<KitHandle, String> {
     let sealed: Arc<dyn Vault> = vault.clone();
     let kit = Sastrakit::open(KitConfig::new(kit_dir), sealed, Arc::new(OcrSolver))
         .map_err(|e| format!("Could not open the local database: {e}"))?;
-    Ok(KitHandle { kit, vault })
+    Ok(KitHandle {
+        kit,
+        vault: Some(vault),
+    })
 }
 
 /// Wipes local data and stored credentials. After this the handle is unusable:
@@ -136,7 +146,7 @@ pub async fn wipe(handle: &KitHandle) -> Result<(), String> {
         .await
         .map_err(|e| format!("Could not clear local data: {e}"))?;
     // The data is already gone; a key left in the OS store is harmless.
-    if let Err(e) = handle.vault.forget() {
+    if let Some(Err(e)) = handle.vault.as_ref().map(|v| v.forget()) {
         log::warn!("auth: could not delete the vault key: {e}");
     }
     Ok(())

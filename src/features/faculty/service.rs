@@ -100,7 +100,14 @@ pub fn cached() -> Option<Directory> {
     Some(dir)
 }
 
-fn save(dir: &Directory) -> Result<(), String> {
+/// Drops the copy in memory (the demo starts or ends).
+pub(crate) fn forget() {
+    if let Ok(mut g) = SESSION.lock() {
+        *g = None;
+    }
+}
+
+pub(crate) fn save(dir: &Directory) -> Result<(), String> {
     let path = file().ok_or("no app data folder")?;
     let json = serde_json::to_vec(&Saved {
         fetched_at: dir.fetched_at,
@@ -137,6 +144,9 @@ pub async fn fetch() -> Result<Option<Directory>, String> {
         fn drop(&mut self) {
             FETCHING.store(false, Ordering::Release);
         }
+    }
+    if crate::features::demo::active() {
+        return Ok(cached());
     }
     if FETCHING.swap(true, Ordering::AcqRel) {
         return Ok(None);

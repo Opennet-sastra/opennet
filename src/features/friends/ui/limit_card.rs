@@ -1,6 +1,7 @@
 //! The card shown instead of the add actions when someone is at the friend
 //! limit (`friends::limit`). On the free cap, "Add 5 more" opens the
-//! Fundraiser screen; a supporter at their cap just sees the limit.
+//! Fundraiser screen; a supporter at their cap just sees the limit, and so
+//! does everyone in the Microsoft Store build (no payments there).
 
 use dioxus::prelude::*;
 
@@ -37,7 +38,7 @@ pub(crate) fn LimitCard(cap: usize) -> Element {
                     Icon { name: IconName::Users, size: 28 }
                 }
                 Text { variant: TextVariant::Heading, "{title(cap)}" }
-                if supporter {
+                if supporter || crate::core::channel::STORE {
                     Text { variant: TextVariant::Body, "{SUPPORTER_BODY}" }
                 } else {
                     Text { variant: TextVariant::Body, "{BODY}" }

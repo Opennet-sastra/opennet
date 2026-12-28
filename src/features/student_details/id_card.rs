@@ -36,6 +36,9 @@ pub fn saved(kit: &Sastrakit) -> Option<(PathBuf, i64)> {
 /// one is fully written). Returns the file's path.
 pub async fn download(kit: &Sastrakit) -> Result<PathBuf, String> {
     let path = path(kit).ok_or("Sign in to download your ID card.")?;
+    if crate::core::demo::active() {
+        return Err("The demo has no ID card.".into());
+    }
     let card = kit.virtual_id_card().await.map_err(|e| message(&e))?;
     let write = || -> std::io::Result<()> {
         if let Some(dir) = path.parent() {

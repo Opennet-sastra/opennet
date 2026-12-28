@@ -147,7 +147,12 @@ fn load() -> Identity {
         .unwrap_or_default()
 }
 
-fn save(identity: &Identity) -> Result<(), String> {
+/// Reads the file again (the demo starts or ends).
+pub(crate) fn reload() {
+    *IDENTITY.write() = load();
+}
+
+pub(crate) fn save(identity: &Identity) -> Result<(), String> {
     let path = path().ok_or("This device has no writable app folder.")?;
     let text = serde_json::to_vec_pretty(identity).map_err(|e| e.to_string())?;
     if let Some(dir) = path.parent() {
