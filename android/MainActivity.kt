@@ -52,7 +52,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.os.Bundle
 import android.util.TypedValue
 import android.view.Gravity
@@ -95,6 +97,8 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
@@ -282,11 +286,11 @@ open class MainActivity : WryActivity() {
         AlertDialog.Builder(this)
             .setTitle("Allow location all the time")
             .setMessage(
-                "opennet uses your location in the background, even when the app is closed, " +
-                    "to share the campus building you are in with the friends you added. " +
-                    "It only checks while you are inside the campus, and only your building " +
-                    "is shared, never your exact location. Turn it off any time in " +
-                    "Settings → Notifications.\n\nOn the next screen, choose \"Allow all the time\".",
+                "opennet collects your location in the background, even when the app is closed or " +
+                    "not in use, to show the friends you added where you are on campus.\n\n" +
+                    "It shares your approximate location (to about 10 metres), only while you are " +
+                    "on campus. Turn it off any time in More → Notifications.\n\n" +
+                    "On the next screen, choose \"Allow all the time\".",
             )
             .setPositiveButton("Continue") { _, _ ->
                 permissions.launch(arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION))
@@ -328,6 +332,7 @@ open class MainActivity : WryActivity() {
         // the focused field can scroll above it (see FIELD_JS in the app).
         @Suppress("DEPRECATION")
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        keepClearOfSystemBars()
         // Follow the phone's font size, within what the layouts are checked at
         // (tools/ui-check: 85-150%). Text grows, boxes don't, so beyond 150%
         // numbers and labels would only get cut.
@@ -337,6 +342,32 @@ open class MainActivity : WryActivity() {
         acceptWidgetTap(intent)
         // endregion Home widgets
         webView.addJavascriptInterface(Bridge(), "OpennetAndroid")
+    }
+
+    /**
+     * Android 15+ draws an app that targets it (the Google Play build) behind
+     * the system bars and the keyboard. Pads the page clear of them and paints
+     * the bars as they look in the other builds.
+     */
+    private fun keepClearOfSystemBars() {
+        if (Build.VERSION.SDK_INT < 35 || applicationInfo.targetSdkVersion < 35) return
+        val content = findViewById<View>(android.R.id.content)
+        val status = TypedValue()
+        theme.resolveAttribute(androidx.appcompat.R.attr.colorPrimaryDark, status, true)
+        val bars = LayerDrawable(arrayOf(ColorDrawable(Color.BLACK), ColorDrawable(status.data)))
+        bars.setLayerGravity(1, Gravity.TOP or Gravity.FILL_HORIZONTAL)
+        content.background = bars
+        ViewCompat.setOnApplyWindowInsetsListener(content) { view, insets ->
+            val pad = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or
+                    WindowInsetsCompat.Type.displayCutout() or
+                    WindowInsetsCompat.Type.ime(),
+            )
+            view.setPadding(pad.left, pad.top, pad.right, pad.bottom)
+            bars.setLayerHeight(1, pad.top)
+            WindowInsetsCompat.CONSUMED
+        }
+        ViewCompat.requestApplyInsets(content)
     }
 
     // region Home widgets
@@ -1570,7 +1601,7 @@ class CampusService : Service() {
         val notification = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(Notices.icon(this))
             .setContentTitle("Sharing your campus spot")
-            .setContentText("Friends see the 30 m square you are in. Stops when you leave campus.")
+            .setContentText("Friends see your approximate location. Stops when you leave campus.")
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)

@@ -225,3 +225,44 @@ fn the_made_up_friends_answer_like_the_service() {
     assert!(server::call(&reqwest::Method::POST, "/requests", None).is_err());
     server::reset();
 }
+
+/// Two signed-in accounts: each has its own database, where the student is
+/// row 1. A file saved for one must not show up for the other.
+#[test]
+fn two_accounts_keep_their_own_id_card() {
+    use crate::core::student_files::{self, StudentFile};
+    use crate::features::student_details::id_card;
+
+    let real = Real::new();
+    let base = real.enter();
+    let sign_in = |reg: &str| {
+        let dir = base.join("two-accounts").join(reg);
+        let record = sastrakit::storage::StudentRecord {
+            reg_number: reg.to_owned(),
+            name: Some(reg.to_owned()),
+            program: None,
+            school: None,
+            department: None,
+            current_semester: None,
+            residence: None,
+        };
+        open_kit(&dir)
+            .unwrap()
+            .store()
+            .upsert_student(&record)
+            .unwrap();
+        // Opened again, now that a student is stored: signed in.
+        open_kit(&dir).unwrap()
+    };
+    let (first, second) = (sign_in("127003001"), sign_in("127003002"));
+    assert_eq!(first.student_id(), second.student_id());
+
+    let card = StudentFile::IdCard.path(&first).unwrap();
+    std::fs::create_dir_all(card.parent().unwrap()).unwrap();
+    std::fs::write(&card, "first's card").unwrap();
+    assert_eq!(id_card::saved(&first).map(|(p, _)| p), Some(card));
+    assert_eq!(id_card::saved(&second), None);
+
+    student_files::forget("127003001");
+    assert_eq!(id_card::saved(&first), None);
+}

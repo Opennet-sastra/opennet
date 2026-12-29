@@ -45,6 +45,18 @@ build-all:
 ci:
     gh workflow run ci.yml --ref "$(git branch --show-current)" -R "{{origin}}"
 
+# Look for dangerous or sensitive changes in a pull request, on this computer
+# (docs/pr-check.md). Never runs its code: `just pr-check 123`, or
+# `just pr-check 123 Opennet-sastra/opennet`.
+pr-check number repo=origin:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    pr=$(mktemp); trap 'rm -f "$pr"' EXIT
+    gh api "repos/{{repo}}/pulls/{{number}}" > "$pr"
+    base=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["base"]["sha"])' "$pr")
+    git fetch --quiet --no-tags "https://github.com/{{repo}}.git" "$base" "+refs/pull/{{number}}/head:refs/pr/{{number}}"
+    python3 tools/pr-check.py --base "$base" --head "refs/pr/{{number}}" --repo "{{repo}}" --pr "$pr"
+
 # Publish dev `main` to the public repo as one commit (see tools/publish.sh).
 publish *ARGS:
     tools/publish.sh {{ARGS}}

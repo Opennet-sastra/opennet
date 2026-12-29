@@ -98,8 +98,8 @@ open-source Rust library that any SASTRA app can use.
 - **Friends and the map (optional, needs Google sign-in with your SASTRA
   student account):** a small Cloudflare Worker with MongoDB stores your
   register number (from your email), name and photo, your friends and
-  requests, and the campus *grid spot* you are in (a 30 m square, not
-  coordinates). Friends you added see where you are for 30 minutes and, if they
+  requests, and your approximate location on campus (a *grid spot*
+  rounded to about 10 m, not coordinates). Friends you added see where you are for 30 minutes and, if they
   tap your name, where you last were for up to a day; then it is deleted.
   Ghost mode, turning sharing off or signing out deletes it at once, and you
   can hide it from one friend. Raw GPS
@@ -217,5 +217,5 @@ your option. Bundled fonts, MapLibre and map data keep their own licenses; see
 Campus map credits: map data © OpenStreetMap contributors (ODbL); building
 footprints from Overture Maps Foundation (ODbL), incl. Google Open Buildings
 and Microsoft ML Building Footprints; tree canopy contains modified Copernicus
-Sentinel data. The app shows these in About opennet (the map itself has no
-credit button).
+Sentinel data. About opennet in the app links to these credits in
+[LICENSE](LICENSE) (the map itself has no credit button).

@@ -3,7 +3,7 @@
 //! `virtual_id_card`), shown on the Profile screen.
 //!
 //! sastrakit does not store the card, so the app keeps one copy per student
-//! in its private data folder (`id_card/virtual-id-<student id>.pdf`): the
+//! in its private data folder (`core::student_files`): the
 //! card then opens offline, e.g. at the gate. It is downloaded the first time
 //! Profile opens and again on "Refresh". A failed download keeps the saved
 //! copy.
@@ -12,13 +12,10 @@ use std::path::PathBuf;
 
 use sastrakit::{PortalError, Sastrakit};
 
+use crate::core::student_files::StudentFile;
+
 fn path(kit: &Sastrakit) -> Option<PathBuf> {
-    let student = kit.student_id()?;
-    Some(
-        crate::ui::theme::prefs::data_dir()?
-            .join("id_card")
-            .join(format!("virtual-id-{}.pdf", student.0)),
-    )
+    StudentFile::IdCard.path(kit)
 }
 
 /// The saved card of the signed-in student and when it was saved (unix

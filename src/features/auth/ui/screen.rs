@@ -8,7 +8,7 @@ use super::redirect::RedirectTo;
 use crate::features::account::use_account;
 use crate::features::auth::logic::{can_submit, session_redirect, SIGNING_IN_STATUS};
 use crate::features::auth::{service, use_auth};
-use crate::features::demo::TryDemo;
+use crate::features::demo::{self, review, TryDemo};
 use crate::ui::layout::Route;
 use crate::ui::primitives::{Banner, Button, ButtonSize, ButtonVariant, FieldKind, TextField};
 use crate::ui::theme::Tone;
@@ -38,8 +38,14 @@ pub fn Login() -> Element {
         if !can_submit(&reg_no(), &password(), busy()) {
             return;
         }
-        busy.set(true);
         error.set(None);
+        if review::is_login(&reg_no(), &password()) {
+            if let Err(e) = demo::enter() {
+                error.set(Some(e));
+            }
+            return;
+        }
+        busy.set(true);
         spawn(async move {
             let result = auth.sign_in(&reg_no(), &password()).await;
             match result {
@@ -75,7 +81,7 @@ pub fn Login() -> Element {
                 TextField {
                     label: "Register number",
                     value: reg_no(),
-                    kind: FieldKind::Number,
+                    kind: if review::has_login() { FieldKind::Text } else { FieldKind::Number },
                     disabled: busy(),
                     oninput: move |v| reg_no.set(v),
                 }

@@ -965,7 +965,7 @@ fn FriendsFooter(signed_in: bool, loaded: bool, empty: bool, error: Option<Strin
                 Stack { gap: Space::Sm,
                     Text { variant: TextVariant::Heading, "No friends yet" }
                     Text { variant: TextVariant::Caption,
-                        "Scan a friend's QR on the Friends screen. They see the 30 m square you're in, and where you last were for a day."
+                        "Scan a friend's QR on the Friends screen. They see your approximate location on campus, and where you last were for a day."
                     }
                     Button {
                         label: "Add friends",

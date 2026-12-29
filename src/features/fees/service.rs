@@ -189,8 +189,7 @@ impl FeeService {
     }
 
     fn ledger_path(&self) -> Option<std::path::PathBuf> {
-        let student = self.sync.student_id()?;
-        Some(crate::ui::theme::prefs::data_dir()?.join(format!("fee-ledger-{}", student.0)))
+        crate::core::student_files::StudentFile::FeeLedger.path(&self.sync)
     }
 }
 

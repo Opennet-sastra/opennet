@@ -1,23 +1,30 @@
 //! Share opennet: a QR code of the permanent download link (a friend scans it
-//! and the newest APK downloads), `WhatsApp` / Telegram links with a ready
+//! and the newest APK downloads, or Google Play opens in the Play build), `WhatsApp` / Telegram links with a ready
 //! message, and Copy link. No native code: the share targets are `https` links
 //! that open the apps, and copying uses the `WebView` clipboard.
 
 use dioxus::prelude::*;
 
 use crate::features::about::WEBSITE_URL;
-use crate::features::app_update::LATEST_APK_URL;
+use crate::features::app_update::SHARE_URL;
 use crate::ui::layout::{use_toast, Screen, TopBar};
 use crate::ui::primitives::{
     Button, ButtonVariant, Card, IconName, Section, Stack, Text, TextVariant,
 };
 use crate::ui::theme::{Space, Tone};
 
+/// What scanning the code does.
+const SCAN_HINT: &str = if crate::core::channel::PLAY {
+    "Your friend points their phone camera at the code and opennet opens in Google Play. The code never changes."
+} else {
+    "Your friend points their phone camera at the code and the newest opennet for Android downloads. The code never changes."
+};
+
 /// The message friends receive.
 pub fn share_message() -> String {
     format!(
         "opennet: the open-source SASTRA student app. Attendance, marks, timetable, \
-         exams, mess menu and more, in one place.\n\nDownload (Android): {LATEST_APK_URL}\n\
+         exams, mess menu and more, in one place.\n\nDownload (Android): {SHARE_URL}\n\
          Website: {WEBSITE_URL}"
     )
 }
@@ -66,17 +73,14 @@ pub fn copy_to_clipboard(text: &str) {
 pub fn ShareScreen() -> Element {
     let toast = use_toast();
     let message = share_message();
-    let qr = use_hook(|| qr_svg(LATEST_APK_URL));
+    let qr = use_hook(|| qr_svg(SHARE_URL));
     let open = move |url: String| {
         if webbrowser::open(&url).is_err() {
             toast.show("Couldn't open the app", Tone::Danger);
         }
     };
     let wa = whatsapp_url(&message);
-    let tg = telegram_url(
-        LATEST_APK_URL,
-        "opennet: the open-source SASTRA student app",
-    );
+    let tg = telegram_url(SHARE_URL, "opennet: the open-source SASTRA student app");
     let copy_text = message.clone();
     rsx! {
         Screen {
@@ -93,7 +97,7 @@ pub fn ShareScreen() -> Element {
                             }
                         }
                         Text { variant: TextVariant::Caption, muted: true,
-                            "Your friend points their phone camera at the code and the newest opennet for Android downloads. The code never changes."
+                            {SCAN_HINT}
                         }
                     }
                 }
@@ -150,12 +154,12 @@ mod tests {
     #[test]
     fn message_has_both_links() {
         let m = share_message();
-        assert!(m.contains(LATEST_APK_URL) && m.contains(WEBSITE_URL));
+        assert!(m.contains(SHARE_URL) && m.contains(WEBSITE_URL));
     }
 
     #[test]
     fn qr_renders_svg() {
-        let svg = qr_svg(LATEST_APK_URL).unwrap();
+        let svg = qr_svg(SHARE_URL).unwrap();
         assert!(svg.contains("<svg"));
     }
 }

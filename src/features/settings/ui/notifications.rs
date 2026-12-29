@@ -123,7 +123,7 @@ pub fn NotificationsSection(state: SettingsState) -> Element {
                     if signed_in {
                         ListRow {
                             title: "Share my building on campus",
-                            subtitle: "Friends see your 30 m spot, even with the app closed.",
+                            subtitle: "Friends see your approximate location, even with the app closed.",
                             leading: IconName::Map,
                             trailing: rsx! {
                                 Switch {

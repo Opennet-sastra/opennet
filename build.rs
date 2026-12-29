@@ -21,6 +21,12 @@ fn main() {
     if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
         copy_webview2_loader();
     }
+    // Phones with 16 KB memory pages can't load a library aligned to 4 KB, and
+    // Google Play refuses one. NDK r28+ does this by default; ours is r27.
+    if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("android") {
+        println!("cargo:rustc-link-arg=-Wl,-z,max-page-size=16384");
+        println!("cargo:rustc-link-arg=-Wl,-z,common-page-size=16384");
+    }
 }
 
 // ── Windows: WebView2Loader.dll ──────────────────────────────────────────────

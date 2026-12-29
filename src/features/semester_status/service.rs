@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use sastrakit::Sastrakit;
 
 use super::logic::{finished_semester, next_term, Evidence, SemesterStatus};
+use crate::core::student_files::StudentFile;
 use crate::features::academic_calendar::model::LocalDate;
 use crate::features::attendance::semester_progress::service as calendar;
 use crate::features::exam_schedule::model::ExamKind;
@@ -104,8 +105,7 @@ fn last_attendance_date(kit: &Sastrakit) -> Option<LocalDate> {
 // ── remembered finished semester ─────────────────────────────────────────
 
 fn path(kit: &Sastrakit) -> Option<PathBuf> {
-    let student = kit.student_id()?;
-    Some(crate::ui::theme::prefs::data_dir()?.join(format!("semester-finished-{}", student.0)))
+    StudentFile::FinishedSemester.path(kit)
 }
 
 fn load(kit: &Sastrakit) -> Option<u8> {

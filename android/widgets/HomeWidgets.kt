@@ -197,15 +197,33 @@ abstract class HomeWidget : AppWidgetProvider() {
         setViewPadding(R.id.widget_content, (sides * dp).toInt(), (8 * dp).toInt(), (sides * dp).toInt(), (8 * dp).toInt())
     }
 
-    /** Fill a scrolling list from [service]. The data URI, which carries the
-     * flags too, keeps the launcher from sharing one adapter between two cards
-     * or between two sizes that show different rows. */
-    protected fun RemoteViews.rows(context: Context, id: Int, list: Int, service: Class<*>, tap: String, vararg flags: Pair<String, Boolean>) {
-        val intent = Intent(context, service).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
-        for ((name, value) in flags) intent.putExtra(name, value)
-        intent.data = Uri.parse(intent.toUri(Intent.URI_INTENT_SCHEME))
-        setRemoteAdapter(list, intent)
+    /** Fill a scrolling list with [rows].
+     *
+     * From Android 12 every row travels with the card, so the launcher can
+     * scroll without us. Before that it asks [service] for each row, which
+     * leaves the list blank whenever the phone has stopped our process. */
+    protected fun RemoteViews.rows(
+        context: Context, id: Int, list: Int, data: JSONObject?, rows: Rows<*>, service: Class<*>, tap: String, vararg flags: Pair<String, Boolean>,
+    ) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val items = RemoteViews.RemoteCollectionItems.Builder().setHasStableIds(false).setViewTypeCount(Rows.VIEW_TYPES)
+            rows.all(data).forEachIndexed { at, row -> items.addItem(at.toLong(), row) }
+            setRemoteAdapter(list, items.build())
+        } else {
+            val intent = Intent(context, service).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+            for ((name, value) in flags) intent.putExtra(name, value)
+            // The data URI, which carries the flags too, keeps the launcher
+            // from sharing one adapter between two cards or between two sizes
+            // that show different rows.
+            intent.data = Uri.parse(intent.toUri(Intent.URI_INTENT_SCHEME))
+            setRemoteAdapter(list, intent)
+        }
         setPendingIntentTemplate(list, open(context, tap))
+    }
+
+    /** Has the launcher ask for rows again. Not needed when they came with the card. */
+    protected fun reload(manager: AppWidgetManager, ids: IntArray, list: Int) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) manager.notifyAppWidgetViewDataChanged(ids, list)
     }
 
     protected fun open(context: Context, destination: String): PendingIntent {
@@ -485,16 +503,18 @@ class ListWidget : HomeWidget() {
             base(colors)
             heading(colors, card?.getString("day") ?: "Timetable", if (room.tw < 200) "" else card?.getString("header").orEmpty())
             if (room.th < 150) tighten(context, 8)
+            val short = room.th < 280
+            val narrow = room.tw < 200
             rows(
-                context, id, R.id.widget_list, ListService::class.java, "timetable",
-                Rows.SHORT to (room.th < 280), Rows.NARROW to (room.tw < 200),
+                context, id, R.id.widget_list, data, ListRows(context, short, narrow), ListService::class.java, "timetable",
+                Rows.SHORT to short, Rows.NARROW to narrow,
             )
             empty(R.id.widget_list, colors, room, emoji, title, subtitle)
         }
     }
 
     override fun afterPublish(manager: AppWidgetManager, ids: IntArray) {
-        manager.notifyAppWidgetViewDataChanged(ids, R.id.widget_list)
+        reload(manager, ids, R.id.widget_list)
     }
 }
 
@@ -521,7 +541,10 @@ class MessWidget : HomeWidget() {
             heading(colors, card?.getString("title") ?: "Mess menu", if (room.tw < 220) "" else card?.optString("place").orEmpty())
             setInt(R.id.widget_icon, "setColorFilter", colors.primary)
             if (room.th < 130) tighten(context)
-            rows(context, id, R.id.widget_items, MessService::class.java, tap, Rows.SPECIAL to !strip)
+            rows(
+                context, id, R.id.widget_items, data, MessRows(context, !strip), MessService::class.java, tap,
+                Rows.SPECIAL to !strip,
+            )
             show(R.id.widget_strip, strip)
             setInt(R.id.widget_strip_bg, "setColorFilter", colors.tint)
             text(R.id.widget_special, special, colors.text)
@@ -535,20 +558,24 @@ class MessWidget : HomeWidget() {
     }
 
     override fun afterPublish(manager: AppWidgetManager, ids: IntArray) {
-        manager.notifyAppWidgetViewDataChanged(ids, R.id.widget_items)
+        reload(manager, ids, R.id.widget_items)
     }
 }
 
 class ListService : RemoteViewsService() {
-    override fun onGetViewFactory(intent: Intent): RemoteViewsFactory = ListRows(applicationContext, intent)
+    override fun onGetViewFactory(intent: Intent): RemoteViewsFactory = ListRows(
+        applicationContext, intent.getBooleanExtra(Rows.SHORT, false), intent.getBooleanExtra(Rows.NARROW, false),
+    )
 }
 
 class MessService : RemoteViewsService() {
-    override fun onGetViewFactory(intent: Intent): RemoteViewsFactory = MessRows(applicationContext, intent)
+    override fun onGetViewFactory(intent: Intent): RemoteViewsFactory =
+        MessRows(applicationContext, intent.getBooleanExtra(Rows.SPECIAL, false))
 }
 
-/** Rows and colors of a scrolling card, always from one snapshot. */
-private abstract class Rows<T>(protected val context: Context) : RemoteViewsService.RemoteViewsFactory {
+/** Rows and colors of a scrolling card, always from one snapshot. [all] makes
+ * them at once (Android 12 on); the rest serves them one by one before that. */
+abstract class Rows<T>(protected val context: Context) : RemoteViewsService.RemoteViewsFactory {
     private var rows = emptyList<T>()
     private var colors = WidgetColors(context, null)
     private var seen: JSONObject? = null
@@ -560,19 +587,27 @@ private abstract class Rows<T>(protected val context: Context) : RemoteViewsServ
         const val NARROW = "narrow"
         /** The day's special is a row, not a strip on the card. */
         const val SPECIAL = "special"
+        /** Different row layouts one list may mix. */
+        const val VIEW_TYPES = 2
     }
 
     protected abstract fun read(data: JSONObject?): List<T>
     protected abstract fun view(row: T, colors: WidgetColors): RemoteViews
+
+    fun all(data: JSONObject?): List<RemoteViews> {
+        val colors = WidgetColors(context, data?.optJSONObject("colors"))
+        return read(data).map { view(it, colors) }
+    }
 
     override fun onCreate() {}
 
     // Runs off the main thread.
     override fun onDataSetChanged() {
         seen = HomeSnapshot.current
-        val data = HomeSnapshot.load(context)
+        // A failed read keeps the rows on screen, like the rest of the card.
+        val data = HomeSnapshot.load(context) ?: return
         rows = read(data)
-        colors = WidgetColors(context, data?.optJSONObject("colors"))
+        colors = WidgetColors(context, data.optJSONObject("colors"))
     }
 
     // Only the size on screen is told of new data. One the launcher comes back
@@ -584,16 +619,13 @@ private abstract class Rows<T>(protected val context: Context) : RemoteViewsServ
 
     override fun getViewAt(position: Int): RemoteViews? = rows.getOrNull(position)?.let { view(it, colors) }
     override fun getLoadingView(): RemoteViews? = null
-    override fun getViewTypeCount() = 2
+    override fun getViewTypeCount() = VIEW_TYPES
     override fun getItemId(position: Int) = position.toLong()
     override fun hasStableIds() = false
     override fun onDestroy() {}
 }
 
-private class ListRows(context: Context, intent: Intent) : Rows<JSONObject>(context) {
-    private val short = intent.getBooleanExtra(SHORT, false)
-    private val narrow = intent.getBooleanExtra(NARROW, false)
-
+private class ListRows(context: Context, private val short: Boolean, private val narrow: Boolean) : Rows<JSONObject>(context) {
     override fun read(data: JSONObject?): List<JSONObject> {
         val rows = data?.optJSONObject("list")?.optJSONArray("rows") ?: return emptyList()
         val all = List(rows.length()) { rows.getJSONObject(it) }
@@ -633,9 +665,7 @@ private class ListRows(context: Context, intent: Intent) : Rows<JSONObject>(cont
 }
 
 /** One dish per row. */
-private class MessRows(context: Context, intent: Intent) : Rows<String>(context) {
-    private val withSpecial = intent.getBooleanExtra(SPECIAL, false)
-
+private class MessRows(context: Context, private val withSpecial: Boolean) : Rows<String>(context) {
     override fun read(data: JSONObject?): List<String> {
         val card = data?.optJSONObject("mess") ?: return emptyList()
         val items = card.getJSONArray("items")

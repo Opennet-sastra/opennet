@@ -372,6 +372,29 @@
       });
     }, delay);
   }
+  // Broken rings around an open centre, like a target display. Each row turns at
+  // its own speed: radius, width, strength, speed, then the arcs as start and length in degrees.
+  var RINGS = [
+    [0.17, 0.024, 0.95, 2.4, [[-150, 105], [50, 85]]], [0.195, 0.034, 0.7, 2.4, [[-22, 48], [160, 36]]],
+    [0.31, 0.014, 0.55, -1.6, [[-120, 195], [105, 92]]],
+    [0.54, 0.03, 0.9, 0.9, [[-176, 168], [14, 152]]], [0.565, 0.05, 0.55, 0.9, [[-134, 62], [22, 36]]],
+    [0.69, 0.06, 0.4, -1.1, [[-128, 58], [8, 46], [122, 28]]], [0.7, 0.014, 0.5, -1.1, [[-60, 64], [58, 60], [156, 72]]],
+    [0.78, 0.024, 0.9, 0.5, [[0, 360]]], [0.85, 0.07, 0.62, 0.5, [[-107, 56], [10, 42], [78, 50], [172, 44]]],
+    [1, 0.018, 0.85, -0.7, [[-157, 113], [4, 82], [96, 54]]], [1.07, 0.022, 0.5, -1.2, [[-36, 46], [56, 66], [-126, 22]]]
+  ];
+  // `open` 0..1 sweeps the arcs out from the centre ring to the last; `hot` 0..1 whitens them.
+  function rings(x, y, r, open, turn, a, hot) {
+    c.save(); c.translate(x, y); c.globalCompositeOperation = 'lighter';
+    RINGS.forEach(function (o) {
+      var q = out(open * 1.5 - o[0] * 0.5), at = r * o[0] * (0.72 + 0.28 * q), spin = turn * o[3] - (1 - q) * 1.8 * (o[3] < 0 ? -1 : 1);
+      if (q <= 0) return;
+      c.beginPath();
+      o[4].forEach(function (arc) { var from = arc[0] * TAU / 360 + spin; c.moveTo(Math.cos(from) * at, Math.sin(from) * at); c.arc(0, 0, at, from, from + arc[1] * TAU / 360 * q); });
+      c.lineWidth = Math.max(1, r * o[1]); c.strokeStyle = rgba(col.info, a * o[2] * q); c.stroke();
+      if (hot > 0) { c.strokeStyle = rgba(INK.white, a * o[2] * hot * 0.7); c.stroke(); }
+    });
+    c.restore();
+  }
   function brackets(x, y, half, arm, turn, width, style) {
     c.save(); c.translate(x, y); c.rotate(turn); c.lineCap = 'square';
     for (var i = 0; i < 4; i++) { c.rotate(TAU / 4); line([[half - arm, -half], [half, -half], [half, -half + arm]], width, style); } c.restore();
@@ -448,6 +471,62 @@
   function quake(x, y, r) {
     cracks(x, y, r, 1300, 0); cracks(x, y, r * 0.7, 1000, 60);
     add(600, function (p) { c.save(); c.translate(x, y); c.scale(1, 0.42); ring(0, 0, r * 1.5 * out(p), 12 * (1 - p), rgba(col.primary, (1 - p) * 0.8)); ring(0, 0, r * out(p), 4 * (1 - p), rgba(col.emphasis, 1 - p)); c.restore(); glow(x, y, r * 1.1 * (1 - p), col.primary, 0.8 * (1 - p)); });
+  }
+  // One crack from (x0, y0) to (x1, y1) with the zigzag of a lightning bolt. Each point keeps its distance from the
+  // start, the way across the crack there, and how far out either lip is. `from` is where on its parent a fork starts.
+  function fault(x0, y0, x1, y1, from, wide) {
+    var p = jag(x0, y0, x1, y1, 0.2).filter(function (q, i) { return i % 4 === 0; }), s = 0;
+    p = p.map(function (q, i) { var a = p[i - 1] || q, b = p[i + 1] || q, d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; s += Math.hypot(q[0] - a[0], q[1] - a[1]); return [q[0], q[1], s, (a[1] - b[1]) / d, (b[0] - a[0]) / d, rnd(0.55, 1.25), rnd(0.55, 1.25)]; });
+    return { p: p, r: s, from: from, w: wide };
+  }
+  // `n` cracks out of one point, long and short in turn, with forks that lean the way their crack runs.
+  function faults(r, n) {
+    var all = [], turn = rnd(0, TAU), i, j, t, l, m, q, a, d, side, k;
+    for (i = 0; i < n; i++) {
+      t = turn + TAU * (i + rnd(-0.3, 0.3)) / n; l = r * (i % 2 ? rnd(0.5, 0.72) : rnd(0.8, 1.1)); m = fault(0, 0, Math.cos(t) * l, Math.sin(t) * l, 0, 1); all.push(m); k = i % 2 ? 1 : 2; side = Math.random() < 0.5 ? 1 : -1;
+      for (j = 0; j < k; j++) { q = m.p[Math.round((0.18 + 0.62 * (j + rnd(0, 0.7)) / k) * 16)]; side = -side; a = t + side * rnd(0.45, 0.95); d = l * rnd(0.3, 0.5) * (1 - 0.5 * q[2] / m.r); all.push(fault(q[0], q[1], q[0] + Math.cos(a) * d, q[1] + Math.sin(a) * d, q[2], 0.8 * (1 - q[2] / m.r))); }
+    }
+    return all;
+  }
+  // Puts the cracks on one path, `w` wide at the start and closing to a point as far out as they have run.
+  function gape(all, reach, w) {
+    c.beginPath();
+    all.forEach(function (f) {
+      var tip = Math.min(f.r, reach - f.from), back = [], i, q, h, a, k; if (tip <= 1) return;
+      for (i = 0; i < f.p.length; i++) {
+        q = f.p[i]; if (q[2] >= tip) { a = f.p[i - 1]; k = (tip - a[2]) / (q[2] - a[2]); c.lineTo(a[0] + (q[0] - a[0]) * k, a[1] + (q[1] - a[1]) * k); break; }
+        h = w * f.w * Math.pow(1 - q[2] / tip, 0.7) / 2; c[i ? 'lineTo' : 'moveTo'](q[0] + q[3] * h * q[5], q[1] + q[4] * h * q[5]); back.push([q[0] - q[3] * h * q[6], q[1] - q[4] * h * q[6]]);
+      }
+      while (back.length) { q = back.pop(); c.lineTo(q[0], q[1]); } c.closePath();
+    });
+  }
+  // The ground splits at (x, y), seen from in front and above: the near lip catches the light, the far wall shows
+  // and the rest is dark. The cracks run out at once, stay a moment and close again.
+  function split(x, y, r) {
+    var all = faults(r, 9), far = Math.max.apply(null, all.map(function (f) { return f.from + f.r; }));
+    add(1150, function (p) {
+      var reach = far * out(p * 1150 / 170), shut = Math.pow(clamp((p - 0.55) / 0.45), 2), w = 11 * (1 - 0.75 * shut), a = 1 - shut;
+      c.translate(x, y); c.scale(1, 0.5);
+      c.save(); c.translate(0.6, 3); gape(all, reach, w); c.fillStyle = rgba(col.emphasis, 0.8 * a); c.fill(); c.restore();
+      gape(all, reach, w); c.fillStyle = rgba(INK.stoneDark, a); c.fill(); c.clip(); c.translate(0, w * 0.32); gape(all, reach, w); c.fillStyle = rgba(INK.black, a); c.fill();
+    });
+  }
+  // Stone dust, low over the ground.
+  function dust(x, y, r, ms, a) {
+    var list = [], i, t; for (i = 0; i < 7; i++) { t = rnd(0, TAU); list.push([Math.cos(t) * r * rnd(0.3, 0.8), Math.sin(t) * r * rnd(0.1, 0.3), rnd(0.35, 0.6) * r]); }
+    add(ms, function (p) { var q = out(p); list.forEach(function (d) { glow(x + d[0] * q, y + d[1] * q - 14 * p, d[2] * (0.4 + 0.8 * q), col.text, a * (1 - p) * (1 - p)); }); });
+  }
+  // Chips knocked out of the stone, each with a dark face and a lit one.
+  function chips(x, y, n, speed, ms) {
+    var list = [], i, j, t, v, m, b, pts; for (i = 0; i < n; i++) { t = -Math.PI / 2 + rnd(-1.3, 1.3); v = rnd(0.3, 1) * speed; m = 4 + i % 3; pts = []; for (j = 0; j < m; j++) { b = TAU * (j + rnd(-0.3, 0.3)) / m; pts.push([Math.cos(b) * rnd(0.55, 1), Math.sin(b) * rnd(0.4, 0.8)]); } list.push([Math.cos(t) * v, Math.sin(t) * v, i % 3 ? rnd(2, 4.5) : rnd(5, 9), rnd(-11, 11), pts]); }
+    add(ms, function (p) {
+      var t = p * ms / 1000, a = clamp((1 - p) / 0.3), face = function (q, i) { c[i ? 'lineTo' : 'moveTo'](q[0], q[1]); };
+      list.forEach(function (s) {
+        c.save(); c.translate(x + s[0] * t, y + s[1] * t + 700 * t * t); c.rotate(s[3] * t); c.scale(s[2], s[2]);
+        c.beginPath(); s[4].forEach(face); c.closePath(); c.fillStyle = rgba(INK.stoneDark, a); c.fill();
+        c.beginPath(); s[4].slice(0, 3).forEach(face); c.lineTo(0, 0); c.closePath(); c.fillStyle = rgba(INK.stoneLight, a); c.fill(); c.restore();
+      });
+    });
   }
 
   // ---- pictures -----------------------------------------------------------
@@ -550,6 +629,42 @@
       for (var g = 5; g >= 0; g--) { var q = clamp(p - g * 0.011) * n, i = Math.min(n - 1, Math.floor(q)), f = q - i, a = pts[i], b = pts[i + 1]; shield(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, r, q * 12, 0.5, g ? 0.13 : 1); }
     }, delay);
     pts.slice(1, -1).forEach(function (q, i) { clang(q[0], q[1], delay + leg * (i + 1), 46); });
+  }
+  // The shock of a blow on the shield: its own rings run outwards as clean lines, with short strokes thrown off.
+  function shock(x, y, r, delay) {
+    add(620, function (p) {
+      var a = clamp((1 - p) / 0.6), i, q, t, d, l;
+      [[1, col.primary, 8], [0.8, col.emphasis, 4.5], [0.62, col.primary, 3.5]].forEach(function (b, i) { q = clamp((p - i * 0.05) / (1 - i * 0.05)); if (q > 0) ring(x, y, r * b[0] * (0.3 + 0.7 * out(q)), b[2] * Math.pow(1 - q, 1.3) + 0.2, rgba(b[1], (1 - q) * 1.4)); });
+      for (i = 0; i < 10; i++) { t = TAU * (i + 0.5) / 10 - TAU / 4; d = r * (0.55 + 0.72 * out(p)); l = d + (i % 2 ? 9 : 17) * (1 - p); line([[x + Math.cos(t) * d, y + Math.sin(t) * d], [x + Math.cos(t) * l, y + Math.sin(t) * l]], 2, rgba(i % 2 ? col.primary : col.emphasis, a)); }
+    }, delay);
+    add(150, function (p) { glow(x, y, r * 0.75, INK.white, 0.75 * (1 - p)); }, delay);
+  }
+  // The shield flying flat, seen from a little above. `tip` is how open the disc looks, 0 to 1.
+  function disc(x, y, r, spin, tip, bank) {
+    var p = pic('shield'); c.save(); c.translate(x, y); c.rotate(bank);
+    c.beginPath(); c.ellipse(0, r * 0.1, r, r * tip, 0, 0, TAU); c.fillStyle = INK.steelDeep; c.fill(); c.lineWidth = Math.max(1, r * 0.03); c.strokeStyle = INK.steelLight; c.stroke();
+    c.scale(1, tip); if (p) metal(p, r, spin); else shield(0, 0, r, spin, 0, 1); c.restore();
+  }
+  // Thrown from the hand into the screen, the shield hits (x, y) and glances off, back towards you.
+  function toss(x, y) {
+    var side = x < W / 2 ? 1 : -1, hit = 170, r = 31, hand = [Math.min(W * 0.45, 230) * side, H + 60 - y], off = [-side * ((side > 0 ? x : W - x) + 170), -210];
+    // Where it is after `ms`, and how large: nearer is larger, and faster across the screen.
+    var at = function (ms) {
+      var g = (ms - hit) / 330, k, f; if (ms < hit) { k = 1 / (0.36 + 0.64 * ms / hit); f = (k - 1) / (1 / 0.36 - 1); return [x + hand[0] * f, y + hand[1] * f, k]; }
+      k = 1 / (1 - 0.5 * g); return [x + off[0] * (k - 1), y + off[1] * (k - 1) + 26 * Math.sin(Math.PI * clamp(g)), k];
+    };
+    shock(x, y, 104, hit);
+    add(500, function (p) {
+      var ms = p * 500, n = at(ms), one = [], two = [], i, m, q, to, d, w, end;
+      // The path it cut through the air: two bands that narrow and fade behind it.
+      for (i = 0; i <= 8; i++) { m = Math.max(ms < hit ? 0 : hit, ms - i * 11); q = at(m); to = at(m + 4); d = Math.hypot(to[0] - q[0], to[1] - q[1]) || 1; w = r * q[2] * 0.8 * (1 - i / 8) / d; end = q; one.push([q[0], q[1], (q[1] - to[1]) * w, (to[0] - q[0]) * w]); two.unshift([q[0], q[1], (to[1] - q[1]) * w, (q[0] - to[0]) * w]); }
+      if (Math.hypot(n[0] - end[0], n[1] - end[1]) > 2) [[1, col.primary, 0.6], [0.5, col.emphasis, 0.55]].forEach(function (b) {
+        var g = c.createLinearGradient(n[0], n[1], end[0], end[1]); g.addColorStop(0, rgba(b[1], b[2])); g.addColorStop(0.5, rgba(b[1], b[2] * 0.3)); g.addColorStop(1, rgba(b[1], 0));
+        c.beginPath(); one.concat(two).forEach(function (q, i) { c[i ? 'lineTo' : 'moveTo'](q[0] + q[2] * b[0], q[1] + q[3] * b[0]); }); c.closePath(); c.fillStyle = g; c.fill();
+      });
+      disc(n[0], n[1], r * n[2], ms / 38, ms < hit ? 0.42 + 0.3 * ms / hit : 0.72 - 0.34 * clamp((ms - hit) / 150), side * (ms < hit ? -0.35 : 0.4));
+    });
+    sparks(burst(x, y, 24, 500, 600, 2.6), 480, INK.clang, INK.white, hit);
   }
 
   // ---- claw ---------------------------------------------------------------
@@ -1135,10 +1250,10 @@
       }
     },
     reactor: {
+      // The rings open while the power climbs, and flash as the blast lands (190 ms in the sound).
       tap: function (x, y) {
-        hexes(x, y, 104, 12, 760, 0.85, 130);
-        add(900, function (p) { var q = out(p / 0.2), a = clamp(p * 14) * clamp((1 - p) / 0.35), lock = clamp((p - 0.2) / 0.08); brackets(x, y, 100 - 56 * q, 14, (1 - q) * 1.2, 2.4, rgba(lock ? col.emphasis : col.info, a)); dial(x, y, 27 * back((p - 0.12) / 0.25), p * 4, a * (p > 0.12 ? 1 : 0), 1, lock); [0, 1, 2, 3].forEach(function (i) { c.save(); c.translate(x, y); c.rotate(TAU * i / 4); line([[54, 0], [54 + 20 * lock, 0]], 1.4, rgba(col.emphasis, a)); c.restore(); }); });
-        add(420, function (p) { ring(x, y, 30 + 90 * out(p), 6 * (1 - p), rgba(col.info, (1 - p) * 0.8)); glow(x, y, 90 * (1 - p), INK.white, 0.55 * (1 - p)); }, 190);
+        add(950, function (p) { var ms = p * 950, hit = ms < 190 ? 0 : 1 - out((ms - 190) / 260); glow(x, y, 80, col.info, 0.2 * clamp(ms / 190) * (1 - p)); rings(x, y, 66 + 5 * hit, clamp(ms / 190), p * 1.5, clamp((1 - p) / 0.45), hit); });
+        add(420, function (p) { ring(x, y, 20 + 92 * out(p), 4 * (1 - p), rgba(col.info, (1 - p) * 0.75)); glow(x, y, 62 * (1 - p), INK.white, 0.6 * (1 - p)); }, 190);
       },
       enter: function () {
         var x = W / 2, y = H * 0.41, r = Math.min(W, H) * 0.27;
@@ -1165,7 +1280,7 @@
       swap: function (d) { var a = d > 0 ? 0 : W; portal(a, H * 0.42, function (p) { return W * 1.15 * out(p); }, 620, 380, 120); }
     },
     smash: {
-      tap: function (x, y) { quake(x, y, 84); rubble(x, y, 9, 400, 850); sparks(burst(x, y, 18, 300, 600, 2.4), 560, col.primary, INK.white); },
+      tap: function (x, y) { split(x, y, 118); dust(x, y, 74, 700, 0.11); chips(x, y, 14, 420, 850); },
       enter: function () {
         var x = W / 2, y = H * 0.52, k = Math.min(W, 460) / 175;
         add(2100, function (p) { var f = clamp(p / 0.2), d = f * f * f, up = clamp((p - 0.72) / 0.28); fist(x, y - (1 - d) * H * 0.95 - up * up * H + (p > 0.2 ? Math.sin((p - 0.2) * 90) * 9 * Math.pow(clamp(1 - (p - 0.2) * 4), 2) : 0), k, 1); });
@@ -1175,7 +1290,7 @@
       swap: function (d) { var x = d > 0 ? W * 0.82 : W * 0.18; quake(x, H * 0.5, 170); rubble(x, H * 0.5, 14, 560, 900); }
     },
     shield: {
-      tap: function (x, y) { var s = x < W / 2 ? 1 : -1; hurl([[s > 0 ? W + 50 : -50, y - 170], [x, y], [s > 0 ? W + 50 : -50, y + 190]], 27, 210, 0); add(420, function (p) { ring(x, y, 20 + 80 * out(p), 3 * (1 - p), rgba(col.primary, 1 - p)); }, 210); },
+      tap: toss,
       enter: function () {
         var x = W / 2, y = H * 0.41, r = Math.min(W, H) * 0.3, m = 34;
         hurl([[-60, H * 0.8], [W - m, H * 0.56], [m, H * 0.3], [W * 0.72, m + 30], [x, y]], 40, 215, 0);
@@ -1436,6 +1551,21 @@
     [1, 1.506, 2.76, 3.91, 5.4, 6.83].forEach(function (m, i) { tone(at, dur / (1 + i * 0.55), 'sine', f * m, f * m * 0.997, vol / (1 + i * 0.7)); tone(at, dur / (1 + i * 0.6), 'sine', f * m * 1.004, f * m, vol / (2.4 + i)); });
     noise(at, 0.035, 'highpass', 3600, 2600, vol * 2.2);
   }
+  // A struck plate of hard metal: many overtones, evenly spread but never in tune, which is what makes a clang and
+  // not a bell. The low ones come in pairs a few beats apart, so it shimmers; the high ones die first.
+  function plate(at, f, dur, vol) {
+    var rate = audio.sampleRate, len = Math.ceil(rate * dur), b = audio.createBuffer(1, len, rate), d = b.getChannelData(0), s = audio.createBufferSource(), g = audio.createGain(), i, j, w, k, r, m, y, y1, y2, a;
+    for (i = 0; i < 26; i++) {
+      j = i < 20 ? i : i - 20; w = TAU * (f * (1 + 0.52 * j + 0.2 * Math.sin(j * 2.4)) * rnd(0.996, 1.004) + (i < 20 ? 0 : rnd(4, 8))) / rate; if (w > 2) continue;
+      r = Math.exp(-6 * (1 + j * 0.3) / len); m = Math.min(len, Math.ceil(len / (1 + j * 0.3))); a = rnd(0.6, 1) / (1 + j * 0.13); k = 2 * r * Math.cos(w); y1 = 0; y2 = -a * Math.sin(w) / r;
+      for (var n = 0; n < m; n++) { y = k * y1 - r * r * y2; y2 = y1; y1 = y; d[n] += y; }
+    }
+    for (i = 0; i < 40; i++) d[i] *= i / 40;
+    for (i = 0; i < 480; i++) d[len - 1 - i] *= i / 480;
+    s.buffer = b; g.gain.value = vol; s.connect(g); g.connect(mix); s.start(at);
+  }
+  // The knock of the blow itself, under the ring.
+  function knock(at, f, vol) { tone(at, 0.15, 'sine', f, f * 0.45, vol); noise(at, 0.06, 'bandpass', f * 7, f * 3, vol * 1.1, 0.9); noise(at, 0.018, 'highpass', 4200, 2600, vol * 0.8); }
   // An animal throat: a rough low note, shaken fast and muffled.
   function growl(at, dur, f, vol, shake) {
     var o = audio.createOscillator(), low = audio.createBiquadFilter(), g = audio.createGain(), by = audio.createOscillator(), deep = audio.createGain();
@@ -1446,16 +1576,98 @@
     [o, by].forEach(function (n) { n.start(at); n.stop(at + dur); }); noise(at + dur * 0.1, dur * 0.8, 'bandpass', 420, 240, vol * 0.4, 1.4);
   }
   function thunder(at, vol) { noise(at, 0.1, 'highpass', 2600, 1100, vol); noise(at + 0.02, 0.35, 'bandpass', 1500, 180, vol * 0.9); noise(at + 0.05, 1.9, 'lowpass', 700, 45, vol * 1.3); noise(at + 0.4, 1.5, 'lowpass', 240, 50, vol); tone(at + 0.01, 0.9, 'sine', 84, 30, vol); }
+  // Air torn by lightning: `n` bursts at chance moments, crowded and loudest at the start, each dying within
+  // `fade` seconds. Many short ones make a crack, a few long ones a roll; no two sound the same.
+  function tear(at, dur, n, fade, f0, f1, vol) {
+    var rate = audio.sampleRate, len = Math.ceil(rate * dur), b = audio.createBuffer(1, len, rate), d = b.getChannelData(0), hits = [[0, 1]], i, u, e = 0, k = Math.exp(-1 / (rate * fade));
+    for (i = 1; i < n; i++) { u = Math.pow(Math.random(), 1.6) * 0.85; hits.push([Math.floor(len * u), rnd(0.4, 1) * Math.pow(1 - u, 1.7)]); }
+    hits.sort(function (p, q) { return p[0] - q[0]; });
+    for (i = 0; i < len; i++) { while (hits.length && hits[0][0] <= i) e = Math.max(e, hits.shift()[1]); d[i] = (Math.random() * 2 - 1) * e * Math.min(1, (len - i) / (len * 0.15)); e *= k; }
+    var s = audio.createBufferSource(), low = audio.createBiquadFilter(), g = audio.createGain(); s.buffer = b; g.gain.value = vol; low.type = 'lowpass'; low.Q.value = 0.7;
+    low.frequency.setValueAtTime(f0, at); low.frequency.exponentialRampToValueAtTime(f1, at + dur); s.connect(low); low.connect(g); g.connect(mix); s.start(at); s.stop(at + dur);
+  }
   function thwip(at, vol) { noise(at, 0.045, 'highpass', 5200, 2600, vol); noise(at + 0.03, 0.15, 'bandpass', 1100, 6200, vol, 2.6); tone(at + 0.02, 0.07, 'triangle', 1900, 420, vol * 0.3); noise(at + 0.17, 0.05, 'lowpass', 1400, 500, vol * 0.7); }
   // A soft airy swish that settles: falling band of air, then a low, quiet landing.
   function flick(at, vol) { noise(at, 0.11, 'bandpass', 3000, 850, vol, 1.1); noise(at + 0.07, 0.08, 'lowpass', 650, 220, vol * 0.45); }
+  // Plays a list of samples made here, brought to the same loudness first.
+  function clip(at, d, rate, vol) {
+    var top = 0, i, n = d.length, b = audio.createBuffer(1, n, rate), s = audio.createBufferSource(), g = audio.createGain(), e = Math.min(n, Math.ceil(rate * 0.01));
+    for (i = 0; i < n; i++) if (d[i] > top) top = d[i]; else if (-d[i] > top) top = -d[i];
+    for (i = 0; i < e; i++) d[n - 1 - i] *= i / e;
+    b.getChannelData(0).set(d); s.buffer = b; g.gain.value = vol / (top || 1); s.connect(g); g.connect(mix); s.start(at);
+  }
+  // A hard point dragged over metal. It does not slide, it skips: tiny knocks, closer together the faster it moves,
+  // each one ringing the metal for a moment. `f` is the metal's lowest note, `grit` the knocks a second at full speed.
+  function scrape(at, dur, f, grit, vol) {
+    var rate = 24000, n = Math.ceil(rate * (dur + 0.06)), hit = new Float32Array(n), d = new Float32Array(n), i = 0, u, v, y1, y2, y, w, r, k;
+    while (i < rate * dur) { u = i / rate / dur; v = Math.min(1, u / 0.12) * Math.pow(1 - u, 0.7) + 0.06; hit[i] += v * rnd(0.25, 1) * (Math.random() < 0.5 ? -1 : 1); i += Math.max(1, Math.round(rate / (grit * v) * rnd(0.45, 1.6))); }
+    [[1, 0.007, 1], [1.41, 0.006, 0.9], [1.93, 0.012, 0.6], [2.57, 0.005, 0.7], [3.3, 0.004, 0.45]].forEach(function (m) {
+      w = TAU * f * m[0] * rnd(0.97, 1.03) / rate; if (w > 2.6) return; r = Math.exp(-1 / (m[1] * rate)); k = 2 * r * Math.cos(w); y1 = y2 = 0;
+      for (var j = 0; j < n; j++) { y = hit[j] * m[2] + k * y1 - r * r * y2; y2 = y1; y1 = y; d[j] += y; }
+    });
+    clip(at, d, rate, vol);
+  }
+  // `n` claws side by side, each a little higher and softer than the one before.
+  function rip(t, n, step, dur, f, grit, vol) { for (var i = 0; i < n; i++) scrape(t + i * step, dur * rnd(0.9, 1.1), f * (1 + i * 0.13), grit * rnd(0.85, 1.15), vol * (1 - i * 0.1)); }
+  // The thin ring left in the metal once the claws are gone.
+  function shimmer(at, f, dur, vol) { [1, 1.34, 1.79, 2.31, 2.83].forEach(function (m, i) { tone(at, dur / (1 + i * 0.35), 'sine', f * m, f * m * 0.996, vol / (1 + i * 0.5)); tone(at, dur / (1 + i * 0.4), 'sine', f * m + 5 + i * 2, f * m * 0.997 + 4, vol / (1.5 + i * 0.5)); }); }
+  // A big cat's throat: uneven puffs of air, `f` a second, through a mouth that opens and closes again.
+  function snarl(at, dur, f, vol, open) {
+    var rate = 16000, n = Math.ceil(rate * dur), x = new Float32Array(n), d = new Float32Array(n), wide = new Float32Array(n), i, q, next = 0, puff = 0, odd = 0, a = 0, m = 0;
+    for (i = 0; i < n; i++) {
+      if (!(i & 15)) { m = Math.sin(Math.PI * i / n); a = Math.pow(Math.sin(Math.PI * Math.pow(i / n, 0.75)), 1.3); }
+      if (i >= next) { odd = 1 - odd; puff = rnd(0.7, 1) * (odd ? 1 : 0.7); for (q = 0; q < 9 && i + q < n; q++) x[i + q] += puff * a * 2.2 * Math.sin(Math.PI * (q + 1) / 10); next = i + rate / (f * (0.85 + 0.35 * m) * rnd(0.94, 1.07)); }
+      x[i] += (Math.random() * 2 - 1) * a * (0.05 + puff * 0.8); puff *= 0.9895; wide[i] = open * m;
+    }
+    [[230, 0.006, 1, 0], [520, 0.0045, 0.75, 0.3], [980, 0.003, 0.4, 0.8], [1750, 0.002, 0.2, 1], [2900, 0.0014, 0.12, 1]].forEach(function (m) {
+      var w = TAU * m[0] * (0.9 + 0.2 * open) / rate, r = Math.exp(-1 / (m[1] * rate)), k = 2 * r * Math.cos(w), rr = r * r, g = m[2] * (1 - r), still = g * (1 - m[3]), more = g * m[3], y1 = 0, y2 = 0, y, j;
+      for (j = 0; j < n; j++) { y = x[j] + k * y1 - rr * y2; y2 = y1; y1 = y; d[j] += y * (still + more * wide[j]); }
+    });
+    clip(at, d, rate, vol);
+  }
+  // Stored force let go all at once: a push of air over a deep, falling note.
+  function release(at, vol) { noise(at, 0.42, 'lowpass', 950, 90, vol, 1.2); tone(at, 0.4, 'sine', 132, 38, vol * 0.9); noise(at + 0.01, 0.3, 'bandpass', 700, 3000, vol * 0.7, 1); }
+  // A bright, unsteady hum, the sound of the violet light.
+  function glint(at, dur, f, to, vol) { [1, 1.503, 2.01, 2.99].forEach(function (m, i) { tone(at, dur * (1 - i * 0.14), 'sine', f * m, to * m, vol / (1 + i)); tone(at, dur * (1 - i * 0.16), 'sine', f * m * 1.013, to * m * 1.009, vol / (1.4 + i)); }); }
   function claws(at, vol) { [0, 0.04, 0.08, 0.12].forEach(function (d, i) { noise(at + d, 0.13, 'bandpass', 2300 + i * 350, 7200, vol, 1.8); tone(at + d, 0.16, 'sine', 3100 + i * 420, 2500 + i * 380, vol * 0.16); }); }
   function boom(at, vol) { tone(at, 0.75, 'sine', 110, 25, vol); noise(at, 0.3, 'lowpass', 1500, 80, vol * 0.8); [0.1, 0.19, 0.31, 0.46].forEach(function (d) { noise(at + d, 0.1, 'bandpass', rnd(350, 900), 180, vol * 0.3, 1.2); }); }
+  // Breaking stone: `n` small knocks at chance moments, crowded and hardest at the start. Each rings at its own
+  // pitch between f0 and f1 for a few cycles, as a stone does. Many at once make the crack, a few apart the bits falling.
+  function crush(at, dur, n, f0, f1, vol) {
+    var rate = audio.sampleRate, len = Math.ceil(rate * dur), b = audio.createBuffer(1, len, rate), d = b.getChannelData(0), g = audio.createGain(), s = audio.createBufferSource(), i, j, u, f, m, a, from, w, k;
+    for (i = 0; i < n; i++) {
+      u = i ? Math.pow(Math.random(), 1.8) * 0.92 : 0; f = f0 * Math.pow(f1 / f0, Math.random()); from = Math.floor(len * u); m = Math.min(len - from, Math.ceil(rate * 20 / f)); a = (i ? Math.pow(rnd(0.3, 1), 2) : 1) * (1 - 0.8 * u); w = TAU * f / rate; k = f / rate / 4.5;
+      for (j = 0; j < m; j++) d[from + j] += a * Math.exp(-j * k) * Math.min(1, j / 12) * (Math.sin(w * j) + 0.6 * Math.sin(w * 1.58 * j) + 0.5 * (Math.random() * 2 - 1)) * (1 - j / m);
+    }
+    s.buffer = b; g.gain.value = vol; s.connect(g); g.connect(mix); s.start(at);
+  }
+  // A thick slab taking the blow: dull, short, with nothing ringing on.
+  function slab(at, f, vol) { [1, 1.72, 2.9].forEach(function (m, i) { tone(at, 0.2 / (1 + i * 0.5), 'sine', f * m, f * m * 0.72, vol / (1 + i * 0.7)); }); noise(at, 0.14, 'lowpass', 1400, 160, vol * 1.5); }
   // Air beaten by something spinning, `beat` times a second.
   function whirr(at, dur, f0, f1, vol, beat) {
     var n = Math.ceil(audio.sampleRate * dur), b = audio.createBuffer(1, n, audio.sampleRate), d = b.getChannelData(0), s = audio.createBufferSource(), f = audio.createBiquadFilter();
     for (var i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (0.55 + 0.45 * Math.sin(TAU * beat * i / audio.sampleRate * (1 + i / n)));
     s.buffer = b; f.type = 'bandpass'; f.Q.value = 2.2; f.frequency.setValueAtTime(f0, at); f.frequency.exponentialRampToValueAtTime(f1, at + dur); s.connect(f); f.connect(shape(at, dur, vol, 0.6)); s.start(at); s.stop(at + dur);
+  }
+  // Power building up: close notes climbing together behind an opening filter, loudest at the end.
+  function coil(at, dur, f0, f1, vol) {
+    var low = audio.createBiquadFilter(); low.type = 'lowpass'; low.Q.value = 1.5;
+    low.frequency.setValueAtTime(f0 * 3, at); low.frequency.exponentialRampToValueAtTime(f1 * 2.4, at + dur); low.connect(shape(at, dur, vol, 0.82));
+    [[1, 0.42], [1.011, 0.42], [2.004, 0.2], [2.98, 0.1]].forEach(function (n) {
+      var o = audio.createOscillator(), g = audio.createGain(); o.type = 'sawtooth'; g.gain.value = n[1];
+      o.frequency.setValueAtTime(f0 * n[0], at); o.frequency.exponentialRampToValueAtTime(f1 * n[0], at + dur); o.connect(g); g.connect(low); o.start(at); o.stop(at + dur);
+    });
+    noise(at, dur, 'bandpass', f0 * 2, f1 * 3, vol * 0.5, 1.6);
+  }
+  // A blast of energy: rough air and a dropping low note, driven through one distortion so they crackle as one.
+  function blast(at, dur, f, vol) {
+    var n = Math.ceil(audio.sampleRate * dur), b = audio.createBuffer(1, n, audio.sampleRate), d = b.getChannelData(0), hold = 1;
+    for (var i = 0; i < n; i++) { if (Math.random() < 0.006) hold = 0.35 + Math.random() * 0.65; d[i] = (Math.random() * 2 - 1) * hold; }
+    var s = audio.createBufferSource(), low = audio.createBiquadFilter(), o = audio.createOscillator(), g = audio.createGain(), air = audio.createGain(), hot = audio.createWaveShaper(), curve = new Float32Array(257);
+    for (i = 0; i < 257; i++) curve[i] = Math.tanh((i - 128) / 128 * 2.6); hot.curve = curve;
+    s.buffer = b; low.type = 'lowpass'; low.Q.value = 1.1; low.frequency.setValueAtTime(3400, at); low.frequency.exponentialRampToValueAtTime(420, at + dur * 0.85);
+    o.frequency.setValueAtTime(f, at); o.frequency.exponentialRampToValueAtTime(f * 0.27, at + dur * 0.7); g.gain.value = 0.3; air.gain.value = 2.4;
+    s.connect(low); low.connect(air); air.connect(hot); o.connect(g); g.connect(hot); hot.connect(shape(at, dur, vol)); [s, o].forEach(function (x) { x.start(at); x.stop(at + dur); });
   }
   function hiss(at) { noise(at, 0.05, 'highpass', 4200, 2600, 0.25); noise(at + 0.02, 0.42, 'highpass', 5200, 2200, 0.13); }
   // One sound per theme in three lengths: `enter` follows the opening scene
@@ -1466,14 +1678,23 @@
       else { flick(t, 0.3); if (how === 'swap') flick(t + 0.09, 0.2); }
     },
     storm: function (t, how) {
-      if (how === 'enter') { noise(t, 0.42, 'bandpass', 1100, 220, 0.2, 1.6); tone(t + 0.42, 0.3, 'sine', 130, 40, 0.26); strike(t + 0.42, 310, 1.1, 0.07); thunder(t + 1.05, 0.3); noise(t + 1.6, 0.8, 'bandpass', 300, 1300, 0.12, 1.6); thunder(t + 1.96, 0.1); }
-      else if (how === 'swap') { noise(t, 0.3, 'bandpass', 3800, 900, 0.45, 1.2); noise(t + 0.04, 0.6, 'lowpass', 600, 70, 0.6); }
-      else thunder(t, 0.22);
+      if (how === 'enter') {
+        // The hammer falls and rings on the ground, small arcs crawl over it, lightning strikes, and two more bolts follow.
+        noise(t, 0.42, 'bandpass', 1100, 220, 0.18, 1.6);
+        tone(t + 0.42, 0.3, 'sine', 130, 40, 0.24); strike(t + 0.42, 310, 1.1, 0.06); tear(t + 0.42, 0.6, 14, 0.02, 2600, 300, 0.24);
+        [0.56, 0.7, 0.83, 0.94].forEach(function (d) { tear(t + d, 0.08, 7, 0.004, 4600, 2000, 0.07); });
+        tear(t + 1.05, 0.34, 50, 0.007, 7000, 1200, 0.3); tone(t + 1.05, 0.7, 'sine', 90, 32, 0.26); tear(t + 1.07, 2.1, 13, 0.14, 1100, 130, 0.42);
+        noise(t + 1.6, 0.8, 'bandpass', 300, 1300, 0.1, 1.6); tear(t + 1.96, 0.9, 7, 0.09, 1600, 200, 0.15); tear(t + 2.34, 0.7, 5, 0.09, 1300, 200, 0.1);
+      }
+      else if (how === 'swap') { tear(t, 0.24, 26, 0.005, 4800, 1400, 0.24); whirr(t + 0.05, 0.56, 420, 900, 0.34, 5); tear(t + 0.04, 0.6, 4, 0.08, 700, 200, 0.2); }
+      // The bolt cracks, the second one answers at 90 ms, and the thunder rolls off.
+      else { tear(t, 0.24, 38, 0.006, 6000, 1300, 0.34); tear(t + 0.09, 0.2, 16, 0.006, 3600, 1000, 0.18); tone(t, 0.3, 'sine', 115, 42, 0.12); tear(t + 0.02, 1.1, 7, 0.1, 1000, 190, 0.4); }
     },
     reactor: function (t, how) {
       if (how === 'enter') { [0, 0.16, 0.32, 0.48, 0.64, 0.8].forEach(function (d, i) { noise(t + d, 0.03, 'highpass', 3000, 2000, 0.09); tone(t + d, 0.05, 'square', 420 + i * 40, 260, 0.02); }); tone(t + 0.15, 1.05, 'sawtooth', 55, 440, 0.035); tone(t + 0.15, 1.05, 'sine', 110, 1320, 0.07); tone(t + 1.2, 1.3, 'sine', 660, 640, 0.07); tone(t + 1.2, 1.3, 'sine', 990, 985, 0.04); tone(t + 1.2, 0.5, 'sine', 95, 40, 0.24); noise(t + 1.2, 0.8, 'bandpass', 3200, 500, 0.09, 1.2); }
-      else if (how === 'swap') { noise(t, 0.35, 'bandpass', 600, 3600, 0.3, 3); tone(t, 0.3, 'sine', 700, 1400, 0.12); }
-      else { tone(t, 0.18, 'sine', 380, 1500, 0.07); tone(t, 0.18, 'sawtooth', 190, 760, 0.02); noise(t + 0.19, 0.28, 'bandpass', 2600, 420, 0.15, 1); tone(t + 0.19, 0.3, 'sine', 190, 60, 0.16); }
+      else if (how === 'swap') { coil(t, 0.12, 240, 520, 0.07); blast(t + 0.08, 0.32, 120, 0.055); }
+      // A plate clicks, the power climbs while the rings open, and the blast lands with their flash at 190 ms.
+      else { noise(t, 0.02, 'bandpass', 2400, 1700, 0.09, 2); tone(t, 0.035, 'triangle', 920, 610, 0.03); coil(t + 0.015, 0.185, 210, 860, 0.09); blast(t + 0.19, 0.42, 165, 0.075); tone(t + 0.2, 0.5, 'sine', 470, 300, 0.014); tone(t + 0.2, 0.5, 'sine', 477, 303, 0.014); }
     },
     spell: function (t, how) {
       var n = how === 'enter' ? 2.4 : 0.8; noise(t, n, 'bandpass', 2600, 4600, 0.14, 4); noise(t, n * 0.6, 'bandpass', 500, 1500, 0.24, 1.4);
@@ -1483,15 +1704,25 @@
     },
     smash: function (t, how) {
       if (how === 'enter') { noise(t, 0.42, 'bandpass', 900, 200, 0.12, 1.2); boom(t + 0.42, 0.46); boom(t + 0.68, 0.24); growl(t + 0.85, 1.25, 72, 0.4, 31); }
-      else boom(t, how === 'swap' ? 0.3 : 0.38);
+      else if (how === 'swap') boom(t, 0.3);
+      // A fist into concrete: a snap and a thump, a second give as the cracks run out, then bits falling.
+      else { crush(t, 0.08, 34, 700, 5200, 0.17); slab(t + 0.004, 150, 0.22); crush(t + 0.08, 0.13, 18, 600, 3200, 0.1); crush(t + 0.18, 0.75, 20, 800, 3400, 0.085); }
     },
     shield: function (t, how) {
       if (how === 'enter') { [0.215, 0.43, 0.645].forEach(function (d, i) { noise(t + d - 0.2, 0.19, 'bandpass', 500, 1500, 0.09, 2); strike(t + d, 760 + i * 90, 0.6, 0.05); }); noise(t + 0.66, 0.2, 'bandpass', 600, 2200, 0.1, 2); strike(t + 0.88, 587, 2.6, 0.12); tone(t + 0.88, 0.3, 'sine', 150, 70, 0.2); }
-      else { noise(t, 0.21, 'bandpass', 600, 2200, 0.1, 2); strike(t + 0.21, how === 'swap' ? 880 : 700, 1.2, 0.08); }
+      else if (how === 'swap') { noise(t, 0.21, 'bandpass', 600, 2200, 0.1, 2); strike(t + 0.21, 880, 1.2, 0.08); }
+      // A rush of air, a knock as it hits at 170 ms, and a long shimmering ring.
+      else { noise(t, 0.19, 'bandpass', 500, 1900, 0.04, 1.6); knock(t + 0.17, 210, 0.1); plate(t + 0.17, 520, 1.6, 0.023); }
     },
     claw: function (t, how) {
-      if (how === 'enter') { tone(t, 1.6, 'sine', 52, 58, 0.16); growl(t + 0.35, 1.15, 58, 0.4, 24); tone(t + 0.75, 0.9, 'sine', 180, 720, 0.035); claws(t + 1.7, 0.2); tone(t + 1.74, 0.8, 'sine', 130, 34, 0.34); noise(t + 1.76, 0.7, 'bandpass', 1800, 260, 0.12, 1.2); }
-      else { claws(t, 0.13); tone(t + 0.08, 0.45, 'sine', 150, 46, how === 'swap' ? 0.1 : 0.22); }
+      if (how === 'enter') {
+        // A breath in the dark, a growl as the eyes open, then four claws through the screen.
+        tone(t, 1.7, 'sine', 48, 55, 0.09); noise(t + 0.05, 0.45, 'bandpass', 420, 900, 0.035, 0.8);
+        snarl(t + 0.42, 1.2, 40, 0.3, 1); glint(t + 0.8, 0.9, 150, 320, 0.008);
+        noise(t + 1.62, 0.16, 'bandpass', 600, 3800, 0.18, 1.1); rip(t + 1.7, 4, 0.03, 0.26, 1150, 1200, 0.1); tone(t + 1.72, 0.6, 'sine', 120, 34, 0.26); noise(t + 1.72, 0.5, 'lowpass', 900, 80, 0.2); shimmer(t + 1.85, 1180, 1.2, 0.012);
+      }
+      else if (how === 'swap') { noise(t, 0.36, 'bandpass', 300, 1900, 0.34, 1); glint(t + 0.04, 0.5, 330, 440, 0.026); rip(t + 0.03, 2, 0.05, 0.12, 2100, 1700, 0.032); }
+      else { rip(t, 2, 0.02, 0.07, 2100, 1700, 0.03); release(t + 0.04, 0.2); glint(t + 0.05, 0.6, 392, 370, 0.022); }
     },
     tide: function (t, how) {
       var n = how === 'enter' ? 2 : 0.9; noise(t, n, 'bandpass', 320, 1500, 0.5, 0.9); noise(t + 0.15, n * 0.8, 'highpass', 3000, 5200, 0.08); tone(t, 0.5, 'sine', 210, 330, 0.1);
@@ -1538,9 +1769,15 @@
     },
     heist: function (t, how) {
       var click = function (at, v) { noise(at, 0.03, 'bandpass', 2600, 1500, v, 3); tone(at, 0.05, 'square', 320, 160, v * 0.14); }, riffle = function (at, n, v) { for (var i = 0; i < n; i++) noise(at + i * 0.028 + rnd(0, 0.01), 0.03, 'bandpass', rnd(2400, 4200), 1800, v, 1.4); };
+      // The door comes off its seal: a knock of heavy steel, too short to ring, then a rush of air.
+      var unseal = function (at) {
+        [[1, 0.13, 1], [2.16, 0.075, 0.7], [4.7, 0.045, 0.5], [8.9, 0.025, 0.32]].forEach(function (m) { tone(at, m[1], 'sine', 104 * m[0], 104 * m[0] * 0.82, 0.1 * m[2]); });
+        noise(at, 0.035, 'bandpass', 2300, 900, 0.13, 0.8); noise(at, 0.09, 'lowpass', 900, 160, 0.11);
+        noise(at + 0.01, 0.4, 'bandpass', 3000, 900, 0.125, 0.6); noise(at + 0.01, 0.3, 'lowpass', 620, 150, 0.16);
+      };
       if (how === 'enter') { for (var i = 0; i < 7; i++) click(t + i * 0.137, 0.5); tone(t + 0.92, 0.5, 'sine', 90, 34, 0.42); noise(t + 0.92, 0.25, 'lowpass', 1200, 90, 0.4); noise(t + 1, 0.7, 'bandpass', 260, 520, 0.2, 5); [73, 73, 87, 73, 98, 87].forEach(function (f, j) { tone(t + 1.1 + j * 0.24, 0.26, 'triangle', f, f, 0.26); }); [587, 698, 880].forEach(function (f, j) { tone(t + 1.55 + j * 0.24, 0.6, 'sine', f, f, 0.05); }); riffle(t + 1.2, 34, 0.16); }
       else if (how === 'swap') { riffle(t, 18, 0.32); noise(t, 0.5, 'bandpass', 600, 2600, 0.26, 1); }
-      else { click(t, 0.6); click(t + 0.07, 0.5); riffle(t + 0.1, 11, 0.26); tone(t + 0.1, 0.5, 'sine', 2093, 2093, 0.05); tone(t + 0.17, 0.6, 'sine', 2637, 2637, 0.05); }
+      else { click(t, 0.6); click(t + 0.07, 0.5); riffle(t + 0.1, 11, 0.26); unseal(t + 0.42); }
     },
     feral: function (t, how) {
       var snikt = function (at, v) { noise(at, 0.05, 'highpass', 3200, 5200, v); noise(at + 0.03, 0.17, 'bandpass', 2400, 8200, v * 0.9, 2.2); [2350, 2820, 3290].forEach(function (f, i) { tone(at + 0.03 + i * 0.012, 0.9, 'sine', f, f * 0.995, v * 0.09); }); };

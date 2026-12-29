@@ -491,7 +491,7 @@ pub fn display_code(code: &str) -> String {
 pub fn invite_message(code: &str) -> String {
     format!(
         "Add me as a friend on opennet: open Friends → Enter a friend's code and type {}\n\
-         (Works once, for 24 hours. We'll only see the 30 m square the other is in on campus. \
+         (Works once, for 24 hours. We'll only see each other's approximate location on campus. \
          Meet up and scan each other's QR to share timetables too.)",
         display_code(code)
     )

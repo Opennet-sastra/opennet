@@ -211,7 +211,11 @@ fn LinkRow(link: Link) -> Element {
 /// "Check for updates" row sits after Themes and Notifications.
 #[component]
 pub(crate) fn MoreLinks(day_scholar: bool) -> Element {
-    let [academics, campus, app] = more_groups(day_scholar);
+    let [academics, campus, mut app] = more_groups(day_scholar);
+    // The demo has no account to support from.
+    if crate::features::demo::active() {
+        app.1.retain(|l| l.0 != SUPPORT_ROW);
+    }
     let (head, tail) = app.1.split_at(2);
     rsx! {
         LinkGroup { title: academics.0, links: academics.1 }

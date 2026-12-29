@@ -1,0 +1,1 @@
+Delete your opennet account from the app. Each account keeps its own ID card. Widget lists no longer go blank. Clearer text about location sharing.

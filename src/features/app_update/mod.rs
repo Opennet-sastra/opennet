@@ -34,6 +34,17 @@ pub const STABLE_APK_NAME: &str = "opennet-arm64.apk";
 pub const LATEST_APK_URL: &str =
     "https://github.com/Opennet-sastra/opennet/releases/latest/download/opennet-arm64.apk";
 
+/// The app's Google Play page (docs/google-play.md).
+pub const PLAY_URL: &str =
+    "https://play.google.com/store/apps/details?id=io.github.opennet_sastra.opennet";
+
+/// Where this build sends friends for the Android app.
+pub const SHARE_URL: &str = if crate::core::channel::PLAY {
+    PLAY_URL
+} else {
+    LATEST_APK_URL
+};
+
 /// When stable versions come out (shown in About and Settings).
 pub const RELEASE_MONTHS: &str =
     "New versions come out four times a year: in December, April, July and September.";

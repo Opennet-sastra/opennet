@@ -1,5 +1,6 @@
 //! Settings rows for the Google account: who is signed in (or a sign-in
-//! row) under Account, and "Sign out of Google" at the bottom of Settings.
+//! row) under Account, then "Sign out of Google" and "Delete opennet account"
+//! at the bottom of Settings.
 
 use dioxus::prelude::*;
 
@@ -75,6 +76,47 @@ pub fn GoogleSignOutRow() -> Element {
                 busy.set(true);
                 spawn(async move {
                     account.sign_out().await;
+                    busy.set(false);
+                    confirming.set(false);
+                });
+            },
+        }
+    }
+}
+
+/// "Delete opennet account" (confirmed): everything our servers keep about
+/// me. Google Play requires it in the app. Nothing when not signed in.
+#[component]
+pub fn DeleteAccountRow() -> Element {
+    let account = use_account();
+    let toast = use_toast();
+    let mut busy = use_signal(|| false);
+    let mut confirming = use_signal(|| false);
+    if account.user().is_none() {
+        return rsx! {};
+    }
+    rsx! {
+        ListRow {
+            title: "Delete opennet account",
+            subtitle: "Your Google profile, friends and location on our servers",
+            leading: IconName::Close,
+            onclick: move |_| confirming.set(true),
+        }
+        ConfirmDialog {
+            open: confirming(),
+            title: "Delete your account?",
+            message: "This deletes your name, photo, friends, requests and last location from our servers. It can't be undone. Your portal data stays on this phone.",
+            confirm_label: "Delete account",
+            destructive: true,
+            busy: busy(),
+            on_cancel: move |()| confirming.set(false),
+            on_confirm: move |()| {
+                busy.set(true);
+                spawn(async move {
+                    match account.delete_account().await {
+                        Ok(()) => toast.show("Your opennet account is deleted.", Tone::Success),
+                        Err(e) => toast.show(e, Tone::Danger),
+                    }
                     busy.set(false);
                     confirming.set(false);
                 });

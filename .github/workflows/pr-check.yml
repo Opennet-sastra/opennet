@@ -1,0 +1,96 @@
+name: Pull request check
+
+# Posts a checklist on other people's pull requests: what is dangerous, what is
+# sensitive, what is worth a look (tools/pr-check.py, docs/pr-check.md).
+#
+# - By itself: on every pull request, except the maintainers' own (variable
+#   PR_CHECK_SKIP, comma-separated GitHub logins; default megabyte44).
+# - By hand, for any pull request, your own too: Actions tab → Pull request
+#   check → Run workflow, or `just pr-check 123`.
+#
+# SAFETY: pull_request_target runs with write access, also for forks. That is
+# only safe because this workflow comes from the target branch and never runs,
+# builds or checks out the pull request's files: it fetches them into git and
+# reads the diff. Keep it that way, and give it no secrets.
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: "Pull request number"
+        required: true
+      comment:
+        description: "Post the result on the pull request (otherwise only in this run's summary)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: pr-check-${{ github.event.pull_request.number || inputs.pr }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Checklist
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      !contains(format(',{0},', vars.PR_CHECK_SKIP || 'megabyte44'), format(',{0},', github.event.pull_request.user.login))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ github.event.pull_request.number || inputs.pr }}
+      COMMENT: ${{ github.event_name != 'workflow_dispatch' || inputs.comment }}
+    steps:
+      # The target branch: our script, not the pull request's.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Read the pull request
+        run: |
+          set -euo pipefail
+          [[ "$PR" =~ ^[0-9]+$ ]] || { echo "::error::\"$PR\" is not a pull request number"; exit 1; }
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" > "$RUNNER_TEMP/pull.json"
+          login=$(jq -r .user.login "$RUNNER_TEMP/pull.json")
+          joined=$(gh api "users/$login" -q .created_at || true)
+          jq --arg joined "$joined" '. + {author_created_at: $joined}' "$RUNNER_TEMP/pull.json" > "$RUNNER_TEMP/pr.json"
+          base=$(jq -r .base.sha "$RUNNER_TEMP/pull.json")
+          git fetch --quiet --no-tags origin "$base" "+refs/pull/$PR/head:refs/pr/head"
+          echo "BASE=$base" >> "$GITHUB_ENV"
+
+      - name: Check it
+        id: check
+        run: |
+          set +e
+          python3 tools/pr-check.py --base "$BASE" --head refs/pr/head --repo "$GITHUB_REPOSITORY" \
+            --pr "$RUNNER_TEMP/pr.json" --out "$RUNNER_TEMP/comment.md"
+          code=$?
+          set -e
+          [ -s "$RUNNER_TEMP/comment.md" ] || { echo "::error::The check itself failed: look at this pull request by hand"; exit 1; }
+          cat "$RUNNER_TEMP/comment.md" >> "$GITHUB_STEP_SUMMARY"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
+      # One comment per pull request, updated on every push.
+      - name: Post the checklist
+        if: env.COMMENT == 'true'
+        run: |
+          set -euo pipefail
+          id=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/comments" \
+            -q '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- opennet-pr-check -->"))) | .id' | head -1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F "body=@$RUNNER_TEMP/comment.md" >/dev/null
+          else
+            gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F "body=@$RUNNER_TEMP/comment.md" >/dev/null
+          fi
+
+      - name: Result
+        env:
+          CODE: ${{ steps.check.outputs.code }}
+        run: |
+          [ "$CODE" = 0 ] || { echo "::error::Something dangerous was found: see the checklist"; exit 1; }

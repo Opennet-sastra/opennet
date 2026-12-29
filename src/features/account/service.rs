@@ -502,6 +502,35 @@ pub async fn sign_out(session: &Session) {
     clear_session();
 }
 
+/// Deletes the Supabase account: the Google user, profile, friendships,
+/// invites and the reports sent while signed in (`delete_my_account()`).
+/// The stored session is left for the caller to clear.
+pub async fn delete_account(session: &Session) -> Result<(), String> {
+    if demo::active() {
+        return Ok(());
+    }
+    let cfg = config()?;
+    let response = http()
+        .post(format!("{}/rest/v1/rpc/delete_my_account", cfg.url))
+        .header("apikey", &cfg.anon_key)
+        .bearer_auth(&session.access_token)
+        .json(&serde_json::json!({}))
+        .timeout(Duration::from_secs(20))
+        .send()
+        .await
+        .map_err(|e| {
+            log::warn!("account: delete failed: {e}");
+            "Couldn't reach the server. Check your internet and try again.".to_owned()
+        })?;
+    let status = response.status();
+    if status.is_success() {
+        Ok(())
+    } else {
+        log::warn!("account: delete answered {status}");
+        Err("Couldn't finish deleting your account. Try again in a few minutes.".to_owned())
+    }
+}
+
 // ── Stored session (sealed by the OS vault) ─────────────────────────────────
 
 #[derive(Serialize, Deserialize)]

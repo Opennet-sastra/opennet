@@ -1,8 +1,9 @@
 //! App-wide platform services that are not a feature: logging, the Supabase
-//! client, the portal-sync worker thread, demo mode's switch.
+//! client, the portal-sync worker thread, demo mode's switch, per-student files.
 
 pub mod channel;
 pub mod demo;
+pub mod student_files;
 pub mod supabase;
 pub mod sync_worker;
 

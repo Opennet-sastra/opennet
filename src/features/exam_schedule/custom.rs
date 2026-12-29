@@ -1,7 +1,7 @@
 //! Exam dates the student sets. Only theory exams reach the portal's schedule:
 //! lab, practical and other exams are announced by circular, so the student
 //! types the date (and session) in. Stored per student in
-//! `exam-dates-<student id>.json` in the app data folder, device only.
+//! `exam-dates-<register number>.json` in the app data folder, device only.
 //!
 //! The portal's own date always wins; a set date only fills a TBA row. A date
 //! from a past semester is ignored ([`STALE_AFTER_DAYS`]), so an arrear exam
@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 
 use super::logic::{days_between, parse_date, weekday_of};
 use super::model::{Exam, ExamKey, ExamKind, LocalDate, Session};
+use crate::core::student_files::StudentFile;
 
 /// A set date older than this many days belongs to an earlier semester.
 pub const STALE_AFTER_DAYS: i32 = 120;
@@ -132,8 +133,7 @@ pub fn with(
 // ── storage ───────────────────────────────────────────────────────────────
 
 fn path(kit: &Sastrakit) -> Option<PathBuf> {
-    let student = kit.student_id()?;
-    Some(crate::ui::theme::prefs::data_dir()?.join(format!("exam-dates-{}.json", student.0)))
+    StudentFile::ExamDates.path(kit)
 }
 
 /// The signed-in student's set dates; empty when none or unreadable.

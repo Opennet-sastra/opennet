@@ -38,7 +38,7 @@ pub(crate) fn LimitCard(cap: usize) -> Element {
                     Icon { name: IconName::Users, size: 28 }
                 }
                 Text { variant: TextVariant::Heading, "{title(cap)}" }
-                if supporter || crate::core::channel::STORE {
+                if supporter || crate::core::channel::STORE || crate::features::demo::active() {
                     Text { variant: TextVariant::Body, "{SUPPORTER_BODY}" }
                 } else {
                     Text { variant: TextVariant::Body, "{BODY}" }

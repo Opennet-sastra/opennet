@@ -9,6 +9,7 @@ use tokio::sync::broadcast::error::RecvError;
 use super::accounts::{self, AccountEntry, Registry};
 use super::logic::LoginFailure;
 use super::service::{self, KitHandle};
+use crate::core::student_files;
 use crate::features::demo;
 
 /// Provided once by `AppRoot`. `Copy`: it is a bundle of signals.
@@ -42,6 +43,8 @@ pub fn use_auth_provider() -> AuthState {
             }
             accounts::save(&registry);
         }
+        let regs: Vec<String> = registry.accounts.iter().map(|a| a.reg_no.clone()).collect();
+        student_files::migrate(&regs);
         let (handle, error) = match service::open_kit(&registry.active) {
             Ok(h) => (Some(h), None),
             Err(e) => (None, Some(e)),
@@ -266,10 +269,12 @@ impl AuthState {
             service::wipe(&handle).await?;
         }
         let removed = self.active_id();
-        // Friends keeps this account's DOB (plain) while it is signed in.
+        // Friends keeps this account's DOB (plain) while it is signed in, and
+        // the app its ID card and a few more files.
         let removed_reg = self.registry.peek().get(&removed).map(|a| a.reg_no.clone());
         if let Some(reg) = removed_reg.filter(|r| !r.is_empty()) {
             crate::features::friends::identity::forget(&reg);
+            student_files::forget(&reg);
         }
         self.registry.with_mut(|r| {
             r.remove(&removed);

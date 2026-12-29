@@ -381,6 +381,43 @@ async fn delete_spot(token: &str) {
     }
 }
 
+/// `DELETE /v1/me/account`: my profile, friendships, requests and spot.
+/// Works with "Friends and live map" switched off and past the daily limit.
+/// An account that isn't a student's has nothing here.
+pub async fn delete_account(token: &str) -> Result<(), String> {
+    if demo::active() {
+        return Ok(());
+    }
+    let Some(base) = url() else { return Ok(()) };
+    let r = http()
+        .delete(format!("{base}/v1/me/account"))
+        .bearer_auth(token)
+        .timeout(Duration::from_secs(20))
+        .send()
+        .await
+        .map_err(|e| {
+            log::warn!("presence server: account delete failed: {e}");
+            "Couldn't reach the server. Check your internet and try again.".to_owned()
+        })?;
+    let status = r.status();
+    if status.is_success() || nothing_to_delete(status, &r.text().await.unwrap_or_default()) {
+        return Ok(());
+    }
+    log::warn!("presence server: account delete answered {status}");
+    Err(if status == reqwest::StatusCode::UNAUTHORIZED {
+        "Sign in with Google again, then delete your account.".to_owned()
+    } else {
+        "Couldn't delete your friends data. Try again in a few minutes.".to_owned()
+    })
+}
+
+/// The service's `403 students_only`: this account never had a profile on it.
+fn nothing_to_delete(status: reqwest::StatusCode, body: &str) -> bool {
+    status == reqwest::StatusCode::FORBIDDEN
+        && serde_json::from_str::<serde_json::Value>(body)
+            .is_ok_and(|v| v["code"] == "students_only")
+}
+
 /// My spot, from the map screen.
 pub async fn set_my_zone(
     account: AccountState,
@@ -484,6 +521,18 @@ mod tests {
             .build()
             .unwrap()
             .block_on(f)
+    }
+
+    #[test]
+    fn deleting_a_non_student_account_finds_nothing_to_delete() {
+        let students_only = r#"{"error":"only students","code":"students_only"}"#;
+        let forbidden = reqwest::StatusCode::FORBIDDEN;
+        assert!(nothing_to_delete(forbidden, students_only));
+        assert!(!nothing_to_delete(forbidden, "<html>"));
+        assert!(!nothing_to_delete(
+            reqwest::StatusCode::UNAUTHORIZED,
+            students_only
+        ));
     }
 
     #[test]

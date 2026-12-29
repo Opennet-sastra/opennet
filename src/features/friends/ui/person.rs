@@ -85,7 +85,7 @@ pub fn PersonSheet(store: FriendsStore, person: Person, on_close: EventHandler<(
             ListRow {
                 title: label.clone(),
                 subtitle: if on {
-                    "They see the 30 m square you're in, and your last one for a day".to_owned()
+                    "They see your approximate location, and your last one for a day".to_owned()
                 } else {
                     "Hidden from them, still shown to other friends".to_owned()
                 },

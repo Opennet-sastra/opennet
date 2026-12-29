@@ -465,3 +465,20 @@ jobs:
           files: dist/*
           body: |
             Dev build of opennet ${{ needs.plan.outputs.tag }}. Installs next to the main app (package ending in `.dev`). Android: `opennet-arm64.apk`.
+
+  # The same version on Google Play (docs/google-play.md). Off until the
+  # repository variable PLAY_PUBLISH is "true". Runs after the GitHub Release,
+  # so a problem at Google never holds that back.
+  play:
+    name: Google Play
+    needs: [plan, publish]
+    if: github.repository == 'Opennet-sastra/opennet' && vars.PLAY_PUBLISH == 'true'
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/play.yml
+    with:
+      action: publish
+      track: ${{ vars.PLAY_TRACK || 'internal' }}
+      status: ${{ vars.PLAY_STATUS || 'completed' }}
+    secrets: inherit

@@ -340,7 +340,7 @@ fn SupabaseFriendsScreen() -> Element {
                         ListRow {
                             title: "Share my spot on campus",
                             subtitle: if sharing {
-                                "Friends see the 30 m square you're in, and your last one for a day. Turn off for ghost mode, which deletes it.".to_owned()
+                                "Friends see your approximate location, and your last one for a day. Turn off for ghost mode, which deletes it.".to_owned()
                             } else {
                                 "Ghost mode: nobody sees you. You still see friends who share.".to_owned()
                             },

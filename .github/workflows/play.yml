@@ -1,0 +1,328 @@
+name: Google Play
+
+# Builds the Android app as a bundle (.aab) for Google Play, starts it on an
+# emulator, uploads it and manages the rollout. How to connect a Play Console
+# account, and what each action is for: docs/google-play.md.
+#
+# - Actions tab → Google Play → Run workflow: pick an action.
+#   Without a connected account only "build" works: it attaches the bundle.
+# - After a GitHub Release (release.yml), when the variable PLAY_PUBLISH is "true".
+# - A new version on the dev repository's main, when PLAY_PUBLISH is "true"
+#   there: goes to closed testing. The dev repository never touches production.
+# - Pull requests that touch the packaging: builds and tests, uploads nothing.
+#
+# Runs on GitHub's machines in every repository: it needs KVM for the emulator.
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "build: just the bundle · check: test the connection · publish: build and upload · promote / rollout / halt: a version already on Play"
+        type: choice
+        options: [build, check, publish, promote, rollout, halt]
+        default: build
+      track:
+        description: "Track to change (alpha = closed testing, beta = open testing)"
+        type: choice
+        options: [internal, alpha, beta, production]
+        default: internal
+      from_track:
+        description: "promote: take the version from this track"
+        type: choice
+        options: [internal, alpha, beta]
+        default: internal
+      fraction:
+        description: "Share of users who get it: 0.1 = 10%, 1 = everyone"
+        default: "1"
+      status:
+        description: "draft: prepared only, you start it in Play Console"
+        type: choice
+        options: [completed, draft]
+        default: completed
+      replace_review:
+        description: "Cancel a review Google has under way and send this instead"
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      action: { type: string, required: true }
+      track: { type: string, required: true }
+      status: { type: string, default: completed }
+      fraction: { type: string, default: "1" }
+      from_track: { type: string, default: internal }
+      replace_review: { type: boolean, default: false }
+  push:
+    branches: [main] # the dev repository; the public one's is master
+    paths: [Cargo.toml]
+  pull_request:
+    paths:
+      - ".github/workflows/play.yml"
+      - "packaging/play/**"
+      - "tools/play-*"
+      - "tools/test_play_publish.py"
+      - "tools/android-*"
+      - "android/MainActivity.kt"
+      - "android/opennet-rules.pro"
+      - "Dioxus.toml"
+
+permissions:
+  contents: read
+
+# One change to Play at a time, never cancelled halfway.
+concurrency:
+  group: play-${{ github.event_name == 'pull_request' && github.ref || 'store' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  ACTION: ${{ inputs.action || (github.event_name == 'push' && 'publish') || 'build' }}
+  TRACK: ${{ inputs.track || 'alpha' }}
+  BUNDLETOOL_VERSION: "1.18.3"
+  BUNDLETOOL_SHA256: a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29
+
+jobs:
+  # Everything that can be wrong before the long build.
+  plan:
+    name: Check the setup
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      build: ${{ steps.v.outputs.build }}
+      online: ${{ steps.v.outputs.online }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2 # the version before this push
+      - name: Test the uploader
+        run: python3 -m unittest discover -s tools -p 'test_play_publish.py'
+      - id: v
+        env:
+          PROVIDER: ${{ vars.PLAY_WORKLOAD_IDENTITY_PROVIDER }}
+          ACCOUNT: ${{ vars.PLAY_SERVICE_ACCOUNT }}
+          ENABLED: ${{ vars.PLAY_PUBLISH }}
+          CALLED: ${{ inputs.action }}
+        run: |
+          set -euo pipefail
+          # Pushed here directly, not called by release.yml (which names an action).
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ -z "$CALLED" ]; then
+            version() { sed -nE 's/^version = "(.*)"/\1/p' | head -1; }
+            new=$(version < Cargo.toml)
+            old=$(git show HEAD^:Cargo.toml | version)
+            if [ "$ENABLED" != true ] || [ "$new" = "$old" ]; then
+              echo "Nothing to publish: version $old → $new, PLAY_PUBLISH=${ENABLED:-off}."
+              printf 'build=false\nonline=false\n' >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+          case "$ACTION" in
+            build) build=true; online=false ;;
+            publish) build=true; online=true ;;
+            check | promote | rollout | halt) build=false; online=true ;;
+            *) echo "::error::Unknown action $ACTION"; exit 1 ;;
+          esac
+          if [ "$online" = true ]; then
+            fail() { echo "::error::$1 See docs/google-play.md."; exit 1; }
+            case "$GITHUB_REPOSITORY $GITHUB_REF" in
+              "Opennet-sastra/opennet refs/heads/master" | "Opennet-sastra/opennet refs/tags/v"*) ;;
+              "Indrajitvp/opennet-dev refs/heads/main")
+                [ "$TRACK" != production ] || [ "$ACTION" = check ] ||
+                  fail "Only the public repository changes production." ;;
+              *) fail "Run this from the public repository's master or the dev repository's main, not $GITHUB_REPOSITORY $GITHUB_REF_NAME." ;;
+            esac
+            [ -n "$PROVIDER" ] && [ -n "$ACCOUNT" ] ||
+              fail "Google Play is not connected yet: the variables PLAY_WORKLOAD_IDENTITY_PROVIDER and PLAY_SERVICE_ACCOUNT are missing."
+          fi
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          echo "online=$online" >> "$GITHUB_OUTPUT"
+
+  bundle:
+    name: Build the bundle
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      OPENNET_STORE_BUILD: "1"
+      CARGO_TERM_COLOR: always
+      NDK_VERSION: "27.1.12297006" # same as release.yml
+      DX_VERSION: "0.7.10" # same as release.yml
+      SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+      SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+      # What runs outside a pull request can go to Play: never with developer tools.
+      OPENNET_DEV_BUILD: ${{ github.event_name == 'pull_request' && '1' || '' }}
+      OPENNET_PRESENCE_URL: ${{ vars.PRESENCE_URL || 'https://opennet-presence.punithmedaramitta.workers.dev' }}
+      MAP_DEPLOY_KEY: ${{ secrets.MAP_DEPLOY_KEY }}
+      # Google's reviewers sign in with these and get the demo (docs/google-play.md).
+      OPENNET_REVIEW_USER: ${{ vars.REVIEW_USER }}
+      OPENNET_REVIEW_PASSWORD: ${{ secrets.REVIEW_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # Pull requests from forks get no secrets: they build with the sample map.
+      - name: Fetch the campus map (private data)
+        if: env.MAP_DEPLOY_KEY != '' || github.event_name != 'pull_request'
+        run: |
+          tools/fetch-map.sh
+          echo "OPENNET_REQUIRE_MAP=1" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Rust (from rust-toolchain.toml) and the Android target
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          rustup target add aarch64-linux-android
+
+      # A test bundle compiles quicker; the one for Play gets the full profile.
+      - name: Fast compile profile (pull requests)
+        if: github.event_name == 'pull_request'
+        run: |
+          {
+            echo "CARGO_PROFILE_RELEASE_LTO=false"
+            echo "CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16"
+            echo "CARGO_PROFILE_RELEASE_OPT_LEVEL=2"
+          } >> "$GITHUB_ENV"
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install the Android SDK and NDK
+        run: |
+          set -euo pipefail
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          sdk=$(sed -nE 's/^PLAY_SDK=([0-9]+).*/\1/p' tools/android-release.sh)
+          yes | "$sdkmanager" --licenses >/dev/null || true
+          "$sdkmanager" "ndk;$NDK_VERSION" "platforms;android-$sdk" "platforms;android-34" >/dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+
+      - uses: cargo-bins/cargo-binstall@main
+
+      - name: Install the Dioxus CLI
+        run: cargo binstall -y --force "dioxus-cli@$DX_VERSION"
+
+      - name: Build
+        run: |
+          dx build --android --release --target aarch64-linux-android
+          tools/android-release.sh --play dist/opennet.aab
+
+      - name: Download bundletool
+        run: |
+          curl -fsSL --retry 5 -o "$RUNNER_TEMP/bundletool.jar" \
+            "https://github.com/google/bundletool/releases/download/$BUNDLETOOL_VERSION/bundletool-all-$BUNDLETOOL_VERSION.jar"
+          echo "$BUNDLETOOL_SHA256  $RUNNER_TEMP/bundletool.jar" | sha256sum -c -
+          echo "BUNDLETOOL=$RUNNER_TEMP/bundletool.jar" >> "$GITHUB_ENV"
+
+      # The upload key, or the APK's release key if there is no separate one.
+      - name: Sign and check
+        env:
+          KEYSTORE_B64: ${{ secrets.PLAY_UPLOAD_KEYSTORE_BASE64 || secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.PLAY_UPLOAD_KEYSTORE_BASE64 != '' && secrets.PLAY_UPLOAD_KEYSTORE_PASSWORD || secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.PLAY_UPLOAD_KEYSTORE_BASE64 != '' && secrets.PLAY_UPLOAD_KEY_ALIAS || secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.PLAY_UPLOAD_KEYSTORE_BASE64 != '' && secrets.PLAY_UPLOAD_KEYSTORE_PASSWORD || secrets.ANDROID_KEY_PASSWORD }}
+          REQUIRE_KEY: ${{ needs.plan.outputs.online == 'true' && '1' || '' }}
+        run: tools/play-bundle.sh dist/opennet.aab
+
+      # What a phone gets from Play, in one APK (signed with a debug key).
+      - name: Make an APK from the bundle for the emulator
+        run: |
+          keytool -genkeypair -keystore "$RUNNER_TEMP/debug.keystore" -storetype PKCS12 -storepass android -alias debug \
+            -keyalg RSA -keysize 2048 -validity 30 -dname "CN=opennet test"
+          java -jar "$BUNDLETOOL" build-apks --bundle=dist/opennet.aab --mode=universal --output="$RUNNER_TEMP/test.apks" \
+            --ks="$RUNNER_TEMP/debug.keystore" --ks-pass=pass:android --ks-key-alias=debug
+          mkdir -p test
+          unzip -p "$RUNNER_TEMP/test.apks" universal.apk > test/universal.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: google-play
+          path: dist/
+          if-no-files-found: error
+          compression-level: 0 # already compressed
+          retention-days: 30
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: google-play-test-apk
+          path: test/universal.apk
+          compression-level: 0
+          retention-days: 1
+
+  start:
+    name: Start it on Android 16
+    needs: bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: google-play-test-apk
+          path: test
+      - name: Let the emulator use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      # Google's x86_64 images run arm64 apps too.
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: tools/play-smoke.sh test/universal.apk test/screens
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: google-play-screens
+          path: test/screens
+          if-no-files-found: warn
+          retention-days: 7
+
+  store:
+    name: Google Play
+    needs: [plan, bundle, start]
+    if: ${{ !cancelled() && !failure() && needs.plan.outputs.online == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Its settings decide who has to approve, and which branches may do this.
+    # The private dev repository has none: Google checks its branch instead.
+    environment: ${{ github.repository == 'Opennet-sastra/opennet' && 'google-play' || '' }}
+    permissions:
+      contents: read
+      id-token: write # short-lived Google login; no key is stored anywhere
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        if: needs.plan.outputs.build == 'true'
+        with:
+          name: google-play
+          path: dist
+      - id: google
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.PLAY_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.PLAY_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+          create_credentials_file: false
+      - name: ${{ env.ACTION }}
+        env:
+          PLAY_ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
+          FROM: ${{ inputs.from_track || 'internal' }}
+          STATUS: ${{ inputs.status || 'completed' }}
+          FRACTION: ${{ inputs.fraction || '1' }}
+          REPLACE: ${{ inputs.replace_review }}
+        run: |
+          set -euo pipefail
+          args=("$ACTION")
+          [ "$ACTION" = check ] || args+=(--track "$TRACK")
+          case "$ACTION" in
+            publish) args+=(--aab dist/opennet.aab --mapping dist/opennet.mapping.txt --notes packaging/play/whatsnew
+                            --status "$STATUS" --fraction "$FRACTION") ;;
+            promote) args+=(--from "$FROM" --status "$STATUS" --fraction "$FRACTION") ;;
+            rollout) args+=(--fraction "$FRACTION") ;;
+          esac
+          if [ "$ACTION" != check ] && [ "$REPLACE" = true ]; then args+=(--replace-review); fi
+          python3 tools/play-publish.py "${args[@]}"

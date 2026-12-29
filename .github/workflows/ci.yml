@@ -26,6 +26,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Tests of the pull request check
+        run: python3 -m unittest discover -s tools -p 'test_pr_check.py'
+
       # Pull requests from forks get no secrets: they build and test with the
       # sample map (build.rs), and the real-map tests are skipped.
       - name: Fetch the campus map (private data)

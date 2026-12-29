@@ -49,7 +49,9 @@ Third-party files keep their own licenses:
     https://sketchfab.com/3d-models/deadpools-katanas-264b8f0ec0104bf3aae6c7a624280f40
   - chaos-book*.webp: "Grimoire - Morphose" by Sirolalo (https://sketchfab.com/Sirolalo),
     https://sketchfab.com/3d-models/grimoire-morphose-bbdf413cfc144fc79f1ea868166404ab
-- Map data derived from OpenStreetMap (ODbL, © OpenStreetMap contributors)
-  and Overture Maps.
+- Campus map: map data © OpenStreetMap contributors (ODbL,
+  https://www.openstreetmap.org/copyright); buildings from Overture Maps Foundation (ODbL),
+  incl. Google Open Buildings and Microsoft Building Footprints; trees contain modified
+  Copernicus Sentinel data.
 
 SPDX-License-Identifier: MIT OR Apache-2.0

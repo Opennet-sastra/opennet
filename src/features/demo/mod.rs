@@ -17,6 +17,7 @@
 //! folder now in force.
 
 mod kit;
+pub mod review;
 mod seed;
 pub mod server;
 mod ui;

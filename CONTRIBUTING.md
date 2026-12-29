@@ -29,6 +29,8 @@ Android builds on Windows need **Developer Mode** on, or `dx` fails with
    [Conventional Commits](https://www.conventionalcommits.org/), scoped by
    feature: `feat(attendance): bunk planner card`, `fix(map): ...`.
 5. **`just check` passes** and CI is green.
+6. **A checklist appears on your pull request** ([docs/pr-check.md](docs/pr-check.md)).
+   ⛔ needs a fix or an explanation; 🔒 and 🟡 only tell the maintainer where to look.
 
 ## Where code goes
 

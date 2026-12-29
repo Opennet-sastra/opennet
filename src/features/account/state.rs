@@ -4,6 +4,7 @@ use dioxus::prelude::*;
 
 use super::model::{GoogleUser, Profile, Session};
 use super::service::{self, TokenError};
+use crate::features::campus_map::presence_server;
 
 /// Provided once by `AppRoot`. `Copy`: a bundle of signals.
 #[derive(Clone, Copy)]
@@ -82,12 +83,30 @@ impl AccountState {
     pub async fn sign_out(mut self) {
         let current = self.session.read().clone();
         if let Some(session) = current {
-            crate::features::campus_map::presence_server::forget(&session.access_token).await;
+            presence_server::forget(&session.access_token).await;
             service::sign_out(&session).await;
         }
         self.session.set(None);
         self.profile.set(None);
         self.profile_error.set(None);
+    }
+
+    /// Deletes everything our servers keep about me, then signs out here.
+    /// The friends service goes first: it needs an account that still exists.
+    /// On an error I stay signed in, and trying again finishes the job.
+    pub async fn delete_account(mut self) -> Result<(), String> {
+        let session = self
+            .fresh_session()
+            .await
+            .ok_or("Sign in with Google again, then delete your account.")?;
+        presence_server::delete_account(&session.access_token).await?;
+        service::delete_account(&session).await?;
+        service::clear_session();
+        presence_server::clear_caches();
+        self.session.set(None);
+        self.profile.set(None);
+        self.profile_error.set(None);
+        Ok(())
     }
 
     /// A session whose access token is valid for a while, for API calls.
