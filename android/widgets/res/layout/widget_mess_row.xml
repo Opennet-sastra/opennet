@@ -15,5 +15,6 @@
         android:id="@+id/row_title"
         android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
         android:textColor="@color/widget_text" android:textSize="14sp"
-        android:maxLines="2" android:ellipsize="end" />
+        android:maxLines="2" android:ellipsize="end"
+        android:fontFamily="@font/widget_urbanist_text" />
 </LinearLayout>

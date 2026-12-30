@@ -186,11 +186,13 @@ def read_notes(folder):
 
 
 def version():
-    """(name, code) from Cargo.toml, as in tools/android-release.sh."""
+    """(name, code) as in tools/android-release.sh."""
     toml = (Path(__file__).parent.parent / "Cargo.toml").read_text(encoding="utf-8")
     name = re.search(r'^version = "(\d+\.\d+\.\d+)"', toml, re.M).group(1)
     major, minor, patch = map(int, name.split("."))
-    return name, major * 10000 + minor * 100 + patch
+    build = os.environ.get("OPENNET_BUILD_NUMBER")
+    code = (major * 10000 + minor * 100 + patch) * 10000 + int(build or 9999)
+    return f"{name} test {build}" if build else name, code
 
 
 def publish(play, args):

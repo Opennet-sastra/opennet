@@ -8,7 +8,7 @@ use dioxus::prelude::*;
 use super::super::theme_choice::{with_default, with_fixed_theme, FIRST_PICKS};
 use super::theme_picker::{use_system_dark, ThemeGrid, ThemePicker, ThemeTile};
 use super::themes_screen::save_error;
-use crate::ui::primitives::{Banner, Button, ButtonVariant, Sheet};
+use crate::ui::primitives::{Banner, Button, ButtonVariant, Sheet, Text, TextVariant};
 use crate::ui::theme::palette::{self, CATALOG};
 use crate::ui::theme::{prefs, use_theme, Tone};
 
@@ -84,7 +84,9 @@ pub fn FirstThemeBody(
     rsx! {
         div { class: "ui-stack ui-first-theme",
             style { "{CSS}" }
-            p { class: "ui-first-theme__hint", "Tap one to try it. You can change it any time in More." }
+            Text { variant: TextVariant::Caption,
+                "Tap one to try it. You can change it any time in More."
+            }
             if let Some(message) = error {
                 Banner { tone: Tone::Danger, message }
             }
@@ -114,6 +116,5 @@ pub fn FirstThemeBody(
     }
 }
 
-pub(crate) const CSS: &str = "\
-.ui-first-theme{display:flex;flex-direction:column;gap:var(--space-lg)}\
-.ui-first-theme__hint{color:var(--c-text-secondary);font-size:var(--fs-md)}";
+pub(crate) const CSS: &str =
+    ".ui-first-theme{display:flex;flex-direction:column;gap:var(--space-lg)}";

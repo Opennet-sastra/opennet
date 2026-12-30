@@ -161,9 +161,9 @@ pub fn SupportSheet(open: bool, on_close: EventHandler<()>, reason: Option<Strin
                     },
                 }
             },
-            Stack { gap: Space::Md,
+            Stack { gap: Space::Lg,
                 if let Some(r) = reason {
-                    Text { variant: TextVariant::Body, "{r}" }
+                    Text { variant: TextVariant::Caption, "{r}" }
                 }
                 div { class: "upi-amounts", {chips} }
                 Text { variant: TextVariant::Caption,

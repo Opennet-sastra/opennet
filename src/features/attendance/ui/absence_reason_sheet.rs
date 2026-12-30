@@ -54,7 +54,7 @@ pub fn AbsenceReasonSheet(
                     }
                 }
             },
-            Stack { gap: Space::Md,
+            Stack { gap: Space::Lg,
                 Text { variant: TextVariant::Caption, "{title} · only you see this" }
                 ChipRow {
                     options: tags

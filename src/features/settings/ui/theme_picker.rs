@@ -133,17 +133,17 @@ pub(crate) const CSS: &str = "\
 .ui-themes__tile{display:flex;flex-direction:column;align-items:center;gap:var(--space-sm);min-width:0;padding:0;text-align:center}\
 .ui-themes__frame{position:relative;display:block;width:100%;border-radius:var(--radius-md)}\
 .ui-themes__tile--on .ui-themes__frame{outline:3px solid var(--c-accent);outline-offset:3px}\
-.ui-themes__scene{position:relative;display:flex;align-items:flex-end;width:100%;aspect-ratio:4/5;padding:8px;overflow:hidden;border-radius:inherit;border:1px solid var(--c-border)}\
+.ui-themes__scene{position:relative;display:flex;align-items:flex-end;width:100%;aspect-ratio:4/5;padding:var(--space-sm);overflow:hidden;border-radius:inherit;border:1px solid var(--c-border)}\
 .ui-themes__scene::before{content:'';position:absolute;inset:0;background:radial-gradient(circle at 78% 8%,var(--c-primary),transparent 62%);opacity:.38}\
 .ui-themes__thumb{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}\
-.ui-themes__mini{position:relative;display:flex;align-items:center;gap:8px;width:100%;padding:6px;border-radius:12px;background:var(--c-surface);border:1px solid var(--c-border)}\
+.ui-themes__mini{position:relative;display:flex;align-items:center;gap:var(--space-sm);width:100%;padding:6px;border-radius:var(--radius-inner);background:var(--c-surface);border:1px solid var(--c-border)}\
 .ui-themes__face{flex:none;width:26px;height:26px;border-radius:var(--radius-full);object-fit:cover}\
 .ui-themes__face--plain{background:var(--c-primary)}\
 .ui-themes__lines{display:flex;flex:1;flex-direction:column;gap:5px;min-width:0}\
 .ui-themes__line{height:5px;width:62%;border-radius:var(--radius-full);background:var(--c-text)}\
 .ui-themes__line--accent{width:100%;background:var(--c-accent)}\
 .ui-themes__check{position:absolute;top:8px;right:8px;display:flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:var(--radius-full);background:var(--c-primary);color:var(--c-on-primary)}\
-.ui-themes__name{max-width:100%;overflow-wrap:break-word;font-size:var(--fs-sm);font-weight:600;line-height:1.25;color:var(--c-text)}";
+.ui-themes__name{max-width:100%;overflow-wrap:break-word;font:var(--type-label);line-height:1.25;color:var(--c-text)}";
 
 #[cfg(test)]
 mod tests {

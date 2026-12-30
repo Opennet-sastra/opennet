@@ -1,1 +1,4 @@
-Delete your opennet account from the app. Each account keeps its own ID card. Widget lists no longer go blank. Clearer text about location sharing.
+• Clearer message when our server can't be reached
+• New fonts: every theme has its own pair, in the app and on the home-screen widgets
+• New tap effects for Chaos and Cursed Void
+• Check for updates in More

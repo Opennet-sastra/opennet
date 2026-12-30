@@ -52,9 +52,9 @@ fn TabBarItem(tab: AppTab, active: bool, onselect: EventHandler<AppTab>) -> Elem
 
 pub(crate) const CSS: &str = ".ui-tabbar{flex:none;display:flex;background:var(--c-surface);border-top:1px solid var(--c-border);padding:0 var(--safe-right) var(--safe-bottom) var(--safe-left);position:relative;z-index:3}\
 .ui-tabbar__item{position:relative;flex:1;min-width:0;height:var(--m-tab-bar-h);min-height:44px;display:flex;align-items:center;justify-content:center;color:var(--c-text-secondary);transition:color 300ms var(--ease-std)}\
-.ui-tabbar__pill{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:44px;min-height:48px;max-width:100%;padding:4px var(--space-xs);box-sizing:border-box;border-radius:var(--radius-full);transition:transform 160ms var(--ease-std)}\
+.ui-tabbar__pill{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-xxs);min-width:44px;min-height:48px;max-width:100%;padding:var(--space-xs);box-sizing:border-box;border-radius:var(--radius-full);transition:transform 160ms var(--ease-std)}\
 .ui-tabbar__item:active .ui-tabbar__pill{transform:scale(0.9)}\
 .ui-tabbar__item--active{color:var(--c-accent)}\
 .ui-tabbar__pill .ui-icon{transition:transform 520ms var(--ease-out);transition-timing-function:linear(0,.22 6%,.85 16%,1.4 27%,1.55 34%,1.4 43%,1.05 56%,.88 66%,.94 77%,1.03 89%,1)}\
 .ui-tabbar__item--active .ui-icon{transform:translateY(-2px) scale(1.18)}\
-.ui-tabbar__label{font-size:calc(var(--fs-xs) * var(--fit,1));font-weight:600;line-height:1.1;letter-spacing:0}";
+.ui-tabbar__label{font:var(--type-micro);font-size:calc(var(--fs-xs) * var(--fit,1));line-height:1.1;letter-spacing:0}";

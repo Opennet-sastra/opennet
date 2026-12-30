@@ -39,7 +39,7 @@ pub fn CourseNoteSheet(
                     onclick: move |_| on_save.call(text()),
                 }
             },
-            Stack { gap: Space::Md,
+            Stack { gap: Space::Lg,
                 Text { variant: TextVariant::Caption, "{course_code} · {slot_label}" }
                 TextField {
                     label: "Note",

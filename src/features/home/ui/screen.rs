@@ -22,7 +22,7 @@ use crate::features::timetable::ui::now_banner::NowCard;
 use crate::ui::layout::{Route, Screen, TopBar};
 use crate::ui::primitives::{
     Align, Axis, Button, ButtonVariant, Card, CardVariant, CountBadge, Grid, IconName, ProgressBar,
-    SectionHeader, Stack, StatTile, Text, TextVariant,
+    Section, Stack, StatTile, Text, TextVariant,
 };
 use crate::ui::theme::Space;
 use crate::ui::{Banner, LinkGrid, LinkTile, Tone};
@@ -128,19 +128,20 @@ fn HomeContent(refreshing: bool, on_refresh: EventHandler<()>) -> Element {
                 MessCard {}
             }
             StatRow {}
-            SectionHeader { title: "Quick links" }
-            LinkGrid {
-                tiles,
-                onselect: move |key: &'static str| {
-                    let route = match key {
-                        "calendar" => Route::Calendar {},
-                        "hostel" => Route::Hostel {},
-                        "exams" => Route::Exams {},
-                        "courses" => Route::Courses {},
-                        _ => Route::Marks {},
-                    };
-                    navigator().push(route);
-                },
+            Section { title: "Quick links",
+                LinkGrid {
+                    tiles,
+                    onselect: move |key: &'static str| {
+                        let route = match key {
+                            "calendar" => Route::Calendar {},
+                            "hostel" => Route::Hostel {},
+                            "exams" => Route::Exams {},
+                            "courses" => Route::Courses {},
+                            _ => Route::Marks {},
+                        };
+                        navigator().push(route);
+                    },
+                }
             }
         }
     }

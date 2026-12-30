@@ -116,7 +116,7 @@ pub fn NowCard(text: NowText, onclick: Option<EventHandler<MouseEvent>>) -> Elem
             Stack { gap: Space::Xs,
                 Text { variant: TextVariant::Caption, "{when}" }
                 // Course names are long: a step below the screen's own title.
-                span { class: "ui-text ui-text--title", style: "font-size:var(--fs-title)", "{text.title}" }
+                Text { variant: TextVariant::Headline, "{text.title}" }
                 for line in text.details {
                     Text { key: "{line}", variant: TextVariant::Body, "{line}" }
                 }

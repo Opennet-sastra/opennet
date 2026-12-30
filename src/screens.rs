@@ -157,8 +157,7 @@ fn AccountCard() -> Element {
 }
 
 /// The More menu's link groups. Day scholars have no Hostel entry; the
-/// developer-tools row exists only on dev builds, and the Microsoft Store
-/// build has no Support row.
+/// developer-tools row exists only on dev builds.
 fn more_groups(day_scholar: bool) -> [(&'static str, Vec<Link>); 3] {
     let mut campus = vec![
         ("Updates", IconName::Bell, Route::Updates {}),
@@ -175,9 +174,6 @@ fn more_groups(day_scholar: bool) -> [(&'static str, Vec<Link>); 3] {
         ("Report a problem", IconName::Message, Route::Feedback {}),
         ("About opennet", IconName::Info, Route::About {}),
     ];
-    if crate::core::channel::STORE {
-        app.retain(|l| l.0 != SUPPORT_ROW);
-    }
     if crate::core::channel::DEVELOPER_TOOLS {
         app.push(("Developer tools", IconName::Settings, Route::DevTools {}));
     }
@@ -225,7 +221,9 @@ pub(crate) fn MoreLinks(day_scholar: bool) -> Element {
                 for link in head.iter().cloned() {
                     LinkRow { key: "{link.0}", link }
                 }
-                if !crate::core::channel::STORE {
+                if crate::core::channel::STORE {
+                    crate::features::app_update::StoreUpdatesRow {}
+                } else {
                     crate::features::app_update::CheckForUpdatesRow {}
                 }
                 for link in tail.iter().cloned() {

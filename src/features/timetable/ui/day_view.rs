@@ -6,7 +6,7 @@ use super::free_card::FreeCard;
 use super::states::NoClassesDay;
 use crate::features::timetable::logic::{day_rows, format_hm, free_together_at, DayRow, RowKind};
 use crate::features::timetable::model::{
-    ClockTime, DaySchedule, FreeBlock, LocalDateTime, PeriodNo, WeekSchedule,
+    ClockTime, DaySchedule, FreeBlock, LocalDateTime, PeriodNo, WeekSchedule, Weekday,
 };
 use crate::ui::{Card, ListRow, Tone};
 
@@ -19,9 +19,9 @@ pub fn TimeColumn(start: ClockTime, end: ClockTime, is_now: bool) -> Element {
         "var(--c-text)"
     };
     rsx! {
-        div { style: "display:flex;flex-direction:column;gap:2px;min-width:3em;font-size:var(--fs-row);font-variant-numeric:tabular-nums;line-height:1.35",
+        div { style: "display:flex;flex-direction:column;gap:var(--space-xxs);min-width:3em;font:var(--type-row);font-weight:400;font-variant-numeric:tabular-nums",
             span { style: "font-weight:600;color:{tone}", "{format_hm(start)}" }
-            span { style: "font-size:var(--fs-sm);color:var(--c-text-secondary)", "{format_hm(end)}" }
+            span { style: "font:var(--type-caption);line-height:1.35;color:var(--c-text-secondary)", "{format_hm(end)}" }
         }
     }
 }
@@ -91,51 +91,72 @@ pub fn DayList(
     #[props(default)] friends: Vec<FriendWeek>,
     on_edit: Option<EventHandler<(PeriodNo, PeriodNo)>>,
 ) -> Element {
-    let rows: Vec<DayRow> = day_rows(&day)
+    let rows: Vec<(DayRow, bool, Vec<String>)> = day_rows(&day)
         .into_iter()
         .filter(|r| !classes_only || r.is_class())
+        .map(|row| {
+            let is_now = now.date == day.date && row.contains(now.time);
+            let free_with = if row.is_class() {
+                Vec::new()
+            } else {
+                free_friends(&day, row.from, row.to, &friends)
+            };
+            (row, is_now, free_with)
+        })
         .collect();
     rsx! {
-        for row in rows {
-            {
-                let is_now = now.date == day.date && row.contains(now.time);
-                let (from, to) = (row.from, row.to);
-                let onclick =
-                    on_edit.map(|h| EventHandler::new(move |_: MouseEvent| h.call((from, to))));
-                if !row.is_class() {
-                    let block = FreeBlock {
-                        weekday: day.weekday,
-                        from: row.from,
-                        to: row.to,
-                        start: row.start,
-                        end: row.end,
-                        includes_lunch: row.kind == RowKind::Lunch,
-                    };
-                    let free_with = free_friends(&day, row.from, row.to, &friends);
-                    return rsx! {
-                        FreeCard {
-                            key: "{row.from.0}",
-                            block,
-                            is_now,
-                            free_with,
-                            onclick: on_edit.map(|h| EventHandler::new(move |()| h.call((from, from)))),
-                        }
-                    };
-                }
-                let (title, subtitle, value) = row_text(&row, is_now);
-                rsx! {
-                    ListRow {
-                        key: "{row.from.0}",
-                        lead: rsx! { TimeColumn { start: row.start, end: row.end, is_now } },
-                        title,
-                        subtitle,
-                        value,
-                        status_tone: if is_now { Some(Tone::Primary) } else { None },
-                        chevron: false,
-                        onclick,
-                    }
-                }
+        for (row , is_now , free_with) in rows {
+            DayListRow {
+                key: "{row.from.0}",
+                row,
+                weekday: day.weekday,
+                is_now,
+                free_with,
+                on_edit,
             }
+        }
+    }
+}
+
+/// One row of `DayList`. Class and free rows go through this one component so
+/// that every row of the list carries its key.
+#[component]
+fn DayListRow(
+    row: DayRow,
+    weekday: Weekday,
+    is_now: bool,
+    free_with: Vec<String>,
+    on_edit: Option<EventHandler<(PeriodNo, PeriodNo)>>,
+) -> Element {
+    let (from, to) = (row.from, row.to);
+    if !row.is_class() {
+        let block = FreeBlock {
+            weekday,
+            from,
+            to,
+            start: row.start,
+            end: row.end,
+            includes_lunch: row.kind == RowKind::Lunch,
+        };
+        return rsx! {
+            FreeCard {
+                block,
+                is_now,
+                free_with,
+                onclick: on_edit.map(|h| EventHandler::new(move |()| h.call((from, from)))),
+            }
+        };
+    }
+    let (title, subtitle, value) = row_text(&row, is_now);
+    rsx! {
+        ListRow {
+            lead: rsx! { TimeColumn { start: row.start, end: row.end, is_now } },
+            title,
+            subtitle,
+            value,
+            status_tone: if is_now { Some(Tone::Primary) } else { None },
+            chevron: false,
+            onclick: on_edit.map(|h| EventHandler::new(move |_: MouseEvent| h.call((from, to)))),
         }
     }
 }

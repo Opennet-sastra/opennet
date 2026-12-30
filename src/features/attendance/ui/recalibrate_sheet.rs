@@ -35,23 +35,25 @@ pub fn RecalibrateSheet(
             on_close,
             title: "Working days",
             footer: rsx! {
-                Stack { gap: Space::Sm,
+                Stack { gap: Space::Md,
                     Text { variant: TextVariant::Caption, "{summary}" }
-                    Button {
-                        label: "Done",
-                        full_width: true,
-                        onclick: move |_| on_close.call(()),
-                    }
-                    Button {
-                        label: "Reset all",
-                        variant: ButtonVariant::Ghost,
-                        full_width: true,
-                        disabled: !changed,
-                        onclick: move |_| on_change.call(WorkingDayCorrection::default()),
+                    Stack { gap: Space::Sm,
+                        Button {
+                            label: "Done",
+                            full_width: true,
+                            onclick: move |_| on_close.call(()),
+                        }
+                        Button {
+                            label: "Reset all",
+                            variant: ButtonVariant::Ghost,
+                            full_width: true,
+                            disabled: !changed,
+                            onclick: move |_| on_change.call(WorkingDayCorrection::default()),
+                        }
                     }
                 }
             },
-            Stack { gap: Space::Md,
+            Stack { gap: Space::Lg,
                 Text { variant: TextVariant::Caption,
                     "Take a day off when classes are cancelled, add one for an extra working day."
                 }

@@ -3,7 +3,7 @@
 
 use dioxus::prelude::*;
 
-use super::calculator_row::CalculatorRow;
+use super::calculator_row::{CalculatorRow, CSS};
 use crate::features::cgpa::logic::calculator::evaluate;
 use crate::features::cgpa::logic::gpa::format_gpa;
 use crate::features::cgpa::model::{CalcOutcome, CalcRow, RowSource};
@@ -80,6 +80,7 @@ pub fn SgpaCalculator(state: CgpaState) -> Element {
     let message = hint(&outcome, &current);
 
     rsx! {
+        style { "{CSS}" }
         Section { title: "SGPA calculator", caption: "Pick the grade you expect in each course.",
             Stack { gap: Space::Md,
                 // Stays in view while grades are picked further down.

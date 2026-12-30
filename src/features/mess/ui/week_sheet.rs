@@ -303,24 +303,24 @@ if(over>0)b.scrollTop+=Math.min(over+16,m.getBoundingClientRect().top-b.getBound
 /// stop below it, and dishes would scroll past in the gap.
 pub(crate) const CSS: &str = "\
 .mw-head{position:sticky;top:calc(-1 * var(--space-lg));z-index:1;margin-top:calc(-1 * var(--space-lg));padding:var(--space-lg) 0 var(--space-sm);background:var(--c-surface);display:flex;flex-direction:column;gap:var(--space-sm)}\
-.mw-sub{font-size:var(--fs-sm);font-weight:400;color:var(--c-text-secondary)}\
+.mw-sub{font:var(--type-caption);color:var(--c-text-secondary)}\
 .mw-nav{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-xs) var(--space-sm)}\
 .mw-arrows{flex:none;display:flex;margin-right:calc(-1 * var(--space-sm))}\
 .mw-strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}\
-.mw-day{min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:4px 0;border:0;background:none;color:var(--c-text);font:inherit;cursor:pointer}\
+.mw-day{min-width:0;display:flex;flex-direction:column;align-items:center;gap:var(--space-xs);padding:var(--space-xs) 0;border:0;background:none;color:var(--c-text);font:inherit;cursor:pointer}\
 .mw-day--on .mw-day__wd{color:var(--c-text);font-weight:700}\
 .mw-day--today .mw-day__num{border-color:var(--c-accent)}\
 .mw-day--on .mw-day__num{background:var(--c-primary);color:var(--c-on-primary)}\
-.mw-day__wd{font-size:calc(min(var(--fs-xs),3.4vw) * var(--fit,1));line-height:1.3;color:var(--c-text-secondary)}\
-.mw-day__num{box-sizing:border-box;width:min(100%,40px);aspect-ratio:1;display:flex;align-items:center;justify-content:center;border:2px solid transparent;border-radius:50%;font-size:min(var(--fs-row),5vw);font-weight:700;line-height:1}\
+.mw-day__wd{font:var(--type-micro);font-weight:400;font-size:calc(min(var(--fs-xs),3.4vw) * var(--fit,1));color:var(--c-text-secondary)}\
+.mw-day__num{box-sizing:border-box;width:min(100%,40px);aspect-ratio:1;display:flex;align-items:center;justify-content:center;border:2px solid transparent;border-radius:50%;font:var(--type-row);font-weight:700;line-height:1;font-size:min(var(--fs-row),5vw)}\
 .mw-date{flex:1 1 6em;min-width:0;display:flex;flex-direction:column;line-height:1.3}\
-.mw-date__day{font-size:var(--fs-title);font-weight:700;line-height:1.2}\
+.mw-date__day{font:var(--type-title);line-height:1.2}\
 .mw-meals{display:flex;flex-direction:column;gap:var(--space-xl)}\
 .mw-meal{display:flex;flex-direction:column;gap:var(--space-md)}\
 .mw-meal--now{margin:0 calc(-1 * var(--space-md));padding:var(--space-md);border-radius:var(--radius-md);background:var(--c-primary-tint)}\
 .mw-meal__head{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-xs) var(--space-md)}\
 .mw-meal__title{flex:1 1 7em;min-width:0;display:flex;flex-direction:column;line-height:1.3}\
 .mw-meal--now .ml-icon{background:var(--c-surface)!important}\
-.mw-meal__name{font-size:var(--fs-lg);font-weight:700}\
+.mw-meal__name{font:var(--type-heading);line-height:1.3}\
 .mw-foot{display:flex;flex-direction:column;gap:var(--space-sm);text-align:center}\
 .mw-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9em),1fr));gap:var(--space-sm)}";

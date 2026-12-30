@@ -51,7 +51,7 @@ pub fn DailyHoursSheet(
                     }
                 }
             },
-            Stack { gap: Space::Md,
+            Stack { gap: Space::Lg,
                 Text { variant: TextVariant::Caption,
                     "Class hours on each weekday. Saturdays that follow a weekday's order use that day's hours."
                 }

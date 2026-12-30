@@ -221,6 +221,23 @@ fn active_slot() -> Option<String> {
     Some(registry.active)
 }
 
+/// The font pair a widget uses, naming its layouts (see HomeWidgets.kt).
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+fn font_id(font: crate::ui::theme::Font) -> &'static str {
+    use crate::ui::theme::Font;
+    match font {
+        // A resolved font is never Auto; Urbanist is the original set.
+        Font::Auto | Font::Urbanist => "urbanist",
+        Font::InterPlex | Font::Inter => "inter",
+        Font::BarlowDm => "barlow",
+        Font::DmSans => "dm_sans",
+        Font::Manrope => "manrope",
+        Font::Geist => "geist",
+        Font::SpaceGrotesk => "space_grotesk",
+        Font::Serif => "serif",
+    }
+}
+
 /// Build an ephemeral JNI payload. No account identifiers, course rows,
 /// overrides or sign-in details go to the launcher.
 #[cfg_attr(not(target_os = "android"), allow(dead_code))]
@@ -228,7 +245,9 @@ pub fn snapshot(system_dark: bool) -> String {
     use crate::features::attendance::overrides::service as edits;
     use crate::ui::theme::prefs;
 
-    let colors = prefs::load().resolved(system_dark).palette();
+    let appearance = prefs::load();
+    let colors = appearance.resolved(system_dark).palette();
+    let font = font_id(appearance.resolved_font(system_dark));
     let now = crate::features::timetable::service::local_now();
     let campus = crate::features::mess::service::now_ist();
     let cards = state::read_current(active_slot, |slot| {
@@ -277,6 +296,7 @@ pub fn snapshot(system_dark: bool) -> String {
         "text": colors.text,
         "muted": colors.text_muted, "secondary": colors.text_secondary, "border": colors.border,
         "danger": colors.danger,
+        "font": font,
     });
     snapshot.to_string()
 }
@@ -306,6 +326,26 @@ mod tests {
             absent_hours: absent,
             portal_percentage: None,
         }
+    }
+
+    #[test]
+    fn every_typeface_has_a_widget_font_pair() {
+        use crate::ui::theme::Font;
+        for (font, id) in [
+            (Font::Auto, "urbanist"),
+            (Font::InterPlex, "inter"),
+            (Font::BarlowDm, "barlow"),
+            (Font::DmSans, "dm_sans"),
+            (Font::Urbanist, "urbanist"),
+            (Font::Manrope, "manrope"),
+            (Font::Geist, "geist"),
+            (Font::SpaceGrotesk, "space_grotesk"),
+            (Font::Serif, "serif"),
+            (Font::Inter, "inter"),
+        ] {
+            assert_eq!(font_id(font), id, "{}", font.attr());
+        }
+        assert_eq!(Font::ALL.len(), 10);
     }
 
     #[test]

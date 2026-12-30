@@ -64,6 +64,8 @@ pub fn http() -> &'static reqwest::Client {
     CLIENT.get_or_init(|| {
         reqwest::Client::builder()
             .timeout(Duration::from_secs(15))
+            // A blocked address may just stay silent: leave time for `reach`.
+            .connect_timeout(Duration::from_secs(6))
             // Phones drop idle connections (sleep, Wi-Fi ↔ mobile data)
             // without telling us; don't reuse one that has sat for long.
             .pool_idle_timeout(Duration::from_secs(20))

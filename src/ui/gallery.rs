@@ -14,7 +14,7 @@ use crate::features::cgpa::logic::gpa::semesters;
 use crate::features::cgpa::ui::semester_timeline::SemesterTimeline;
 use crate::ui::primitives::{
     Align, Axis, Badge, Banner, Button, ButtonVariant, Card, CardVariant, CountBadge, Grid,
-    IconName, ListRow, ProgressBar, SectionHeader, Stack, StatTile, Text, TextVariant,
+    IconName, ListRow, ProgressBar, Stack, StatTile, Text, TextVariant,
 };
 use crate::ui::theme::{Space, Tone};
 use crate::ui::{LinkGrid, LinkTile};
@@ -358,8 +358,9 @@ fn Gallery() -> Element {
                     Text { variant: TextVariant::Caption, muted: true, "Updated 5 min ago" }
                 }
             }
-            SectionHeader { title: "Quick links" }
-            LinkGrid { tiles, onselect: |_| {} }
+            crate::ui::primitives::Section { title: "Quick links",
+                LinkGrid { tiles, onselect: |_| {} }
+            }
         }
         Specimen { name: "grades-timeline",
             SemesterTimeline { semesters: grades_fixture(), on_open: |_| {} }
@@ -368,8 +369,10 @@ fn Gallery() -> Element {
             Banner { tone: Tone::Danger, message: "₹12,34,567 of fees is overdue since 12 Aug 2026. Pay before the portal locks your results." }
             Card { variant: CardVariant::Main,
                 Stack { gap: Space::Md,
-                    Text { variant: TextVariant::Label, "Total due" }
-                    Text { variant: TextVariant::Title, "₹12,34,56,789" }
+                    Stack { gap: Space::Xs,
+                        Text { variant: TextVariant::Caption, "Total due" }
+                        Text { variant: TextVariant::Title, "₹12,34,56,789" }
+                    }
                     Stack { axis: Axis::Horizontal, gap: Space::Sm, wrap: true,
                         Badge { label: "₹12,34,567 overdue", tone: Tone::Danger, fill: crate::ui::primitives::BadgeFill::Outline }
                         Badge { label: "₹1,23,45,678 processing", tone: Tone::Info, fill: crate::ui::primitives::BadgeFill::Outline }
@@ -1122,8 +1125,9 @@ fn page(css: &str, body: &str, extra_css: &str) -> String {
     format!(
         "<!DOCTYPE html><html><head><meta charset=\"utf-8\">\
          <meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\
-         <style>{css}</style><style>{extra_css}</style>\
-         </head><body><div data-theme=\"dark\" data-family=\"sage\" class=\"gal\">{body}</div>\
+         <style>{css}</style><style>.gal.ui-theme{{position:static;display:block}}</style>\
+         <style>{extra_css}</style>\
+         </head><body><div data-theme=\"dark\" data-family=\"sage\" class=\"gal ui-theme\">{body}</div>\
          <script>{fit}{field}</script></body></html>"
     )
 }

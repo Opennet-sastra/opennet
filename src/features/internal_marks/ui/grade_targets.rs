@@ -15,12 +15,16 @@ pub fn GradeTargets(
     let targets = end_sem::targets(internal);
     rsx! {
         Stack { gap: Space::Sm,
-            Text { variant: TextVariant::Heading, "{title}" }
+            span { class: "ui-text", style: "font:var(--type-row)", "{title}" }
             Grid { columns: 2, min_col_em: 8.0, gap: Space::Sm,
                 for t in targets {
                     Card { key: "{t.grade}", variant: CardVariant::Tinted,
                         Stack { gap: Space::Xs,
-                            Text { variant: TextVariant::Heading, muted: !t.attainable, "{t.grade}" }
+                            span {
+                                class: if t.attainable { "ui-text" } else { "ui-text ui-text--muted" },
+                                style: "font:var(--type-row)",
+                                "{t.grade}"
+                            }
                             if !t.attainable {
                                 Text { variant: TextVariant::Caption, muted: true, "not reachable" }
                             } else if t.secured {

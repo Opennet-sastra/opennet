@@ -9,7 +9,9 @@ use crate::features::attendance::model::{
 use crate::features::attendance::overrides::logic::{absence_counts, reason_text};
 use crate::features::attendance::overrides::model::{AbsenceReason, HourKey};
 use crate::features::timetable::logic::short_date_label;
-use crate::ui::primitives::{Chip, Icon, IconName, Sheet, Stack, Text, TextVariant};
+use crate::ui::primitives::{
+    Chip, Grid, Icon, IconName, Sheet, Stack, StatTile, Text, TextVariant,
+};
 use crate::ui::theme::{Space, Tone};
 
 /// Words and colour for one listed hour.
@@ -75,16 +77,15 @@ pub fn AbsentDatesSheet(
 ) -> Element {
     let missed = course_absences(&days, &course_code);
     let (absent_hours, absent_days, od_hours) = absence_counts(&missed);
+    let counts = totals(absent_hours, absent_days, od_hours);
+    let columns = u8::try_from(counts.len()).unwrap_or(3);
     rsx! {
         style { "{CSS}" }
         Sheet { open: true, on_close, title: "Absent dates", subtitle: course_name,
             Stack { gap: Space::Lg,
-                div { class: "ab-sum",
-                    for (n, what) in totals(absent_hours, absent_days, od_hours) {
-                        div { key: "{what}", class: "ab-sum__item",
-                            span { class: "ab-sum__num", "{n}" }
-                            span { class: "ab-sum__what", "{what}" }
-                        }
+                Grid { columns, min_col_em: 5.0,
+                    for (n, what) in counts {
+                        StatTile { key: "{what}", value: n.to_string(), label: what.to_string() }
                     }
                 }
                 for day in missed {
@@ -181,22 +182,17 @@ fn Hour(
 }
 
 const CSS: &str = "\
-.ab-sum{display:flex;padding:var(--space-md) 0;border-radius:var(--radius-md);background:var(--c-surface-alt)}\
-.ab-sum__item{flex:1 1 0;min-width:0;padding:0 var(--space-xs);display:flex;flex-direction:column;align-items:center;text-align:center}\
-.ab-sum__item+.ab-sum__item{border-left:1px solid var(--c-border)}\
-.ab-sum__num{font-size:var(--fs-title);font-weight:700;line-height:1.2}\
-.ab-sum__what{font-size:var(--fs-sm);color:var(--c-text-secondary)}\
 .ab-day{display:flex;flex-direction:column;gap:var(--space-sm)}\
-.ab-day__date{margin:0;font-size:var(--fs-row);font-weight:700}\
+.ab-day__date{margin:0;font:var(--type-row);font-weight:700}\
 .ab-hours{padding:0 var(--space-md);border-radius:var(--radius-md);background:var(--c-surface-alt)}\
 .ab-hour{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-xs) var(--space-md);padding:var(--space-md) 0}\
 .ab-hour+.ab-hour{border-top:1px solid var(--c-border)}\
 .ab-hour__icon{flex:none;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center}\
-.ab-hour__text{flex:1 1 6em;min-width:0;min-height:44px;padding:0;display:flex;flex-direction:column;justify-content:center;gap:2px;border:0;background:none;color:var(--c-text);font:inherit;text-align:start}\
+.ab-hour__text{flex:1 1 6em;min-width:0;min-height:44px;padding:0;display:flex;flex-direction:column;justify-content:center;gap:var(--space-xxs);border:0;background:none;color:var(--c-text);font:inherit;text-align:start}\
 button.ab-hour__text{cursor:pointer}\
 .ab-hour__top{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 var(--space-sm)}\
-.ab-hour__name{font-size:var(--fs-row);font-weight:600}\
-.ab-hour__time,.ab-hour__sub{font-size:var(--fs-sm);color:var(--c-text-secondary);overflow-wrap:anywhere}\
+.ab-hour__name{font:var(--type-row)}\
+.ab-hour__time,.ab-hour__sub{font:var(--type-caption);color:var(--c-text-secondary);overflow-wrap:anywhere}\
 .ab-hour__add{font-weight:700;color:var(--c-emphasis)}";
 
 #[cfg(test)]

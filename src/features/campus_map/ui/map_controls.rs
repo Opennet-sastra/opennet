@@ -28,20 +28,20 @@ pub(crate) const CSS: &str = "\
 .cm-hit+.cm-hit{border-top:1px solid var(--c-border)}\
 .cm-hit__name,.cm-hit__sub{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\
 .cm-hit__name{font-weight:600}\
-.cm-hit__sub{font-size:var(--fs-sm);color:var(--c-text-secondary)}\
-.cm-none{padding:var(--space-md) var(--space-lg);font-size:var(--fs-sm);color:var(--c-text-secondary);overflow-wrap:anywhere}\
+.cm-hit__sub{font:var(--type-caption);color:var(--c-text-secondary)}\
+.cm-none{padding:var(--space-md) var(--space-lg);font:var(--type-caption);color:var(--c-text-secondary);overflow-wrap:anywhere}\
 .cm-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:var(--space-sm);pointer-events:none}\
 .cm-row>*{pointer-events:auto}\
 .cm-row__badge{margin-right:auto}\
 .cm-fab{width:48px;height:48px;border-radius:var(--radius-full);background:var(--c-surface);color:var(--c-text);display:flex;align-items:center;justify-content:center;box-shadow:var(--shadow-low)}\
 .cm-fab--on{background:var(--c-primary);color:var(--c-on-primary)}\
 .cm-place{display:flex;align-items:flex-start;gap:var(--space-sm);padding:var(--space-md) var(--space-xs) var(--space-md) var(--space-lg);border-radius:var(--radius-lg);background:var(--c-surface);box-shadow:var(--shadow-low);animation:cm-rise 260ms var(--ease-out)}\
-.cm-place__text{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;line-height:1.3}\
+.cm-place__text{flex:1;min-width:0;display:flex;flex-direction:column;gap:var(--space-xxs);line-height:1.3}\
 .cm-place__name{font-weight:700;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}\
-.cm-place__sub{font-size:var(--fs-sm);color:var(--c-text-secondary)}\
-.cm-place__far{font-size:var(--fs-sm);font-weight:600;color:var(--c-text)}\
-.cm-place__about{margin-top:var(--space-xs);font-size:var(--fs-sm);color:var(--c-text);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}\
-.cm-place .cm-icon{margin-top:-6px}\
+.cm-place__sub{font:var(--type-caption);line-height:1.3;color:var(--c-text-secondary)}\
+.cm-place__far{font:var(--type-label);color:var(--c-text)}\
+.cm-place__about{margin-top:var(--space-xs);font:var(--type-caption);line-height:1.3;color:var(--c-text);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}\
+.cm-place .cm-icon{margin-top:calc(-1 * var(--space-sm))}\
 .cm-status{padding:0 var(--space-xs)}\
 .cm-select{width:100%;height:48px;padding:0 var(--space-md);border-radius:var(--radius-md);border:1px solid var(--c-border);background:var(--c-surface);color:var(--c-text)}\
 .cm-sim-row{display:flex;gap:var(--space-sm)}\

@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use chrono::{Datelike, Timelike};
 use serde::{Deserialize, Serialize};
 
+use crate::core::reach::Reach;
 use crate::core::supabase::http;
 use crate::features::academic_calendar::service::supabase::SupabaseConfig;
 use crate::features::mess::logic::default_directory;
@@ -78,7 +79,7 @@ impl MessService {
                 ("active", "is.true"),
                 ("order", "sort_order"),
             ])
-            .send()
+            .reach()
             .await
             .map_err(|_| MessError::Offline)?;
         let text = body(response).await?;
@@ -111,7 +112,7 @@ impl MessService {
                         ("select", "revision".to_string()),
                         ("mess_id", format!("eq.{}", mess.0)),
                     ])
-                    .send()
+                    .reach()
                     .await
                     .map_err(|_| MessError::Offline)?;
                 let rows: Vec<RevisionDto> = serde_json::from_str(&body(response).await?)
@@ -126,7 +127,7 @@ impl MessService {
             .header("apikey", &self.config.anon_key)
             .bearer_auth(&self.config.anon_key)
             .json(&serde_json::json!({ "p_mess_id": mess.0 }))
-            .send()
+            .reach()
             .await
             .map_err(|_| MessError::Offline)?;
         let text = body(response).await?;

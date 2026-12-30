@@ -32,25 +32,30 @@ pub fn BalanceCard() -> Element {
     rsx! {
         Card { variant: CardVariant::Main,
             Stack { gap: Space::Md,
-                Text { variant: TextVariant::Label, "Total due" }
-                if has_dues {
-                    Text { variant: TextVariant::Title, "{logic::format_inr(totals.due)}" }
-                } else {
-                    Text { variant: TextVariant::Title, tone: Tone::Success, "No dues" }
-                }
-                Stack { axis: Axis::Horizontal, gap: Space::Sm, wrap: true,
-                    if totals.overdue.0 > 0 {
-                        Badge {
-                            label: format!("{} overdue", logic::format_inr(totals.overdue)),
-                            tone: Tone::Danger,
-                            fill: BadgeFill::Outline,
-                        }
+                Stack { gap: Space::Xs,
+                    Text { variant: TextVariant::Caption, "Total due" }
+                    if has_dues {
+                        Text { variant: TextVariant::Title, "{logic::format_inr(totals.due)}" }
+                    } else {
+                        Text { variant: TextVariant::Headline, tone: Tone::Success, "No dues" }
                     }
-                    if totals.processing.0 > 0 {
-                        Badge {
-                            label: format!("{} processing", logic::format_inr(totals.processing)),
-                            tone: Tone::Info,
-                            fill: BadgeFill::Outline,
+                }
+                // Left out when empty: an empty row would still take a gap.
+                if totals.overdue.0 > 0 || totals.processing.0 > 0 {
+                    Stack { axis: Axis::Horizontal, gap: Space::Sm, wrap: true,
+                        if totals.overdue.0 > 0 {
+                            Badge {
+                                label: format!("{} overdue", logic::format_inr(totals.overdue)),
+                                tone: Tone::Danger,
+                                fill: BadgeFill::Outline,
+                            }
+                        }
+                        if totals.processing.0 > 0 {
+                            Badge {
+                                label: format!("{} processing", logic::format_inr(totals.processing)),
+                                tone: Tone::Info,
+                                fill: BadgeFill::Outline,
+                            }
                         }
                     }
                 }

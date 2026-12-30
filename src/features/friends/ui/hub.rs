@@ -247,7 +247,7 @@ fn SupabaseFriendsScreen() -> Element {
     rsx! {
         Screen {
             header: rsx! { TopBar { title: "Friends", back: true } },
-            Stack { gap: Space::Lg,
+            Stack { gap: Space::Md,
                 if !signed_in {
                     Banner {
                         tone: Tone::Info,
@@ -388,7 +388,7 @@ fn AddedSheet(added: Added, on_close: EventHandler<()>) -> Element {
             footer: rsx! {
                 Button { label: "Done", full_width: true, onclick: move |_| on_close.call(()) }
             },
-            Stack { gap: Space::Sm,
+            Stack { gap: Space::Lg,
                 if let Some((tone, line)) = map_line {
                     Banner { tone, message: line }
                 }
@@ -450,7 +450,7 @@ fn CodeSheet(store: FriendsStore, on_close: EventHandler<()>) -> Element {
                     onclick: move |_| submit(()),
                 }
             },
-            Stack { gap: Space::Md,
+            Stack { gap: Space::Lg,
                 Text { variant: TextVariant::Caption,
                     "Your friend finds their code under Friends → My QR. A code adds you on the map only; scan their QR in person for timetables too."
                 }

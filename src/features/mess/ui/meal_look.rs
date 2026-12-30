@@ -78,13 +78,13 @@ pub fn Dishes(kind: MealKind, items: Vec<MenuItem>) -> Element {
 }
 
 pub(crate) const CSS: &str = "\
-.ml-icon{flex:none;width:44px;height:44px;border-radius:14px;display:flex;align-items:center;justify-content:center}\
-.ml-badge{flex:none;padding:4px 12px;border-radius:var(--radius-full);background:var(--c-primary-tint);color:var(--c-text);font-size:var(--fs-sm);font-weight:700;white-space:nowrap}\
+.ml-icon{flex:none;width:44px;height:44px;border-radius:var(--radius-inner);display:flex;align-items:center;justify-content:center}\
+.ml-badge{flex:none;padding:var(--space-xs) var(--space-md);border-radius:var(--radius-full);background:var(--c-primary-tint);color:var(--c-text);font:var(--type-label);font-weight:700;white-space:nowrap}\
 .ml-badge--now{background:var(--c-primary);color:var(--c-on-primary)}\
-.ml-dishes{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,8em),1fr));gap:var(--space-sm) var(--space-md);font-size:var(--fs-row);line-height:1.35}\
-.ml-dish{position:relative;min-width:0;padding-left:12px;overflow-wrap:anywhere}\
-.ml-dish::before{content:'';position:absolute;left:0;top:.2em;width:3px;height:.95em;border-radius:2px;background:var(--m)}\
-.ml-none{margin:0;font-size:var(--fs-row);color:var(--c-text-secondary)}";
+.ml-dishes{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,8em),1fr));gap:var(--space-sm) var(--space-md);font:var(--type-row);font-weight:400}\
+.ml-dish{position:relative;min-width:0;padding-left:var(--space-md);overflow-wrap:anywhere}\
+.ml-dish::before{content:'';position:absolute;left:0;top:.2em;width:3px;height:.95em;border-radius:var(--radius-full);background:var(--m)}\
+.ml-none{margin:0;font:var(--type-row);font-weight:400;color:var(--c-text-secondary)}";
 
 #[cfg(test)]
 mod tests {

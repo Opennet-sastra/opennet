@@ -29,5 +29,5 @@ pub fn CrashScreen(error: String, on_retry: EventHandler<()>) -> Element {
 }
 
 pub(crate) const CSS: &str = ".ui-crash{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;padding:var(--safe-top) var(--space-lg) var(--safe-bottom);background:var(--c-bg)}\
-.ui-crash__detail{max-width:320px;margin:0 auto;font-size:var(--fs-xs);color:var(--c-text-muted)}\
+.ui-crash__detail{max-width:320px;margin:0 auto;font:var(--type-micro);font-weight:400;line-height:1.45;color:var(--c-text-muted)}\
 .ui-crash__detail pre{white-space:pre-wrap;word-break:break-word;user-select:text}";

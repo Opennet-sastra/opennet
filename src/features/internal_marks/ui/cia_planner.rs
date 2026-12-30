@@ -38,7 +38,7 @@ pub fn CiaPlanner(course: CourseMarks, target: u8, on_target: EventHandler<u8>) 
     let mut what_if = state.what_if;
     rsx! {
         Stack { gap: Space::Sm,
-            Text { variant: TextVariant::Heading, "Next CIA planner" }
+            span { class: "ui-text", style: "font:var(--type-row)", "Next CIA planner" }
             Text { variant: TextVariant::Caption, "Internal you want" }
             Stepper {
                 value: i32::from(target),

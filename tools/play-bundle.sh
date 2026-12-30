@@ -46,7 +46,7 @@ attr() { grep -oE "$1=\"[^\"]*\"" "$tmp/manifest.xml" | head -1 | cut -d'"' -f2;
 
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 IFS=. read -r major minor patch <<<"$version"
-code=$((major * 10000 + minor * 100 + patch))
+code=$(((major * 10000 + minor * 100 + patch) * 10000 + ${OPENNET_BUILD_NUMBER:-9999}))
 want=$(sed -nE 's/^PLAY_SDK=([0-9]+).*/\1/p' tools/android-release.sh)
 [[ "$(attr package)" == "$package" ]] || die "package is $(attr package), not $package"
 [[ "$(attr android:versionCode)" == "$code" ]] || die "versionCode is $(attr android:versionCode), not $code"

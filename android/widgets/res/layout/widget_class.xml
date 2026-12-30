@@ -39,7 +39,7 @@
                     android:layout_width="wrap_content" android:layout_height="wrap_content"
                     android:textColor="@color/widget_primary" android:textSize="11sp"
                     android:maxLines="1" android:ellipsize="end"
-                    android:fontFamily="sans-serif-medium"
+                    android:fontFamily="@font/widget_urbanist_text_semibold"
                     android:paddingStart="8dp" android:paddingEnd="8dp" android:paddingTop="2dp" android:paddingBottom="2dp" />
             </RelativeLayout>
 
@@ -48,7 +48,8 @@
                 android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
                 android:textColor="@color/widget_text_muted" android:textSize="12sp"
                 android:maxLines="1" android:ellipsize="end"
-                android:text="@string/widget_class_title" />
+                android:text="@string/widget_class_title"
+                android:fontFamily="@font/widget_urbanist_display" />
 
             <ImageView
                 android:id="@+id/widget_logo"
@@ -62,7 +63,7 @@
             android:layout_width="match_parent" android:layout_height="wrap_content"
             android:textColor="@color/widget_text" android:textSize="20sp"
             android:maxLines="2" android:ellipsize="end"
-            android:textStyle="bold" android:text="@string/widget_open" />
+            android:fontFamily="@font/widget_urbanist_display" android:text="@string/widget_open" />
 
         <LinearLayout
             android:id="@+id/widget_time_row"
@@ -80,7 +81,8 @@
                 android:id="@+id/widget_time"
                 android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:textColor="@color/widget_text_muted" android:textSize="13sp"
-                android:maxLines="1" android:ellipsize="end" />
+                android:maxLines="1" android:ellipsize="end"
+                android:fontFamily="@font/widget_urbanist_text" />
 
             <LinearLayout
                 android:id="@+id/widget_side_row"
@@ -98,7 +100,8 @@
                     android:id="@+id/widget_side"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"
                     android:textColor="@color/widget_text_muted" android:textSize="13sp"
-                    android:maxLines="1" android:ellipsize="end" />
+                    android:maxLines="1" android:ellipsize="end"
+                    android:fontFamily="@font/widget_urbanist_text" />
             </LinearLayout>
         </LinearLayout>
 
@@ -118,7 +121,8 @@
                 android:id="@+id/widget_venue"
                 android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:textColor="@color/widget_text_muted" android:textSize="13sp"
-                android:maxLines="1" android:ellipsize="end" />
+                android:maxLines="1" android:ellipsize="end"
+                android:fontFamily="@font/widget_urbanist_text" />
         </LinearLayout>
 
         <TextView
@@ -126,7 +130,8 @@
             android:layout_width="match_parent" android:layout_height="wrap_content"
             android:textColor="@color/widget_text_muted" android:textSize="13sp"
             android:maxLines="2" android:ellipsize="end"
-            android:layout_marginTop="4dp" />
+            android:layout_marginTop="4dp"
+            android:fontFamily="@font/widget_urbanist_text" />
 
         <TextView
             android:layout_width="match_parent" android:layout_height="0dp"
@@ -151,7 +156,8 @@
                     android:id="@+id/widget_next_top"
                     android:layout_width="match_parent" android:layout_height="wrap_content"
                     android:textColor="@color/widget_text_muted" android:textSize="11sp"
-                    android:maxLines="1" android:ellipsize="end" />
+                    android:maxLines="1" android:ellipsize="end"
+                    android:fontFamily="@font/widget_urbanist_text" />
 
                 <LinearLayout
                     android:layout_width="match_parent" android:layout_height="wrap_content"
@@ -162,21 +168,23 @@
                         android:layout_width="wrap_content" android:layout_height="wrap_content"
                         android:textColor="@color/widget_text_muted" android:textSize="11sp"
                         android:maxLines="1" android:ellipsize="end"
-                        android:layout_marginEnd="8dp" android:text="@string/widget_next" />
+                        android:layout_marginEnd="8dp" android:text="@string/widget_next"
+                        android:fontFamily="@font/widget_urbanist_text" />
 
                     <TextView
                         android:id="@+id/widget_next"
                         android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
                         android:textColor="@color/widget_text" android:textSize="13sp"
                         android:maxLines="1" android:ellipsize="end"
-                        android:fontFamily="sans-serif-medium" />
+                        android:fontFamily="@font/widget_urbanist_display" />
 
                     <TextView
                         android:id="@+id/widget_next_at"
                         android:layout_width="wrap_content" android:layout_height="wrap_content"
                         android:textColor="@color/widget_text_muted" android:textSize="12sp"
                         android:maxLines="1" android:ellipsize="end"
-                        android:layout_marginStart="8dp" />
+                        android:layout_marginStart="8dp"
+                        android:fontFamily="@font/widget_urbanist_text" />
                 </LinearLayout>
             </LinearLayout>
         </FrameLayout>
@@ -185,6 +193,7 @@
             android:id="@+id/widget_line"
             android:layout_width="match_parent" android:layout_height="wrap_content"
             android:textColor="@color/widget_text_muted" android:textSize="12sp"
-            android:maxLines="1" android:ellipsize="end" />
+            android:maxLines="1" android:ellipsize="end"
+            android:fontFamily="@font/widget_urbanist_text" />
     </LinearLayout>
 </FrameLayout>

@@ -40,6 +40,10 @@ pub(super) fn caption(row: &CalcRow) -> Option<String> {
     (!parts.is_empty()).then(|| parts.join(" · "))
 }
 
+/// The grade chips as equal columns: all seven on one line, wrapping only when
+/// a column would be narrower than 2.2em (very narrow phone or large text).
+pub(super) const CSS: &str = ".cg-grades{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(2.2em,calc((100% - 6 * var(--space-xs)) / 7))),1fr));gap:var(--space-sm) var(--space-xs);font:var(--type-label)}.cg-grades>.ui-chip{width:100%;min-width:0;padding:0;justify-content:center}";
+
 #[component]
 pub fn CalculatorRow(
     row: CalcRow,
@@ -72,7 +76,11 @@ pub fn CalculatorRow(
                                 },
                             }
                         } else {
-                            Text { variant: TextVariant::Body, muted: dim, "{title}" }
+                            span {
+                                class: if dim { "ui-text ui-text--muted" } else { "ui-text" },
+                                style: "font:var(--type-row)",
+                                "{title}"
+                            }
                         }
                         if let Some(h) = hint {
                             Text { variant: TextVariant::Caption, "{h}" }
@@ -122,7 +130,7 @@ pub fn CalculatorRow(
                     Badge { label: if c == 1 { "1 credit".to_owned() } else { format!("{c} credits") }, tone: Tone::Neutral, fill: BadgeFill::Soft }
                 }
             }
-            Stack { axis: Axis::Horizontal, gap: Space::Sm, wrap: true,
+            div { class: "cg-grades",
                 for g in PICKABLE {
                     {
                         let selected = row.grade.as_ref() == Some(&g);

@@ -94,7 +94,7 @@ pub fn AccountSheet(open: bool, on_close: EventHandler<()>) -> Element {
 
     rsx! {
         Sheet { open, on_close, title: if count > 1 { format!("Accounts ({count})") } else { "Accounts".to_string() },
-            Stack { gap: Space::Md,
+            Stack { gap: Space::Lg,
                 Card { padded: false,
                     div { style: "max-height:min(46vh, 340px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch",
                         {rows}

@@ -296,7 +296,7 @@ pub fn CloudFriendsScreen() -> Element {
     rsx! {
         Screen {
             header: rsx! { TopBar { title: "Friends", back: true } },
-            Stack { gap: Space::Lg,
+            Stack { gap: Space::Md,
                 if let Some(e) = store.remote_error.read().clone() {
                     Banner {
                         tone: Tone::Warning,
@@ -472,7 +472,7 @@ fn StudentQrSheet(reg: String, on_close: EventHandler<()>) -> Element {
             footer: rsx! {
                 Button { label: "Done", full_width: true, onclick: move |_| on_close.call(()) }
             },
-            Stack { gap: Space::Md,
+            Stack { gap: Space::Lg,
                 if let Some(svg) = svg {
                     div {
                         class: "ui-qr",
@@ -481,7 +481,7 @@ fn StudentQrSheet(reg: String, on_close: EventHandler<()>) -> Element {
                     }
                 }
                 Text { variant: TextVariant::Heading, "{reg}" }
-                Text { variant: TextVariant::Body,
+                Text { variant: TextVariant::Caption,
                     "Your friend opens Friends → Scan QR in opennet, or types your reg no. Accept their request and you'll see each other on the map."
                 }
                 Text { variant: TextVariant::Caption, muted: true,

@@ -11,8 +11,10 @@ be dual licensed as above, without any additional terms or conditions.
 
 Third-party files keep their own licenses:
 - assets/fonts/Urbanist.ttf: SIL Open Font License (assets/fonts/OFL.txt)
-- assets/fonts/<face>/: Inter, IBM Plex Mono, Barlow Condensed, DM Sans, Manrope, Geist,
-  Space Grotesk and Instrument Serif, SIL Open Font License (OFL.txt in each folder)
+- assets/fonts/<face>/: Inter, Barlow Condensed, DM Sans, Manrope, Geist, Space Grotesk
+  and Instrument Serif, SIL Open Font License (OFL.txt in each folder)
+- android/widgets/res/font/: copies of the fonts above, changed (subset, fixed weights,
+  rescaled) by tools/widget-fonts.py, SIL Open Font License (the OFL.txt of each face)
 - assets/map/vendor/: MapLibre GL JS, BSD-3-Clause (assets/map/vendor/LICENSE.txt);
   three.js, MIT (assets/map/vendor/THREE-LICENSE.txt);
   Noto Sans glyphs, SIL Open Font License (assets/map/vendor/fonts/OFL.txt)

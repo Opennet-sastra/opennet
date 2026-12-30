@@ -5,7 +5,7 @@ use std::fmt::Write as _;
 use super::metrics::metric_vars;
 use super::palette::{self, Palette, Scheme, ThemeEntry, DEFAULT_DARK};
 use super::pictures;
-use super::tokens::{Elevation, FontSize, Radius, Space};
+use super::tokens::{Elevation, FontSize, Radius, Space, TypeRole};
 
 /// Tint alpha for tinted backgrounds (Badge, Banner, active tab pill).
 pub(super) const TINT_DARK: f32 = 0.15;
@@ -80,6 +80,27 @@ pub fn token_vars() -> String {
         let _ = write!(out, "--fs-{}:{}px;", f.key(), f.px());
     }
     out.push_str(&metric_vars());
+    out
+}
+
+/// `--type-*` declarations, one `font` shorthand per role. They resolve `--ff-*`
+/// and `--fs-*` (some faces step the headings up) where they are declared, so they belong on the element that carries the
+/// theme's faces (never `:root`).
+pub(super) fn type_vars() -> String {
+    let mut out = String::new();
+    for role in TypeRole::ALL {
+        let (weight, face) = match role.text_weight() {
+            Some(weight) => (weight.css().to_string(), "text"),
+            None => ("var(--fw-display)".to_owned(), "display"),
+        };
+        let _ = write!(
+            out,
+            "--type-{}:{weight} var(--fs-{})/{} var(--ff-{face});",
+            role.key(),
+            role.size().key(),
+            role.line_height()
+        );
+    }
     out
 }
 
@@ -192,7 +213,9 @@ mod tests {
     fn root_carries_tokens_and_carbon_coral_dark() {
         let css = theme_css();
         let root = rule(&css, ":root{");
+        assert!(root.contains("--space-xxs:2px"));
         assert!(root.contains("--space-lg:16px"));
+        assert!(root.contains("--radius-inner:12px"));
         assert!(root.contains("--m-tab-bar-h:60px"));
         assert_eq!(var(root, "bg"), "#000000");
         assert_eq!(var(root, "primary"), "#E95D57");
@@ -212,6 +235,8 @@ mod tests {
             assert_eq!(var(body, "bg"), p.bg, "{id}");
             assert_eq!(var(body, "emphasis"), p.emphasis, "{id}");
             assert!(body.contains(entry.font.vars()), "{id} font");
+            assert!(body.contains("--ff-display:"), "{id} display face");
+            assert!(body.contains("--ff-text:"), "{id} text face");
             assert!(css.contains(&format!(
                 "[data-{}=\"{id}\"][data-theme=\"auto\"]",
                 match entry.scheme {
@@ -227,6 +252,57 @@ mod tests {
             );
             assert_eq!(var(body, "primary"), entry.palette().primary);
             assert!(body.contains(entry.font.vars()));
+            assert!(body.contains("--ff-display:") && body.contains("--ff-text:"));
+        }
+    }
+
+    #[test]
+    fn type_roles_are_declared_on_the_theme_scope_only() {
+        let mut css = theme_css();
+        fonts::append_css(&mut css);
+        let scope = rule(&css, ".ui-theme,.ui-theme-preview{");
+        for role in TypeRole::ALL {
+            let name = format!("--type-{}:", role.key());
+            assert!(scope.contains(&name), "{name}");
+            // Declared once: nowhere else can they freeze another theme's face.
+            assert_eq!(css.matches(&name).count(), 1, "{name}");
+        }
+        assert!(!rule(&css, ":root{").contains("--type-"));
+        assert!(
+            scope.contains("--type-heading:var(--fw-display) var(--fs-lg)/1.25 var(--ff-display);")
+        );
+        assert!(scope.contains("--type-label:600 var(--fs-sm)/1.3 var(--ff-text);"));
+        assert!(scope.contains("font:var(--type-body);"));
+        assert!(scope.contains("font-synthesis:none"));
+    }
+
+    /// Narrow and serif display faces look smaller at the same size, so their
+    /// headings are a step up, from the theme or from a typeface override alike.
+    #[test]
+    fn heading_sizes_follow_the_display_face() {
+        let mut css = theme_css();
+        fonts::append_css(&mut css);
+        let (plain, barlow, serif) = (
+            "--fs-lg:18px;--fs-title:22px;--fs-figure:28px;",
+            "--fs-lg:20px;--fs-title:24px;--fs-figure:30px;",
+            "--fs-lg:21px;--fs-title:26px;--fs-figure:32px;",
+        );
+        for (id, sizes) in [
+            ("carbon-coral-dark", plain),
+            ("midas-dark", barlow),
+            ("rose-pine-dark", serif),
+        ] {
+            assert!(rule(&css, &format!("[data-dark=\"{id}\"]")).contains(sizes));
+            assert!(rule(&css, &format!("[data-pv=\"{id}\"]")).contains(sizes));
+        }
+        for font in Font::ALL.into_iter().filter(|f| *f != Font::Auto) {
+            let sizes = match font {
+                Font::BarlowDm => barlow,
+                Font::Serif => serif,
+                _ => plain,
+            };
+            let body = rule(&css, &format!(".ui-theme[data-font='{}']", font.attr()));
+            assert!(body.contains(sizes), "{}", font.attr());
         }
     }
 
@@ -337,7 +413,7 @@ mod tests {
         // The provider sets data-font only for an override, so a theme rule
         // alone must already carry its own typeface.
         assert!(
-            rule(&css, "[data-dark=\"midas-dark\"]").contains("--theme-heading:'Barlow Condensed'")
+            rule(&css, "[data-dark=\"midas-dark\"]").contains("--ff-display:'Barlow Condensed'")
         );
     }
 

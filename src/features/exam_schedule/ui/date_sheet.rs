@@ -113,6 +113,7 @@ fn DateForm(exam: Exam) -> Element {
             open: true,
             on_close: close,
             title: "Set exam date",
+            subtitle: exam.course_name.clone(),
             unsaved: date() != had_date || session() != had_session,
             footer: rsx! {
                 Stack { gap: Space::Sm,
@@ -127,15 +128,14 @@ fn DateForm(exam: Exam) -> Element {
                     }
                 }
             },
-            Stack { gap: Space::Md,
+            Stack { gap: Space::Lg,
                 Stack { gap: Space::Xs,
-                    Text { variant: TextVariant::Heading, "{exam.course_name}" }
-                    Text { variant: TextVariant::Caption, muted: true,
+                    Text { variant: TextVariant::Caption,
                         "{exam.key.course_code} \u{b7} {logic::kind_label(exam.key.kind)}"
                     }
-                }
-                Text { muted: true,
-                    "The portal doesn't list this exam's date; it comes by circular. Set it here to see it in your schedule and get a reminder the evening before."
+                    Text { variant: TextVariant::Caption,
+                        "The portal doesn't list this exam's date; it comes by circular. Set it here to see it in your schedule and get a reminder the evening before."
+                    }
                 }
                 TextField {
                     label: "Exam date",
@@ -147,8 +147,8 @@ fn DateForm(exam: Exam) -> Element {
                         error.set(None);
                     },
                 }
-                Stack { gap: Space::Xs,
-                    Text { variant: TextVariant::Caption, muted: true, "Session" }
+                Stack { gap: Space::Sm,
+                    Text { variant: TextVariant::Label, "Session" }
                     ChipRow {
                         options: sessions,
                         selected: vec![session().to_string()],

@@ -16,8 +16,9 @@ pub struct KeyValue {
     pub copyable: bool,
 }
 
-/// Card (`padded: false`) of compact rows: label muted on the left, value
-/// right-aligned, wrapping under the label when too long.
+/// Card (`padded: false`) of compact rows: label muted on the left, value on
+/// the right. A value that does not fit beside its label starts on the left
+/// under it: the growing label is what pushes a short one to the right.
 /// - `items`, `title` (optional SectionHeader above), `dense` (ROW_H_COMPACT).
 #[component]
 pub fn KeyValueList(
@@ -65,4 +66,4 @@ fn copy_text(text: &str) {
     }
 }
 
-pub(crate) const CSS: &str = ".ui-kv-wrap{display:flex;flex-direction:column;gap:var(--space-sm);min-width:0}.ui-kv{position:relative;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:var(--space-xs) var(--space-lg);min-height:var(--m-row-h);padding:var(--space-md) var(--space-lg)}.ui-kv--dense{min-height:var(--m-row-h-compact);padding:var(--space-sm) var(--space-lg)}.ui-kv+.ui-kv::before{content:'';position:absolute;top:0;right:0;left:var(--space-lg);border-top:1px solid var(--c-border)}.ui-kv__label{font-size:var(--fs-sm);color:var(--c-text-muted)}.ui-kv__value{margin-left:auto;min-width:0;font-size:var(--fs-md);font-weight:600;text-align:right;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}";
+pub(crate) const CSS: &str = ".ui-kv-wrap{display:flex;flex-direction:column;gap:var(--space-sm);min-width:0}.ui-kv{position:relative;display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--space-xs) var(--space-lg);min-height:var(--m-row-h);padding:var(--space-md) var(--space-lg)}.ui-kv--dense{min-height:var(--m-row-h-compact);padding:var(--space-sm) var(--space-lg)}.ui-kv+.ui-kv::before{content:'';position:absolute;top:0;right:0;left:var(--space-lg);border-top:1px solid var(--c-border)}.ui-kv__label{flex:1 1 auto;font:var(--type-caption);color:var(--c-text-muted)}.ui-kv__value{flex:0 1 auto;min-width:0;font:var(--type-body);font-weight:600;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}";

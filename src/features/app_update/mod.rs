@@ -38,6 +38,9 @@ pub const LATEST_APK_URL: &str =
 pub const PLAY_URL: &str =
     "https://play.google.com/store/apps/details?id=io.github.opennet_sastra.opennet";
 
+/// The app's Microsoft Store page (docs/microsoft-store.md).
+const MICROSOFT_STORE_URL: &str = "https://apps.microsoft.com/detail/9MV67H69PP6L";
+
 /// Where this build sends friends for the Android app.
 pub const SHARE_URL: &str = if crate::core::channel::PLAY {
     PLAY_URL
@@ -180,6 +183,32 @@ fn row_value(checking: bool, update: Option<&str>, current: &str) -> String {
         (true, _) => "Checking…".to_string(),
         (false, Some(v)) => format!("Update to v{v}"),
         (false, None) => format!("v{current}"),
+    }
+}
+
+/// The same row in a store build. Only the store may update the app, so it
+/// opens the store's page, which offers the update if there is one.
+#[component]
+pub fn StoreUpdatesRow() -> Element {
+    let toast = use_toast();
+    let (store, url) = if crate::core::channel::PLAY {
+        ("Google Play", PLAY_URL)
+    } else {
+        ("Microsoft Store", MICROSOFT_STORE_URL)
+    };
+    let suffix = crate::core::channel::version_suffix();
+    rsx! {
+        ListRow {
+            title: "Check for updates",
+            subtitle: format!("Opens {store}"),
+            leading: IconName::Refresh,
+            value: format!("v{CURRENT}{suffix}"),
+            onclick: move |_| {
+                if !open(url) {
+                    toast.show(format!("Couldn't open {store}"), Tone::Danger);
+                }
+            },
+        }
     }
 }
 

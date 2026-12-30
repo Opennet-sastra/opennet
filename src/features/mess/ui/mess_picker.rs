@@ -56,7 +56,7 @@ pub(crate) fn PickerView(
     on_pick: EventHandler<Option<MessId>>,
 ) -> Element {
     rsx! {
-        Stack { gap: Space::Md,
+        Stack { gap: Space::Lg,
             Text { variant: TextVariant::Caption, "Home, the menu and the widget follow this mess." }
             if directory.is_empty() {
                 Text { variant: TextVariant::Body, "The list of messes hasn't been downloaded yet. Connect to the internet and pull down on Home." }

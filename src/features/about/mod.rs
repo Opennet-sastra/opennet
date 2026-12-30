@@ -6,6 +6,7 @@
 
 use dioxus::prelude::*;
 
+use crate::core::reach::Reach;
 use crate::core::supabase::{http, SupabaseConfig};
 use crate::features::app_update::RELEASE_MONTHS;
 use crate::ui::layout::{Screen, TopBar};
@@ -107,7 +108,7 @@ async fn fetch_user_count() -> Result<u64, String> {
         .header("apikey", &cfg.anon_key)
         .bearer_auth(&cfg.anon_key)
         .json(&serde_json::json!({}))
-        .send()
+        .reach()
         .await
         .map_err(|e| e.to_string())?;
     let status = response.status();

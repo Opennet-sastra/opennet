@@ -84,7 +84,7 @@ pub fn BunkCard(
             rsx! {
                 Stack { axis: Axis::Horizontal, gap: Space::Md, align: Align::Center,
                     span {
-                        style: "font-size:var(--fs-figure);font-weight:700;line-height:1;color:{tone.text_var()};font-variant-numeric:tabular-nums",
+                        style: "font:var(--type-figure);line-height:1;color:{tone.text_var()};font-variant-numeric:tabular-nums",
                         "{figure}"
                     }
                     Text { variant: TextVariant::Body, "{caption}" }

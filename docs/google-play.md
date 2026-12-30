@@ -13,9 +13,20 @@ version bump → public master → GitHub Release → Google Play workflow
                                                   1. checks the setup
                                                   2. builds, signs and checks the bundle (.aab)
                                                   3. starts it on an Android 16 emulator
-                                                  4. uploads it to the internal testing track
+                                                  4. uploads it to closed testing (alpha)
 you, when it looks good → "promote" to production at 10% → "rollout" to 50%, then 100%
 ```
+
+**Who may do what.** The workflow refuses everything else:
+
+| Repository | Builds | Can change on Play |
+|---|---|---|
+| `Opennet-sastra/opennet` | The app itself | Closed testing, open testing, production |
+| `Indrajitvp/opennet-dev` | Dev builds, with developer tools | Internal testing only |
+
+A dev build has a version code just below the release of the same version, so
+testers get the release when it comes and the two never clash. Google holds
+the dev repository to testing tracks too: it has its own service account.
 
 | File | Does |
 |---|---|
@@ -26,9 +37,12 @@ you, when it looks good → "promote" to production at 10% → "rollout" to 50%,
 | `tools/play-publish.py` | Uploads, promotes, rolls out, halts |
 | `packaging/play/whatsnew/en-GB.txt` | "What's new" in the listing, at most 500 characters |
 
-The Play build differs from the APK (`core::channel::PLAY`): no update check
-(Play updates the app), no Support opennet (Google's payment rules), and Share
-links to the Play page.
+The Play build differs from the APK (`core::channel::PLAY`): "Check for
+updates" opens the Play page, Share links to it, and Support opennet says in
+words that support is on the website. Never add a price, button or link there:
+Google's [payment rules](https://support.google.com/googleplay/android-developer/answer/10281818)
+don't let an app lead people to another way to pay, and supporters get
+something digital for it.
 
 Until it is connected, nothing changes: releases skip the Google Play job.
 
@@ -94,7 +108,7 @@ Google's API can't start an app; the first bundle goes in through the website.
 
 1. Public repo → **Actions → Google Play → Run workflow** → action `build`.
 2. Download `google-play` from the run and unzip it.
-3. Play Console → **Testing → Internal testing → Create new release** → upload
+3. Play Console → **Testing → Closed testing → Create new release** → upload
    `opennet.aab`, add yourself as a tester, roll out.
 
 ### 6. Let GitHub publish
@@ -110,6 +124,7 @@ DEV=Indrajitvp/opennet-dev
 gcloud config set project $PROJECT
 gcloud services enable androidpublisher.googleapis.com iamcredentials.googleapis.com sts.googleapis.com
 gcloud iam service-accounts create play-publisher --display-name "GitHub: Google Play"
+gcloud iam service-accounts create play-testing --display-name "GitHub dev: internal testing"
 
 # Only the public repository's google-play environment and the dev repository's main.
 gcloud iam workload-identity-pools create github --location global
@@ -119,13 +134,16 @@ gcloud iam workload-identity-pools providers create-oidc github --location globa
   --attribute-condition "(assertion.repository == '$PUBLIC' && assertion.environment == 'google-play') || (assertion.repository == '$DEV' && assertion.ref == 'refs/heads/main')"
 
 POOL=projects/$(gcloud projects describe $PROJECT --format 'value(projectNumber)')/locations/global/workloadIdentityPools/github
-for REPO in $PUBLIC $DEV; do
-  gcloud iam service-accounts add-iam-policy-binding play-publisher@$PROJECT.iam.gserviceaccount.com \
-    --role roles/iam.workloadIdentityUser --member "principalSet://iam.googleapis.com/$POOL/attribute.repository/$REPO"
-done
+allow() { # <service account> <repository>
+  gcloud iam service-accounts add-iam-policy-binding $1@$PROJECT.iam.gserviceaccount.com \
+    --role roles/iam.workloadIdentityUser --member "principalSet://iam.googleapis.com/$POOL/attribute.repository/$2"
+}
+allow play-publisher $PUBLIC
+allow play-testing $DEV
 
 echo "PLAY_WORKLOAD_IDENTITY_PROVIDER = $POOL/providers/github"
-echo "PLAY_SERVICE_ACCOUNT            = play-publisher@$PROJECT.iam.gserviceaccount.com"
+echo "PLAY_SERVICE_ACCOUNT (public)   = play-publisher@$PROJECT.iam.gserviceaccount.com"
+echo "PLAY_SERVICE_ACCOUNT (dev)      = play-testing@$PROJECT.iam.gserviceaccount.com"
 ```
 
 Then:
@@ -133,12 +151,14 @@ Then:
 1. **Play Console → Users and permissions → Invite new users**: the
    `play-publisher@…` address. Under App permissions add opennet with **View
    app information**, **Release to production…** and **Release apps to testing
-   tracks**. Nothing else.
+   tracks**. Nothing else. Then invite `play-testing@…` the same way, with only
+   **View app information** and **Release apps to testing tracks**.
 2. **GitHub → Settings → Environments → New environment** `google-play`.
    Under Deployment branches and tags allow `master` and `v*`. Add yourself as
    a required reviewer if every change to Play should wait for a click.
 3. **GitHub → Settings → Secrets and variables → Actions → Variables**: add the
-   two values the script printed.
+   two values the script printed for the public repository. The dev repository
+   gets its own two.
 
 ### 7. Test the connection
 
@@ -151,19 +171,17 @@ changes nothing. An error says what to fix.
 gh variable set PLAY_PUBLISH -R Opennet-sastra/opennet --body true
 ```
 
-From now on every GitHub Release also goes to internal testing.
+From now on every GitHub Release also goes to closed testing.
 
-**Closed testing from the dev repository.** Set the same two values and
+**Internal testing from the dev repository.** Set its two values and
 `PLAY_PUBLISH` = `true` there. Then each new `version` in `Cargo.toml` on `main`
-is built, tested on the emulator and uploaded to closed testing, before the
-public release. Use it instead of the public repository's `PLAY_PUBLISH`, not
-with it: Play takes each version only once. Production can only be changed
-from the public repository.
+is built as a dev build, tested on the emulator and uploaded to internal
+testing. For another build of the same version: Run workflow → `publish`.
 
 | Variable | Default | Meaning |
 |---|---|---|
 | `PLAY_PUBLISH` | off | `true`: publish after each GitHub Release |
-| `PLAY_TRACK` | `internal` | Track it goes to: `internal`, `alpha` (closed testing), `beta` (open testing), `production` |
+| `PLAY_TRACK` | `alpha` | Track it goes to (public repository only): `alpha` (closed testing), `beta` (open testing), `production` |
 | `PLAY_STATUS` | `completed` | `draft`: upload only, you start it in the Console. Google asks for this while the app has never been published |
 
 ---
@@ -225,13 +243,13 @@ like an organisation's own.
 
 ## Releasing
 
-A normal release (docs/releasing.md) reaches internal testing by itself. Edit
+A normal release (docs/releasing.md) reaches closed testing by itself. Edit
 `packaging/play/whatsnew/en-GB.txt` in the same change if you want better
 release notes. The rest is Actions → Google Play → Run workflow, on `master`:
 
 | To do | Action | Fields |
 |---|---|---|
-| Give testers' version to 10% of everyone | `promote` | from `internal`, track `production`, fraction `0.1` |
+| Give testers' version to 10% of everyone | `promote` | from `alpha`, track `production`, fraction `0.1` |
 | Give it to more people | `rollout` | track `production`, fraction `0.5`, then `1` |
 | Stop a bad version | `halt` | track `production` |
 | See what is where | `check` | |

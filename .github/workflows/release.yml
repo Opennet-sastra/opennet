@@ -94,6 +94,7 @@ jobs:
         env:
           INPUT_PLATFORMS: ${{ inputs.platforms }}
           INPUT_PROFILE: ${{ inputs.profile }}
+          DEV_RELEASES_REPO: ${{ vars.DEV_RELEASES_REPO }}
         run: |
           set -euo pipefail
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
@@ -121,6 +122,9 @@ jobs:
             echo "$p=$on" >> "$GITHUB_OUTPUT"
           done
           [ "$platforms" = all ] || publish=false
+          # Releases come from the official repo only. A dev repo publishes dev
+          # builds, and only if it has a place for them.
+          [ "$GITHUB_REPOSITORY" = Opennet-sastra/opennet ] || [ -n "$DEV_RELEASES_REPO" ] || publish=false
 
           # Fast profile: Run workflow in a fork only (never pushes, tags or the official repo).
           fast=false
@@ -479,6 +483,19 @@ jobs:
     uses: ./.github/workflows/play.yml
     with:
       action: publish
-      track: ${{ vars.PLAY_TRACK || 'internal' }}
+      track: ${{ vars.PLAY_TRACK || 'alpha' }}
       status: ${{ vars.PLAY_STATUS || 'completed' }}
+    secrets: inherit
+
+  # The same version in the Microsoft Store (docs/microsoft-store.md). Off
+  # until the repository variable STORE_PUBLISH is "true".
+  store:
+    name: Microsoft Store
+    needs: [plan, publish]
+    if: github.repository == 'Opennet-sastra/opennet' && vars.STORE_PUBLISH == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/store.yml
+    with:
+      action: publish
     secrets: inherit

@@ -32,4 +32,4 @@ pub fn Fab(
     }
 }
 
-pub(crate) const CSS: &str = ".ui-fab{position:fixed;right:var(--space-lg);bottom:calc(var(--m-tab-bar-h) + var(--safe-bottom) + var(--space-lg));z-index:20;display:inline-flex;align-items:center;justify-content:center;gap:var(--space-sm);min-width:var(--m-fab-size);height:var(--m-fab-size);border-radius:var(--radius-full);background:var(--c-primary);color:var(--c-on-primary);box-shadow:0 8px 28px rgba(16,20,40,.18)}.ui-fab--ext{padding:0 var(--space-xl);font-size:var(--fs-md);font-weight:600}";
+pub(crate) const CSS: &str = ".ui-fab{position:fixed;right:var(--space-lg);bottom:calc(var(--m-tab-bar-h) + var(--safe-bottom) + var(--space-lg));z-index:20;display:inline-flex;align-items:center;justify-content:center;gap:var(--space-sm);min-width:var(--m-fab-size);height:var(--m-fab-size);border-radius:var(--radius-full);background:var(--c-primary);color:var(--c-on-primary);box-shadow:0 8px 28px rgba(16,20,40,.18)}.ui-fab--ext{padding:0 var(--space-xl);font:var(--type-body);font-weight:600}";

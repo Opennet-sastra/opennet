@@ -37,52 +37,59 @@ pub fn WhatIfSection(
         });
 
     rsx! {
-        Stack { gap: Space::Sm,
-            Text { variant: TextVariant::Heading, "What if" }
-            for i in 0..missing {
-                {
-                    let base = inputs.clone();
-                    rsx! {
-                        PaperMark {
-                            key: "{i}",
-                            cia: written + i + 1,
-                            value: inputs.missing_papers.get(i).copied().unwrap_or(0),
-                            onchange: move |mark: u8| {
-                                let mut next = base.clone();
-                                next.missing_papers.resize(missing, 0);
-                                next.missing_papers[i] = mark;
-                                on_change.call(next);
-                            },
+        Stack { gap: Space::Xl,
+            Stack { gap: Space::Sm,
+                span { class: "ui-text", style: "font:var(--type-row)", "What if" }
+                // Each question keeps its own controls closer than the next one.
+                Stack { gap: Space::Lg,
+                    for i in 0..missing {
+                        {
+                            let base = inputs.clone();
+                            rsx! {
+                                PaperMark {
+                                    key: "{i}",
+                                    cia: written + i + 1,
+                                    value: inputs.missing_papers.get(i).copied().unwrap_or(0),
+                                    onchange: move |mark: u8| {
+                                        let mut next = base.clone();
+                                        next.missing_papers.resize(missing, 0);
+                                        next.missing_papers[i] = mark;
+                                        on_change.call(next);
+                                    },
+                                }
+                            }
                         }
                     }
-                }
-            }
-            if ask_assignment {
-                {
-                    let base = inputs.clone();
-                    rsx! {
-                        Text { variant: TextVariant::Caption, "Assignment mark (out of {a_max:.0})" }
-                        Stepper {
-                            value: inputs.assignment.unwrap_or(0.0).round() as i32,
-                            min: 0,
-                            max: a_max as i32,
-                            label: "Assumed assignment mark",
-                            onchange: move |v: i32| {
-                                let mut next = base.clone();
-                                next.assignment = Some(v as f32);
-                                on_change.call(next);
-                            },
+                    if ask_assignment {
+                        {
+                            let base = inputs.clone();
+                            rsx! {
+                                Stack { gap: Space::Sm,
+                                    Text { variant: TextVariant::Caption, "Assignment mark (out of {a_max:.0})" }
+                                    Stepper {
+                                        value: inputs.assignment.unwrap_or(0.0).round() as i32,
+                                        min: 0,
+                                        max: a_max as i32,
+                                        label: "Assumed assignment mark",
+                                        onchange: move |v: i32| {
+                                            let mut next = base.clone();
+                                            next.assignment = Some(v as f32);
+                                            on_change.call(next);
+                                        },
+                                    }
+                                }
+                            }
                         }
                     }
+                    if entered {
+                        Stack { axis: Axis::Horizontal, align: Align::Between,
+                            Text { variant: TextVariant::Body, "Predicted internal" }
+                            span { class: "ui-text", style: "font:var(--type-body);font-weight:600", "{rounded(predicted)} / {format_mark(predicted.max)}" }
+                        }
+                    } else {
+                        Text { variant: TextVariant::Caption, muted: true, "Pick a mark to see the internal it gives." }
+                    }
                 }
-            }
-            if entered {
-                Stack { axis: Axis::Horizontal, align: Align::Between,
-                    Text { variant: TextVariant::Body, "Predicted internal" }
-                    Text { variant: TextVariant::Heading, "{rounded(predicted)} / {format_mark(predicted.max)}" }
-                }
-            } else {
-                Text { variant: TextVariant::Caption, muted: true, "Pick a mark to see the internal it gives." }
             }
             if entered && predicted.max == 50.0 {
                 GradeTargets { internal: predicted.scored, title: "Grade targets with this mark" }

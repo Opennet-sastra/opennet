@@ -22,6 +22,10 @@ pub mod theme;
 
 #[cfg(test)]
 mod gallery;
+#[cfg(test)]
+mod space_guard_tests;
+#[cfg(test)]
+mod type_guard_tests;
 
 // Convenience re-exports so features can `use crate::ui::*;`.
 

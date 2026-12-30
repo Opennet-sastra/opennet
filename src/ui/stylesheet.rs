@@ -31,7 +31,7 @@ use super::theme::{css::theme_css, effects, fonts, pictures};
 pub(crate) const BASE_CSS: &str = "*,*::before,*::after{box-sizing:border-box}\
 :root{--ease-out:cubic-bezier(.05,.7,.1,1);--ease-std:cubic-bezier(.2,0,0,1);--ease-in:cubic-bezier(.3,0,.8,.15);--safe-top:env(safe-area-inset-top,0px);--safe-right:env(safe-area-inset-right,0px);--safe-bottom:env(safe-area-inset-bottom,0px);--safe-left:env(safe-area-inset-left,0px)}\
 html,body{margin:0;padding:0;height:100%;overflow:hidden;overscroll-behavior:none;background:var(--c-bg)}\
-body{font-family:'Urbanist',system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',sans-serif;font-size:var(--fs-md);line-height:1.45;color:var(--c-text);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;-webkit-text-size-adjust:100%;text-size-adjust:100%;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;touch-action:manipulation;user-select:none;-webkit-user-select:none;font-variant-numeric:tabular-nums;overflow-wrap:break-word}\
+body{font-family:var(--ff-text,system-ui,sans-serif);font-size:var(--fs-md);line-height:1.45;color:var(--c-text);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;-webkit-text-size-adjust:100%;text-size-adjust:100%;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;touch-action:manipulation;user-select:none;-webkit-user-select:none;font-variant-numeric:tabular-nums;overflow-wrap:break-word}\
 #main{height:100%}\
 .ui-theme{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--c-bg);color:var(--c-text);transition:background-color 200ms ease,color 200ms ease}\
 h1,h2,h3,h4,p{margin:0}\
@@ -127,14 +127,18 @@ pub fn full_stylesheet() -> String {
 }
 
 /// Shrinks the text of every `.ui-fit` element (one line, `white-space:nowrap`)
-/// until it fits its box, by setting `--fit` (a font-size multiplier, 0.5–1).
+/// until it fits its box, by setting `--fit` (a font-size multiplier, 0.4–1).
 /// Re-runs on DOM changes, window and box resizes (ResizeObserver on each
 /// element's parent: a grid gaining a column), and font loads. CSS alone can't do this:
 /// Android's font-size setting (WebView textZoom) scales text but not boxes,
 /// so only a measurement knows whether a number like ₹12,34,567 fits.
+/// `scrollWidth` is whole pixels, so when it equals the box the exact widths
+/// decide: an overflow of a tenth of a pixel already draws the ellipsis.
 pub(crate) const FIT_JS: &str = "(function(){if(window.__uiFit)return;window.__uiFit=1;\
 var fit=function(el){el.style.removeProperty('--fit');var w=el.clientWidth;if(!w)return;var s=el.scrollWidth;\
-if(s>w+1){el.style.setProperty('--fit',Math.max(0.5,w/s*0.97).toFixed(3));}};\
+if(s===w){var r=document.createRange(),c=getComputedStyle(el),b=el.getBoundingClientRect().width;r.selectNodeContents(el);\
+var n=r.getBoundingClientRect().width+parseFloat(c.paddingLeft)+parseFloat(c.paddingRight);if(n>b+0.02){s=n;w=b;}}\
+if(s>w){el.style.setProperty('--fit',Math.max(0.4,w/s*0.97).toFixed(3));}};\
 var q=0,seen=new WeakSet(),ro=window.ResizeObserver?new ResizeObserver(function(){sched();}):null;\
 var run=function(){q=0;document.querySelectorAll('.ui-fit').forEach(function(el){\
 if(ro&&!seen.has(el)){seen.add(el);ro.observe(el.parentElement||el);}fit(el);});};\
@@ -154,7 +158,7 @@ window.addEventListener('resize',show);})();";
 /// `.ui-qr`: a white square for a QR code SVG, `--qr` wide at most and never
 /// wider than its column (the SVG scales to it).
 /// `.ui-fit`: one line, font-size scaled by `--fit` (see `FIT_JS`); cut with
-/// an ellipsis only if even half size doesn't fit. No transitions: with
+/// an ellipsis only if even the smallest size doesn't fit. No transitions: with
 /// reduced motion every property gets a 1ms one (below), and the fitter would
 /// measure the old size mid-transition.
 const FIT_CSS: &str = ".ui-qr{align-self:center;width:min(var(--qr,240px),100%);aspect-ratio:1;padding:8px;background:#fff;border-radius:var(--radius-md)}.ui-qr>svg{width:100%;height:100%}.ui-fit{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.ui-fit,.ui-fit *,.ui-fit ::before{transition:none!important}";

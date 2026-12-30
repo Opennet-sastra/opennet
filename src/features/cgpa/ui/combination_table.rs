@@ -76,12 +76,12 @@ pub fn CombinationTable(combinations: Vec<GradeCombination>) -> Element {
 
 pub(crate) const CSS: &str = "\
 .cg-combo{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:var(--space-sm)}\
-.cg-combo__tile{display:flex;flex-direction:column;align-items:center;min-width:0;padding:10px 4px;border-radius:12px;background:var(--c-surface-alt)}\
+.cg-combo__tile{display:flex;flex-direction:column;align-items:center;min-width:0;padding:var(--space-md) var(--space-xs);border-radius:var(--radius-inner);background:var(--c-surface-alt)}\
 .cg-combo__tile--top{background:var(--c-primary-tint)}\
-.cg-combo__grade{font-size:var(--fs-title);font-weight:800;line-height:1.3;color:var(--c-text)}\
+.cg-combo__grade{font:var(--type-title);line-height:1.3;color:var(--c-text)}\
 .cg-combo__tile--top .cg-combo__grade{color:var(--c-emphasis)}\
-.cg-combo__credits{font-size:var(--fs-sm);line-height:1.4;color:var(--c-text-secondary)}\
-.cg-combo__sgpa{font-size:var(--fs-md);font-weight:700;color:var(--c-emphasis)}";
+.cg-combo__credits{font:var(--type-caption);color:var(--c-text-secondary)}\
+.cg-combo__sgpa{font:var(--type-body);font-weight:700;color:var(--c-emphasis)}";
 
 #[cfg(test)]
 mod tests {

@@ -139,11 +139,11 @@ fn time_line(phase: MealPhase, tomorrow: bool, start: &str) -> String {
 
 const CSS: &str = "\
 .mc-edge>.ui-card{border:1px solid color-mix(in srgb,var(--c-border) 45%,var(--c-surface))}\
-.mc{display:flex;flex-direction:column;gap:var(--space-lg);padding:var(--space-xs)}\
+.mc{display:flex;flex-direction:column;gap:var(--space-lg)}\
 .mc-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:var(--space-xs) var(--space-md)}\
-.mc-meal{font-size:var(--fs-lg);font-weight:600;line-height:1.3;letter-spacing:-.015em;color:var(--c-text)}\
-.mc-time{font-size:var(--fs-md);font-weight:600;color:var(--c-text-secondary)}\
-.mc-dishes{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,8em),1fr));gap:var(--space-md) var(--space-lg);font-size:var(--fs-row);font-weight:500;line-height:1.35;color:var(--c-text)}\
+.mc-meal{font:var(--type-heading);line-height:1.3;letter-spacing:-.015em;color:var(--c-text)}\
+.mc-time{font:var(--type-body);font-weight:600;color:var(--c-text-secondary)}\
+.mc-dishes{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,8em),1fr));gap:var(--space-md) var(--space-lg);font:var(--type-row);font-weight:500;color:var(--c-text)}\
 .mc-dishes li{min-width:0;overflow-wrap:anywhere}\
 .mc-dishes .mc-more{font-weight:600;color:var(--c-emphasis)}";
 

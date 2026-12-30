@@ -27,7 +27,7 @@ pub fn SlotEditorSheet(
             on_close,
             title: "Change class",
             subtitle: slot_label,
-            Stack { gap: Space::Sm,
+            Stack { gap: Space::Lg,
                 Text { variant: TextVariant::Caption,
                     "Your pick shows in this hour every week, until you undo it here."
                 }

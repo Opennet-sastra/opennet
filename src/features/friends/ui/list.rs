@@ -157,7 +157,7 @@ fn FriendsList(
             }
             Card { variant: CardVariant::Main,
                 Stack { gap: Space::Xs,
-                    Text { variant: TextVariant::Title, "{headline}" }
+                    Text { variant: TextVariant::Headline, "{headline}" }
                     Text { variant: TextVariant::Caption, "{of_total}" }
                 }
             }

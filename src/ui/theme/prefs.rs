@@ -458,6 +458,13 @@ mod appearance_tests {
     }
 
     #[test]
+    fn a_saved_inter_plex_typeface_still_loads() {
+        let dir = TempDir::new();
+        std::fs::write(dir.0.join(FILE), "font=inter-plex\n").unwrap();
+        assert_eq!(load_from(&dir.0).font, Font::InterPlex);
+    }
+
+    #[test]
     fn old_mode_and_family_files_migrate_to_sage_or_blue() {
         let dir = TempDir::new();
         std::fs::write(dir.0.join(OLD_MODE_FILE), "dark").unwrap();

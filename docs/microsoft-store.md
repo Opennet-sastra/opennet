@@ -9,9 +9,11 @@ The installer on GitHub Releases stays as it is.
 
 `OPENNET_STORE_BUILD=1` (`core::channel::STORE`):
 
-- No "Check for updates" and no update banner: the Store updates the app.
-- No Support opennet: supporters get a higher friend limit, and the Store has
-  its own rules for payments that unlock something.
+- "Check for updates" opens the Store page, and there is no update banner: the
+  Store updates the app.
+- Support opennet has no prices, payment or link. It says that support is on
+  the website: supporters get a higher friend limit, and the stores have
+  their own rules for payments that unlock something.
 
 ## Once: the account and the name
 
@@ -35,10 +37,33 @@ This is done: the product is `opennet-sastra`, Store ID `9MV67H69PP6L`.
 
 ## Each version
 
+With automatic updates on (below), nothing: a public release also builds the
+package and sends it to the Store. By hand:
+
 1. Release as usual, so `Cargo.toml` has a new version.
-2. In the **public** repo: Actions → Microsoft Store → Run workflow. (In a dev
-   repo the package is a dev build with developer tools: never submit it.)
+2. In the **public** repo: Actions → Microsoft Store → Run workflow, `build`.
+   (A dev repo only tests the packaging, in pull requests.)
 3. Download `opennet-store.msix` from the run and upload it under Packages.
+
+## Automatic updates, once
+
+The app must be live in the Store, and free.
+
+1. Partner Center → Account settings → Tenants: create a Microsoft Entra
+   tenant (free) or link one.
+2. <https://entra.microsoft.com> → App registrations → New registration, name
+   `opennet-store-publisher`. Then Certificates & secrets → New client secret.
+3. Partner Center → Account settings → User management → Microsoft Entra
+   applications: add that app with the **Manager** role.
+4. Public repo → Settings → Environments → `microsoft-store`: add the secrets
+   `STORE_TENANT_ID`, `STORE_CLIENT_ID`, `STORE_CLIENT_SECRET` and
+   `STORE_SELLER_ID` (Partner Center → Account settings → Identifiers).
+5. Actions → Microsoft Store → Run workflow, `check`. When it passes, set the
+   repository variable `STORE_PUBLISH` to `true`.
+
+The client secret expires (24 months at most): make a new one and replace
+`STORE_CLIENT_SECRET`. An update sent this way replaces a draft you were
+editing in Partner Center; texts and screenshots stay as they are.
 
 ## The submission form
 

@@ -3,6 +3,7 @@
 
 use super::dto::{BundleDto, RevisionDto, TrackDto};
 use super::CalendarError;
+use crate::core::reach::Reach;
 use crate::core::supabase::http;
 use crate::features::academic_calendar::logic::parse::ParseError;
 use crate::features::academic_calendar::model::TrackId;
@@ -51,7 +52,7 @@ impl SupabaseClient {
                 ("active", "is.true"),
                 ("order", "sort_order"),
             ])
-            .send()
+            .reach()
             .await
             .map_err(|_| CalendarError::Offline)?;
         decode(response).await
@@ -65,7 +66,7 @@ impl SupabaseClient {
                 ("select", "calendar_id,revision".to_string()),
                 ("calendar_id", format!("eq.{}", track.0)),
             ])
-            .send()
+            .reach()
             .await
             .map_err(|_| CalendarError::Offline)?;
         // PostgREST answers a filter with a list: zero or one row here.
@@ -91,7 +92,7 @@ impl SupabaseClient {
             .header("apikey", &self.config.anon_key)
             .bearer_auth(&self.config.anon_key)
             .json(&serde_json::json!({ "p_calendar_id": track.0 }))
-            .send()
+            .reach()
             .await
             .map_err(|_| CalendarError::Offline)?;
         decode(response).await

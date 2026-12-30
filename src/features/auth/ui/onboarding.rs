@@ -124,19 +124,19 @@ const CSS: &str = "\
 .ob__scroll{position:absolute;inset:0;overflow-x:hidden;overflow-y:auto;display:flex;flex-direction:column;padding:calc(var(--safe-top) + var(--space-xl)) calc(var(--safe-right) + var(--space-lg)) calc(var(--safe-bottom) + var(--space-lg)) calc(var(--safe-left) + var(--space-lg))}\
 .ob__col{position:relative;width:100%;max-width:440px;margin:0 auto;flex:1;display:flex;flex-direction:column}\
 .ob__hero{display:flex;flex-direction:column;align-items:center;gap:var(--space-xs);text-align:center;padding:clamp(var(--space-xl),11vh,120px) 0 var(--space-xxl)}\
-.ob__logo{width:88px;height:88px;margin-bottom:var(--space-md);border-radius:20px;box-shadow:0 14px 32px -12px rgba(0,0,0,.45)}\
-.ob__name{font-size:var(--fs-figure);font-weight:800;letter-spacing:-0.025em;line-height:1.1}\
-.ob__tag{font-size:var(--fs-md);color:var(--c-text-secondary)}\
+.ob__logo{width:88px;height:88px;margin-bottom:var(--space-md);border-radius:var(--radius-md);box-shadow:0 14px 32px -12px rgba(0,0,0,.45)}\
+.ob__name{font:var(--type-figure);line-height:1.1;letter-spacing:-0.025em}\
+.ob__tag{font:var(--type-body);color:var(--c-text-secondary)}\
 .ob__card{margin-top:auto;display:flex;flex-direction:column;gap:var(--space-lg);padding:var(--space-xl) var(--space-lg) var(--space-lg);background:var(--c-surface);border:1px solid var(--c-border);border-radius:var(--radius-lg);box-shadow:var(--shadow-high)}\
 .ob__head{display:flex;flex-direction:column;gap:var(--space-xs)}\
-.ob__steps{display:flex;align-items:center;gap:6px;margin-bottom:var(--space-sm)}\
-.ob__dot{width:6px;height:6px;border-radius:3px;background:var(--c-border)}\
+.ob__steps{display:flex;align-items:center;gap:var(--space-sm);margin-bottom:var(--space-sm)}\
+.ob__dot{width:6px;height:6px;border-radius:var(--radius-full);background:var(--c-border)}\
 .ob__dot--on{width:20px;background:var(--c-accent)}\
-.ob__steps-label{margin-left:6px;font-size:var(--fs-sm);font-weight:600;color:var(--c-text-muted)}\
-.ob__title{font-size:var(--fs-title);font-weight:700;letter-spacing:-0.01em;line-height:1.2}\
-.ob__sub{font-size:var(--fs-sm);line-height:1.5;color:var(--c-text-secondary)}\
+.ob__steps-label{margin-left:var(--space-xs);font:var(--type-label);color:var(--c-text-muted)}\
+.ob__title{font:var(--type-title);line-height:1.2;letter-spacing:-0.01em}\
+.ob__sub{font:var(--type-caption);line-height:1.5;color:var(--c-text-secondary)}\
 .ob__actions{display:flex;flex-direction:column;align-items:center;gap:var(--space-sm)}\
-.ob__hint{font-size:var(--fs-sm);text-align:center;color:var(--c-text-muted)}\
+.ob__hint{font:var(--type-caption);text-align:center;color:var(--c-text-muted)}\
 .ob-in{animation:ob-rise 840ms var(--ease) both;animation-delay:calc(var(--d,0) * 105ms)}\
 .ob-item{animation:ob-rise 780ms var(--ease) both;animation-delay:calc((var(--base) + var(--d,0)) * 105ms)}\
 .ob-pop{animation:ob-rise 480ms var(--ease) both}\
@@ -148,8 +148,8 @@ const CSS: &str = "\
 @keyframes ob-draw{to{stroke-dashoffset:0}}\
 @keyframes ob-fade{to{opacity:1}}\
 @keyframes ob-slide{from{opacity:0;transform:translate3d(48px,0,0)}to{opacity:1;transform:none}}\
-@media (max-height:700px){.ob__hero{padding:var(--space-lg) 0 var(--space-xl)}.ob__logo{width:64px;height:64px;border-radius:15px;margin-bottom:var(--space-sm)}}\
-@media (max-height:520px){.ob__hero{flex-direction:row;justify-content:center;gap:var(--space-md);padding:var(--space-sm) 0 var(--space-lg)}.ob__logo{width:40px;height:40px;border-radius:10px;margin:0;box-shadow:none}.ob__name{font-size:var(--fs-title)}.ob__tag{display:none}.ob__card{padding-top:var(--space-lg)}}\
+@media (max-height:700px){.ob__hero{padding:var(--space-lg) 0 var(--space-xl)}.ob__logo{width:64px;height:64px;border-radius:var(--radius-inner);margin-bottom:var(--space-sm)}}\
+@media (max-height:520px){.ob__hero{flex-direction:row;justify-content:center;gap:var(--space-md);padding:var(--space-sm) 0 var(--space-lg)}.ob__logo{width:40px;height:40px;border-radius:var(--radius-inner);margin:0;box-shadow:none}.ob__name{font:var(--type-title);line-height:1.1}.ob__tag{display:none}.ob__card{padding-top:var(--space-lg)}}\
 .ob--still{--base:1}\
 .ob--still .ob__hero .ob-in{animation:none}\
 .ob--still .ob__ring{animation:none;stroke-dashoffset:0}\

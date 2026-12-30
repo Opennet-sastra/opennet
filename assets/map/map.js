@@ -447,7 +447,7 @@ window.opennetMap = (() => {
   // CSS for the DOM bits (friend avatars), driven by the --c-* vars.
   const CSS = `
 .onm-bub{cursor:pointer;user-select:none;-webkit-user-select:none;
-  font-family:Urbanist,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  font-family:var(--ff-text,Urbanist),system-ui,sans-serif}
 /* MapLibre moves the marker element with transform: animate the inside only. */
 .onm-in{display:flex;flex-direction:column;align-items:center;animation:onm-pop .45s cubic-bezier(.05,.7,.1,1) both}
 .onm-card{position:relative;display:flex;align-items:center;gap:6px;max-width:180px;padding:4px 10px 4px 4px;border-radius:14px;

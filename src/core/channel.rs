@@ -16,8 +16,9 @@ pub const DEV: bool = set(option_env!("OPENNET_DEV_BUILD"));
 
 /// Packaged for an app store: the Microsoft Store (`.github/workflows/store.yml`,
 /// docs/microsoft-store.md) or Google Play (`play.yml`, docs/google-play.md).
-/// The store updates the app itself and has its own rules for payments, so
-/// this build has no update check and no way to pay.
+/// The store updates the app itself and has its own rules for payments: this
+/// build's "Check for updates" opens the store, and Support opennet only says
+/// that support is on the website.
 pub const STORE: bool = set(option_env!("OPENNET_STORE_BUILD"));
 
 /// The Google Play build: it may not send people to an APK outside Play.

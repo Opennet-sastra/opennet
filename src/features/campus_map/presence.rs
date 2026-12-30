@@ -12,6 +12,7 @@ use std::cmp::Reverse;
 
 use serde::Deserialize;
 
+use crate::core::reach::Reach;
 use crate::core::supabase::{http, SupabaseConfig};
 use crate::features::account::model::Session;
 use crate::features::account::state::AccountState;
@@ -295,13 +296,13 @@ async fn send_with(
     let again = (retry == Retry::Safe)
         .then(|| request.try_clone())
         .flatten();
-    let response = match request.send().await {
+    let response = match request.reach().await {
         Ok(r) => r,
         Err(e) if is_dead_connection(&e) && again.is_some() => {
             log::info!("presence: retrying after {e}");
             again
                 .expect("checked")
-                .send()
+                .reach()
                 .await
                 .map_err(network_error)?
         }

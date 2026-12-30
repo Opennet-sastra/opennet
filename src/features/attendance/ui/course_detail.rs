@@ -77,7 +77,7 @@ pub fn CourseDetailSheet(
                     onclick: move |_| on_absent_dates.call(()),
                 }
             },
-            Stack { gap: Space::Md,
+            Stack { gap: Space::Lg,
                 StatGrid { items: course_stats(present, absent, od, left), columns: 2 }
                 Text { variant: TextVariant::Caption,
                     if left.is_some() {

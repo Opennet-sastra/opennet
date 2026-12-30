@@ -72,10 +72,20 @@ for (const theme of themes) for (const width of widths) for (const scale of scal
     }
     window.dispatchEvent(new Event('resize'));
     await new Promise((r) => setTimeout(r, 150));
+    // Whole pixels first; when they are equal the exact widths decide, as in
+    // the app's fitter: a tenth of a pixel too much already draws the ellipsis.
+    const cut = (el) => {
+      if (el.scrollWidth !== el.clientWidth) return el.scrollWidth > el.clientWidth;
+      const r = document.createRange();
+      r.selectNodeContents(el);
+      const cs = getComputedStyle(el);
+      return r.getBoundingClientRect().width + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight)
+        > el.getBoundingClientRect().width + 0.02;
+    };
     // The first page of a run can take longer than that to start the text
     // fitter: wait until every line that needs shrinking has been fitted.
     const unfitted = () => [...document.querySelectorAll('.gal .ui-fit')].some((el) =>
-      el.scrollWidth > el.clientWidth + 1 && !(parseFloat(el.style.getPropertyValue('--fit')) < 1));
+      cut(el) && !(parseFloat(el.style.getPropertyValue('--fit')) < 1));
     for (let i = 0; i < 30 && unfitted(); i++) await new Promise((r) => setTimeout(r, 100));
     const out = [];
     const tol = 1.5;
@@ -126,7 +136,7 @@ for (const theme of themes) for (const width of widths) for (const scale of scal
         }
       }
       for (const el of spec.querySelectorAll('.ui-fit')) {
-        if (el.scrollWidth > el.clientWidth + 1) out.push(`${name}: "${el.textContent.trim().slice(0, 30)}" is cut off even at half size (${el.scrollWidth} > ${el.clientWidth}px, fit ${el.style.getPropertyValue("--fit") || 1})`);
+        if (cut(el)) out.push(`${name}: "${el.textContent.trim().slice(0, 30)}" is cut off even at the smallest size (${el.scrollWidth} > ${el.clientWidth}px, fit ${el.style.getPropertyValue("--fit") || 1})`);
       }
       // 3. Text drawn over other text.
       for (let i = 0; i < texts.length; i++) for (let j = i + 1; j < texts.length; j++) {

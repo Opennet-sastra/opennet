@@ -91,7 +91,8 @@ pub fn OverlayRegistration(on_close: Option<EventHandler<()>>) -> Element {
 /// - `unsaved`: something typed would be lost: every way of closing asks
 ///   "Discard your changes?" first.
 /// - `footer`: optional pinned action row (Buttons).
-/// - `children`: scrollable body.
+/// - `children`: scrollable body. Blocks go in a `Stack` with `Space::Lg`
+///   (16px); a `Section` in it still starts 24px below what precedes it.
 /// Android back closes the topmost dismissible sheet (`OverlayStack`); on a
 /// keyboard, Escape does; a bottom sheet also closes when swiped down (from
 /// its handle or header, or from its content once scrolled to the top). Focus moves into the sheet when it opens. The
@@ -356,17 +357,23 @@ fn swipe_js(id: &str) -> String {
 /// Bottom sheets rise on a soft spring (cubic fallback where `linear()` is
 /// unsupported) and leave fast; a strip under the sheet covers the gap while
 /// the spring overshoots. Dialogs scale in and out.
+///
+/// A dialog's title starts 24px below its top edge, and the close button is
+/// centred on the title's first line without making the header taller. A
+/// header with no close button (nothing to swipe either) keeps 24px above and
+/// beside the title. A body `Stack` already leaves 16px, so a `Section` in it
+/// adds 8px to stay 24px down.
 pub(crate) const CSS: &str = ".ui-sheet__scrim{position:fixed;inset:0;z-index:100;display:flex;background:var(--c-scrim);animation:ui-sheet-fade 330ms var(--ease-std)}\
 .ui-sheet__scrim--closing{pointer-events:none;animation:ui-sheet-fade-out 300ms var(--ease-in) forwards}\
 .ui-sheet{position:relative;outline:none;display:flex;flex-direction:column;background:var(--c-surface);color:var(--c-text);max-height:calc(100% - var(--safe-top) - 24px);min-width:0}\
 .ui-sheet--bottom{align-self:flex-end;width:100%;max-width:var(--m-content-max-w);margin:0 auto;border-radius:var(--radius-lg) var(--radius-lg) 0 0;padding-bottom:var(--safe-bottom);animation:ui-sheet-up 630ms var(--ease-out);animation-timing-function:linear(0,.06 2%,.24 6%,.5 12%,.75 20%,.92 30%,1.015 42%,1.02 50%,1.006 65%,1)}\
 .ui-sheet--bottom::after{content:'';position:absolute;left:0;right:0;top:100%;height:48px;background:inherit}\
-.ui-sheet__handle{flex:none;width:var(--m-sheet-handle-w);height:4px;border-radius:2px;background:var(--c-border);margin:10px auto 0}\
+.ui-sheet__handle{flex:none;width:var(--m-sheet-handle-w);height:4px;border-radius:var(--radius-full);background:var(--c-border);margin:10px auto 0}\
 .ui-sheet__dismiss{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}\
 .ui-sheet--bottom.ui-sheet--closing{animation:ui-sheet-down 300ms var(--ease-in) forwards}\
 .ui-sheet--center{margin:auto;width:min(calc(100% - 2 * var(--space-xl)),360px);border-radius:var(--radius-lg);animation:ui-dialog-in 360ms var(--ease-out)}\
 .ui-sheet--center.ui-sheet--closing{animation:ui-dialog-out 240ms var(--ease-in) forwards}\
-.ui-sheet__header{display:flex;align-items:center;justify-content:space-between;gap:var(--space-sm);padding:var(--space-sm) var(--space-sm) 0 var(--space-xl)}.ui-sheet__titles{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.ui-sheet__subtitle{font-size:var(--fs-md);line-height:1.35;color:var(--c-text-secondary);overflow-wrap:anywhere}.ui-sheet__title{min-width:0;overflow-wrap:anywhere;font-size:var(--fs-title);line-height:1.25;font-weight:700}.ui-sheet__body>*+.ui-section{margin-top:var(--space-xl)}.ui-sheet__body{padding:var(--space-lg) var(--space-xl);overflow-y:auto;min-height:0}.ui-sheet__body .ui-card--plain{background:none;border-radius:0;overflow:visible}.ui-sheet__body .ui-card--plain:not(.ui-card--padded){margin-inline:calc(-1 * var(--space-lg))}.ui-sheet__body .ui-card--plain.ui-card--padded{padding:0}.ui-sheet__body .ui-card--plain .ui-row::before{right:var(--space-lg)}.ui-sheet__body .ui-section-header{padding-inline:0}.ui-sheet__body .ui-stat{padding:0;background:none}.ui-sheet__footer>.ui-stack--v{flex:1 1 100%}.ui-sheet__ask{border-top:1px solid var(--c-border);align-items:center}.ui-sheet__question{flex:1 1 100%;font-size:var(--fs-row);font-weight:600}.ui-sheet__ask .ui-btn{flex:1 1 auto}.ui-sheet__footer{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:var(--space-sm);padding:var(--space-lg) var(--space-xl) var(--space-xl)}\
+.ui-sheet__header{display:flex;align-items:center;justify-content:space-between;gap:var(--space-sm);padding:var(--space-sm) var(--space-sm) 0 var(--space-xl)}.ui-sheet__header:not(:has(>.ui-btn)){padding-top:var(--space-xl);padding-right:var(--space-xl)}.ui-sheet--center .ui-sheet__header{align-items:flex-start;padding-top:var(--space-xl)}.ui-sheet--center .ui-sheet__header>.ui-btn{position:relative;z-index:1;margin-block:calc((var(--fs-title) * 1.25 - 48px) / 2)}.ui-sheet__titles{flex:1;min-width:0;display:flex;flex-direction:column;gap:var(--space-xxs)}.ui-sheet__subtitle{font:var(--type-body);line-height:1.35;color:var(--c-text-secondary);overflow-wrap:anywhere}.ui-sheet__title{min-width:0;overflow-wrap:anywhere;font:var(--type-title)}.ui-sheet__body>*+.ui-section{margin-top:var(--space-xl)}.ui-sheet__body>.ui-stack--v>*+.ui-section{margin-top:var(--space-sm)}.ui-sheet__body{padding:var(--space-lg) var(--space-xl);overflow-y:auto;min-height:0}.ui-sheet__body .ui-card--plain{background:none;border-radius:0;overflow:visible}.ui-sheet__body .ui-card--plain:not(.ui-card--padded){margin-inline:calc(-1 * var(--space-lg))}.ui-sheet__body .ui-card--plain.ui-card--padded{padding:0}.ui-sheet__body .ui-card--plain .ui-row::before{right:var(--space-lg)}.ui-sheet__body .ui-section-header{padding-inline:0}.ui-sheet__body .ui-stat{padding:0;background:none}.ui-sheet__footer>.ui-stack--v{flex:1 1 100%}.ui-sheet__ask{border-top:1px solid var(--c-border);align-items:center}.ui-sheet__question{flex:1 1 100%;font:var(--type-row)}.ui-sheet__ask .ui-btn{flex:1 1 auto}.ui-sheet__footer{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:var(--space-sm);padding:var(--space-lg) var(--space-xl) var(--space-xl)}\
 @keyframes ui-sheet-fade{from{opacity:0}}@keyframes ui-sheet-fade-out{to{opacity:0}}\
 @keyframes ui-sheet-up{from{transform:translateY(100%)}}@keyframes ui-sheet-down{to{transform:translateY(100%)}}\
 @keyframes ui-dialog-in{from{opacity:0;transform:scale(.94)}}@keyframes ui-dialog-out{to{opacity:0;transform:scale(.96)}}";

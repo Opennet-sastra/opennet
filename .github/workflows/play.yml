@@ -8,8 +8,13 @@ name: Google Play
 #   Without a connected account only "build" works: it attaches the bundle.
 # - After a GitHub Release (release.yml), when the variable PLAY_PUBLISH is "true".
 # - A new version on the dev repository's main, when PLAY_PUBLISH is "true"
-#   there: goes to closed testing. The dev repository never touches production.
+#   there: a dev build, for internal testing.
 # - Pull requests that touch the packaging: builds and tests, uploads nothing.
+#
+# Who may do what:
+# - Opennet-sastra/opennet: the app itself, on every track but internal.
+# - The dev repository: dev builds (developer tools), only on internal testing.
+# - Any other repository: builds only.
 #
 # Runs on GitHub's machines in every repository: it needs KVM for the emulator.
 
@@ -22,15 +27,15 @@ on:
         options: [build, check, publish, promote, rollout, halt]
         default: build
       track:
-        description: "Track to change (alpha = closed testing, beta = open testing)"
+        description: "Track to change (alpha = closed testing, beta = open testing). The dev repository always uses internal"
         type: choice
-        options: [internal, alpha, beta, production]
-        default: internal
+        options: [alpha, beta, production]
+        default: alpha
       from_track:
         description: "promote: take the version from this track"
         type: choice
-        options: [internal, alpha, beta]
-        default: internal
+        options: [alpha, beta]
+        default: alpha
       fraction:
         description: "Share of users who get it: 0.1 = 10%, 1 = everyone"
         default: "1"
@@ -49,7 +54,7 @@ on:
       track: { type: string, required: true }
       status: { type: string, default: completed }
       fraction: { type: string, default: "1" }
-      from_track: { type: string, default: internal }
+      from_track: { type: string, default: alpha }
       replace_review: { type: boolean, default: false }
   push:
     branches: [main] # the dev repository; the public one's is master
@@ -75,7 +80,10 @@ concurrency:
 
 env:
   ACTION: ${{ inputs.action || (github.event_name == 'push' && 'publish') || 'build' }}
-  TRACK: ${{ inputs.track || 'alpha' }}
+  TRACK: ${{ github.repository == 'Opennet-sastra/opennet' && (inputs.track || 'alpha') || 'internal' }}
+  # Test builds get their own version codes, below the one of the release, so
+  # they never use up its number (tools/android-release.sh).
+  OPENNET_BUILD_NUMBER: ${{ github.repository != 'Opennet-sastra/opennet' && github.run_number || '' }}
   BUNDLETOOL_VERSION: "1.18.3"
   BUNDLETOOL_SHA256: a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29
 
@@ -100,6 +108,7 @@ jobs:
           ACCOUNT: ${{ vars.PLAY_SERVICE_ACCOUNT }}
           ENABLED: ${{ vars.PLAY_PUBLISH }}
           CALLED: ${{ inputs.action }}
+          FROM: ${{ inputs.from_track }}
         run: |
           set -euo pipefail
           # Pushed here directly, not called by release.yml (which names an action).
@@ -124,10 +133,17 @@ jobs:
             case "$GITHUB_REPOSITORY $GITHUB_REF" in
               "Opennet-sastra/opennet refs/heads/master" | "Opennet-sastra/opennet refs/tags/v"*) ;;
               "Indrajitvp/opennet-dev refs/heads/main")
-                [ "$TRACK" != production ] || [ "$ACTION" = check ] ||
-                  fail "Only the public repository changes production." ;;
+                case "$ACTION" in
+                  check | publish) ;;
+                  *) fail "The dev repository only uploads dev builds to internal testing: run $ACTION in Opennet-sastra/opennet." ;;
+                esac ;;
               *) fail "Run this from the public repository's master or the dev repository's main, not $GITHUB_REPOSITORY $GITHUB_REF_NAME." ;;
             esac
+            # Internal testing holds dev builds: nothing goes there or comes from there.
+            if [ "$GITHUB_REPOSITORY" = Opennet-sastra/opennet ] && [ "$ACTION" != check ]; then
+              [ "$TRACK" != internal ] && [ "$FROM" != internal ] ||
+                fail "Internal testing belongs to the dev repository."
+            fi
             [ -n "$PROVIDER" ] && [ -n "$ACCOUNT" ] ||
               fail "Google Play is not connected yet: the variables PLAY_WORKLOAD_IDENTITY_PROVIDER and PLAY_SERVICE_ACCOUNT are missing."
           fi
@@ -147,8 +163,8 @@ jobs:
       DX_VERSION: "0.7.10" # same as release.yml
       SUPABASE_URL: ${{ vars.SUPABASE_URL }}
       SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
-      # What runs outside a pull request can go to Play: never with developer tools.
-      OPENNET_DEV_BUILD: ${{ github.event_name == 'pull_request' && '1' || '' }}
+      # The app itself is built by the public repository only.
+      OPENNET_DEV_BUILD: ${{ (github.repository != 'Opennet-sastra/opennet' || github.event_name == 'pull_request') && '1' || '' }}
       OPENNET_PRESENCE_URL: ${{ vars.PRESENCE_URL || 'https://opennet-presence.punithmedaramitta.workers.dev' }}
       MAP_DEPLOY_KEY: ${{ secrets.MAP_DEPLOY_KEY }}
       # Google's reviewers sign in with these and get the demo (docs/google-play.md).
@@ -310,7 +326,7 @@ jobs:
       - name: ${{ env.ACTION }}
         env:
           PLAY_ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
-          FROM: ${{ inputs.from_track || 'internal' }}
+          FROM: ${{ inputs.from_track || 'alpha' }}
           STATUS: ${{ inputs.status || 'completed' }}
           FRACTION: ${{ inputs.fraction || '1' }}
           REPLACE: ${{ inputs.replace_review }}

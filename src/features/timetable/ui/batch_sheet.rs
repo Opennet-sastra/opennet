@@ -61,13 +61,13 @@ pub fn BatchSheet(
                     onclick: move |_| on_close.call(()),
                 }
             },
-            Stack { gap: Space::Md,
+            Stack { gap: Space::Lg,
                 if groups.is_empty() {
-                    Text { variant: TextVariant::Body,
+                    Text { variant: TextVariant::Caption,
                         "Your timetable has no split-batch labs, so there is nothing to choose."
                     }
                 } else {
-                    Text { variant: TextVariant::Caption, muted: true,
+                    Text { variant: TextVariant::Caption,
                         "The two halves of the class swap labs. Pick what you have on the first day; the other day follows."
                     }
                 }

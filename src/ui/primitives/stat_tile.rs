@@ -61,10 +61,10 @@ pub fn StatTile(
 
 /// The value is one line at `--fs-figure`; `.ui-fit` shrinks it when it
 /// doesn't fit the tile (long amounts, Android's font-size setting).
-pub(crate) const CSS: &str = ".ui-stat{position:relative;display:flex;flex-direction:column;gap:2px;min-width:0;padding:var(--space-lg);border-radius:var(--radius-md);background:var(--c-surface)}\
+pub(crate) const CSS: &str = ".ui-stat{position:relative;display:flex;flex-direction:column;gap:var(--space-xxs);min-width:0;padding:var(--space-lg);border-radius:var(--radius-md);background:var(--c-surface)}\
 .ui-stat--pressable{cursor:pointer}\
 .ui-stat__icon{position:absolute;top:var(--space-lg);right:var(--space-lg);color:var(--c-text-muted)}\
 .ui-stat:has(.ui-stat__icon) .ui-stat__value{padding-right:26px}\
-.ui-stat__value{font-size:calc(var(--fs-figure) * var(--fit,1));font-weight:800;line-height:1.1;letter-spacing:-0.02em}\
-.ui-stat__label{font-size:var(--fs-sm);color:var(--c-text-muted)}\
-.ui-stat__hint{font-size:var(--fs-sm);color:var(--c-text-secondary)}";
+.ui-stat__value{font:var(--type-figure);font-size:calc(var(--fs-figure) * var(--fit,1));line-height:1.1;letter-spacing:-0.02em}\
+.ui-stat__label{font:var(--type-caption);color:var(--c-text-muted)}\
+.ui-stat__hint{font:var(--type-caption);color:var(--c-text-secondary)}";

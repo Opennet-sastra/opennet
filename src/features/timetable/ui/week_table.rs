@@ -51,15 +51,6 @@ fn short_code(code: &str) -> String {
     }
 }
 
-/// "CSE301" → ("CSE", "301"): where a code breaks when its column is too
-/// narrow for one line (big fonts, six days).
-fn code_parts(code: &str) -> (&str, &str) {
-    code.split_at(
-        code.find(|c: char| c.is_ascii_digit())
-            .unwrap_or(code.len()),
-    )
-}
-
 /// Lays the week out; `None` without a single class. Monday to Friday always
 /// show, Saturday only with classes.
 fn grid(week: &[DaySlots]) -> Option<Grid> {
@@ -204,13 +195,16 @@ pub fn WeekTable(week: Vec<DaySlots>, today: Option<Weekday>) -> Element {
                                             key: "{i}",
                                             rowspan: "{span}",
                                             class: if *is_lab { "ui-week__class ui-week__class--lab" } else { "ui-week__class" },
-                                            span { class: "ui-week__line ui-week__code",
-                                                {code_parts(code).0}
-                                                wbr {}
-                                                {code_parts(code).1}
-                                            }
+                                            span { class: "ui-week__line ui-week__code ui-fit", "{code}" }
                                             if let Some(room) = room {
-                                                span { class: "ui-week__line ui-week__room", "{room}" }
+                                                // Wraps between words; a word wider than
+                                                // the cell shrinks on its own.
+                                                span { class: "ui-week__line ui-week__room",
+                                                    for word in room.split_whitespace() {
+                                                        span { class: "ui-week__word ui-fit", "{word}" }
+                                                        " "
+                                                    }
+                                                }
                                             }
                                         }
                                     },
@@ -244,7 +238,7 @@ pub fn WeekSheet(
             open: true,
             on_close,
             title: "Your week",
-            Stack { gap: Space::Md,
+            Stack { gap: Space::Lg,
                 WeekTable { week, today }
                 Text { variant: TextVariant::Caption, muted: true,
                     "Your usual week, with your changes. Holidays and swapped day orders are in the day view."
@@ -254,9 +248,10 @@ pub fn WeekSheet(
     }
 }
 
-/// Fixed columns: the table never gets wider than the screen; long codes and
-/// rooms wrap.
-pub(crate) const CSS: &str = ".ui-week{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:3px;font-size:var(--fs-sm);line-height:1.25;text-align:center;font-variant-numeric:tabular-nums}.ui-week th{padding:var(--space-xs) 0;font-weight:600;color:var(--c-text-secondary);vertical-align:middle}.ui-week .ui-week__time{width:14%;color:var(--c-text)}.ui-week .ui-week__today{color:var(--c-on-primary);background:var(--c-primary);border-radius:var(--radius-sm)}.ui-week td{height:44px;padding:var(--space-xs) 2px;border-radius:var(--radius-sm);vertical-align:middle;overflow:hidden}.ui-week__quiet{color:var(--c-text-muted);font-size:var(--fs-xs)}.ui-week__class{background:var(--c-surface-alt);color:var(--c-text)}.ui-week__class--lab{background:var(--c-primary-tint)}.ui-week__line{display:block}.ui-week__code{font-weight:700;overflow-wrap:anywhere}.ui-week__line.ui-fit{font-size:calc(1em*var(--fit,1))}.ui-week__room{font-size:var(--fs-xs);font-weight:400;color:var(--c-text-secondary);overflow-wrap:anywhere}.ui-week__room.ui-fit{font-size:calc(var(--fs-xs)*var(--fit,1))}.ui-week__key{display:flex;flex-direction:column;gap:var(--space-xs);font-size:var(--fs-sm)}.ui-week__course{display:flex;gap:var(--space-sm);align-items:baseline}.ui-week__course>.ui-week__code{flex:0 0 5.5em}.ui-week__course>span:last-child{min-width:0;overflow-wrap:anywhere;color:var(--c-text-secondary)}";
+/// Fixed columns: the table never gets wider than the screen. Nothing breaks
+/// inside a word: rooms wrap between words, and a code or word wider than its
+/// cell shrinks (`.ui-fit`).
+pub(crate) const CSS: &str = ".ui-week{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:3px;font:var(--type-caption);line-height:1.25;text-align:center;font-variant-numeric:tabular-nums}.ui-week th{padding:var(--space-xs) 0;font-weight:600;color:var(--c-text-secondary);vertical-align:middle}.ui-week .ui-week__time{width:14%;color:var(--c-text)}.ui-week .ui-week__today{color:var(--c-on-primary);background:var(--c-primary);border-radius:var(--radius-sm)}.ui-week td{height:44px;padding:var(--space-xs) 0;border-radius:var(--radius-sm);vertical-align:middle;overflow:hidden}.ui-week__quiet{color:var(--c-text-muted);font:var(--type-micro);font-weight:400;line-height:1.25}.ui-week__class{background:var(--c-surface-alt);color:var(--c-text)}.ui-week__class--lab{background:var(--c-primary-tint)}.ui-week__line{display:block}.ui-week__code{font-weight:700;overflow-wrap:normal}.ui-week .ui-week__code{font:var(--type-micro);font-weight:700;line-height:1.25}.ui-week__line.ui-fit{font-size:calc(1em*var(--fit,1))}.ui-week__room{font:var(--type-micro);font-weight:400;line-height:1.25;color:var(--c-text-secondary);overflow-wrap:normal}.ui-week__word{display:inline-block;vertical-align:top}.ui-week__room.ui-fit,.ui-week .ui-week__code.ui-fit,.ui-week__word.ui-fit{font-size:calc(var(--fs-xs)*var(--fit,1))}.ui-week__key{display:flex;flex-direction:column;gap:var(--space-xs);font:var(--type-caption)}.ui-week__course{display:flex;gap:var(--space-sm);align-items:baseline}.ui-week__course>.ui-week__code{flex:0 0 auto;min-width:5.5em}.ui-week__course>span:last-child{min-width:0;overflow-wrap:anywhere;color:var(--c-text-secondary)}";
 
 #[cfg(test)]
 mod tests {
@@ -296,8 +291,6 @@ mod tests {
         assert_eq!(short_code("cse301"), "CSE301");
         assert_eq!(short_code("NCR"), "NCR");
         assert_eq!(short_code("R01"), "R01");
-        assert_eq!(code_parts("CSE301"), ("CSE", "301"));
-        assert_eq!(code_parts("NCR"), ("NCR", ""));
     }
 
     #[test]

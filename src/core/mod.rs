@@ -3,6 +3,7 @@
 
 pub mod channel;
 pub mod demo;
+pub(crate) mod reach;
 pub mod student_files;
 pub mod supabase;
 pub mod sync_worker;

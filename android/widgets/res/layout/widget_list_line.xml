@@ -13,7 +13,8 @@
             android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:textColor="@color/widget_text_muted" android:textSize="12sp"
             android:maxLines="1" android:ellipsize="end"
-            android:minWidth="34dp" android:gravity="end" />
+            android:minWidth="34dp" android:gravity="end"
+            android:fontFamily="@font/widget_urbanist_text" />
 
         <ImageView
             android:id="@+id/row_accent"
@@ -26,13 +27,14 @@
             android:id="@+id/row_title"
             android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
             android:textColor="@color/widget_text_muted" android:textSize="13sp"
-            android:maxLines="1" android:ellipsize="end" />
+            android:maxLines="1" android:ellipsize="end"
+            android:fontFamily="@font/widget_urbanist_text" />
 
         <TextView
             android:id="@+id/row_now"
             android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:textColor="@color/widget_primary" android:textSize="11sp"
             android:maxLines="1" android:ellipsize="end"
-            android:fontFamily="sans-serif-medium" android:layout_marginStart="8dp" android:text="@string/widget_now" />
+            android:fontFamily="@font/widget_urbanist_text_semibold" android:layout_marginStart="8dp" android:text="@string/widget_now" />
     </LinearLayout>
 </FrameLayout>

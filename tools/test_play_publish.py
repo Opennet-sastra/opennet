@@ -16,6 +16,7 @@ spec = importlib.util.spec_from_file_location("play_publish", Path(__file__).par
 pp = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(pp)
 pp.WAITS = [0, 0]
+os.environ.pop("OPENNET_BUILD_NUMBER", None)  # the workflow sets it for test builds
 NAME, CODE = pp.version()
 
 
@@ -93,6 +94,17 @@ class PlayPublish(unittest.TestCase):
 
     def publish(self, *more):
         return self.run_it("publish", "--aab", str(self.aab), "--mapping", str(self.aab), *more)
+
+    def test_a_test_build_sits_between_two_releases(self):
+        os.environ["OPENNET_BUILD_NUMBER"] = "42"
+        try:
+            name, code = pp.version()
+        finally:
+            del os.environ["OPENNET_BUILD_NUMBER"]
+        self.assertEqual(name, f"{NAME} test 42")
+        self.assertLess(CODE - 10000, code)
+        self.assertLess(code, CODE)
+        self.assertLess(CODE, 2_100_000_000, "the highest version code Play takes")
 
     def test_check_changes_nothing(self):
         code, out = self.run_it("check")

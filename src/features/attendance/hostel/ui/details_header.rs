@@ -50,7 +50,7 @@ pub fn HostelHeader(
             Stack { gap: Space::Xs,
                 if let Some(e) = &latest {
                     Text { variant: TextVariant::Caption, "{record_label(e.status)} · {day_label(e.date, today)}" }
-                    Text { variant: TextVariant::Title, "{check_in_text(e)}" }
+                    Text { variant: TextVariant::Headline, "{check_in_text(e)}" }
                     if !e.log_time.is_empty() {
                         Text { variant: TextVariant::Body, "{format_time_12h(&e.log_time)}" }
                     }
@@ -58,7 +58,7 @@ pub fn HostelHeader(
                         Text { variant: TextVariant::Body, "{p}" }
                     }
                 } else if let Some(p) = &place {
-                    Text { variant: TextVariant::Heading, "{p}" }
+                    Text { variant: TextVariant::Headline, "{p}" }
                 }
                 if let Some(x) = extras {
                     Text { variant: TextVariant::Caption, "{x}" }

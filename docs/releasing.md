@@ -45,8 +45,9 @@ feature branch ──PR (squash)──► dev main ──just publish──► p
      codegen: minutes quicker, the app a little slower).
      `just build android full` uses the real release profile. A
      single-platform run never publishes.
-   - `just build-all`: all three, full release profile (and a private
-     release there when the version is new).
+   - `just build-all`: all three, full release profile, attached to the
+     run. Releases, store packages and production all come from the public
+     repo; the workflows refuse them here.
    - `just ci`: fmt, clippy and tests for the branch without opening a PR.
    - Map changes need no build at all: preview them with opennet-map's
      `tools/map-preview/serve.py`, or point a dev build at it (Settings →
@@ -71,6 +72,9 @@ repo.
 |---|---|---|
 | Package | `io.github.opennet_sastra.opennet` | same + `.dev` (installs next to it) |
 | More → Developer tools, map simulator, live map URL | hidden | shown |
+| GitHub Releases | yes | no (only to `DEV_RELEASES_REPO`, if set) |
+| Google Play | closed and open testing, production | internal testing |
+| Microsoft Store | yes | no |
 | Update check | this repo's releases | the public repo in the `DEV_RELEASES_REPO` variable; none if unset |
 
 A private dev repo's releases can't be read by the app (no token ships in
@@ -78,7 +82,7 @@ an APK). For in-app updates of dev builds, create a public, empty repo (e.g.
 `megabyte44/opennet-dev-releases`), set the dev repo's Actions **variable**
 `DEV_RELEASES_REPO` to it and the **secret** `DEV_RELEASES_TOKEN` to a
 fine-grained token with "Contents: read and write" on that repo only. Each
-dev release is then also published there. Local debug builds show the
+version is then released there and in the dev repo. Local debug builds show the
 developer tools and check the official repo.
 
 ## What gets published

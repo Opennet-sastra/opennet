@@ -24,7 +24,7 @@
                 android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:textColor="@color/widget_text" android:textSize="14sp"
                 android:maxLines="1" android:ellipsize="end"
-                android:fontFamily="sans-serif-medium"
+                android:fontFamily="@font/widget_urbanist_display"
                 android:text="@string/widget_attendance_title" />
 
             <TextView
@@ -32,7 +32,8 @@
                 android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
                 android:textColor="@color/widget_text_muted" android:textSize="12sp"
                 android:maxLines="1" android:ellipsize="end"
-                android:layout_marginStart="8dp" />
+                android:layout_marginStart="8dp"
+                android:fontFamily="@font/widget_urbanist_text" />
 
             <ImageView
                 android:id="@+id/widget_logo"
@@ -64,7 +65,7 @@
                 android:layout_alignBottom="@id/widget_gauge"
                 android:gravity="center" android:includeFontPadding="false"
                 android:text="—" android:textColor="@color/widget_text"
-                android:textSize="28sp" android:textStyle="bold" android:maxLines="1" />
+                android:textSize="28sp" android:fontFamily="@font/widget_urbanist_display" android:maxLines="1" />
         </RelativeLayout>
 
         <TextView
@@ -72,14 +73,15 @@
             android:layout_width="match_parent" android:layout_height="wrap_content"
             android:textColor="@color/widget_text" android:textSize="13sp"
             android:maxLines="1" android:ellipsize="end"
-            android:gravity="center" android:fontFamily="sans-serif-medium" />
+            android:gravity="center" android:fontFamily="@font/widget_urbanist_text_semibold" />
 
         <TextView
             android:id="@+id/widget_updated"
             android:layout_width="match_parent" android:layout_height="wrap_content"
             android:textColor="@color/widget_text_muted" android:textSize="11sp"
             android:maxLines="1" android:ellipsize="end"
-            android:gravity="center" android:layout_marginTop="2dp" android:text="@string/widget_open" />
+            android:gravity="center" android:layout_marginTop="2dp" android:text="@string/widget_open"
+            android:fontFamily="@font/widget_urbanist_text" />
 
         <TextView
             android:layout_width="match_parent" android:layout_height="0dp"

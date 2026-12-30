@@ -50,7 +50,7 @@ pub fn GradeDistributionChart(distribution: GradeDistribution) -> Element {
                                 key: "{name}",
                                 class: "ui-press",
                                 r#type: "button",
-                                style: "text-align:left;width:100%",
+                                style: "text-align:left;width:100%;min-height:var(--m-touch-min)",
                                 "aria-expanded": if expanded { "true" } else { "false" },
                                 onclick: move |_| {
                                     let next = if open() == Some(grade.clone()) { None } else { Some(grade.clone()) };

@@ -116,7 +116,7 @@ pub fn AddFriendSheet(
                     onclick: submit,
                 }
             },
-            Stack { gap: Space::Md,
+            Stack { gap: Space::Lg,
                 Text { variant: TextVariant::Caption,
                     "This phone reads their timetable from SASTRA's parent portal and keeps it, with their date of birth, only here. Add only friends who gave you their date of birth."
                 }

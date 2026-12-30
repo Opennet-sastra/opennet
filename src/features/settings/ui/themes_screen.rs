@@ -100,7 +100,7 @@ pub fn ThemeOptions(
     onchange: EventHandler<Appearance>,
 ) -> Element {
     rsx! {
-        div { class: "ui-themes",
+        div { class: "ui-themes ui-themes--options",
             Card { padded: false,
                 ListRow {
                     title: "Match phone",
@@ -153,11 +153,13 @@ pub fn ThemeOptions(
             }
             Section { title: "Typeface",
                 div { class: "ui-themes__fonts", role: "group", "aria-label": "Typeface",
-                    for font in Font::ALL {
+                    // `InterPlex` is Inter under an old preference id: one chip.
+                    for font in Font::ALL.into_iter().filter(|f| *f != Font::InterPlex) {
                         Chip {
                             key: "{font.attr()}",
                             label: font.label().to_owned(),
-                            selected: saved.font == font,
+                            selected: saved.font == font
+                                || (font == Font::Inter && saved.font == Font::InterPlex),
                             onclick: move |_| onchange.call(Appearance { font, ..saved }),
                         }
                     }
@@ -170,10 +172,11 @@ pub fn ThemeOptions(
 /// Screen layout. The tiles bring their own (see `theme_picker`).
 pub(crate) const CSS: &str = "\
 .ui-themes{display:flex;flex-direction:column;gap:var(--space-lg);padding-bottom:var(--space-md)}\
+.ui-themes--options{gap:var(--space-md)}\
 .ui-themes__now{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-sm) var(--space-md)}\
 .ui-themes__text{flex:1 1 150px;display:flex;flex-direction:column;gap:var(--space-xs);min-width:0}\
-.ui-themes__title{margin:0;font-size:var(--fs-title);font-weight:700;line-height:1.25;color:var(--c-text)}\
-.ui-themes__mood{margin:0;font-size:var(--fs-sm);line-height:1.35;color:var(--c-text-secondary)}\
+.ui-themes__title{margin:0;font:var(--type-title);color:var(--c-text)}\
+.ui-themes__mood{margin:0;font:var(--type-caption);line-height:1.35;color:var(--c-text-secondary)}\
 .ui-themes__fonts{display:flex;flex-wrap:wrap;gap:var(--space-sm)}";
 
 #[cfg(test)]

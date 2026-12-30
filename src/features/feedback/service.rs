@@ -3,6 +3,7 @@
 //! otherwise with the anon key.
 
 use super::logic::{hex_id, is_hex_id, platform, Report};
+use crate::core::reach::Reach;
 use crate::core::supabase::{http, SupabaseConfig};
 use crate::features::account::state::AccountState;
 use crate::features::campus_map::presence::{self, PresenceError};
@@ -76,7 +77,7 @@ pub async fn submit(account: AccountState, report: &Report) -> Result<(), Presen
         .header("apikey", &cfg.anon_key)
         .bearer_auth(&cfg.anon_key)
         .json(&args)
-        .send()
+        .reach()
         .await
         .map_err(|e| PresenceError::Network(e.to_string()))?;
     let status = response.status();

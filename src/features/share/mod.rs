@@ -85,7 +85,7 @@ pub fn ShareScreen() -> Element {
     rsx! {
         Screen {
             header: rsx! { TopBar { title: "Share opennet", back: true } },
-            Stack { gap: Space::Lg,
+            Stack { gap: Space::Md,
                 Card {
                     Stack { gap: Space::Md,
                         Text { variant: TextVariant::Heading, "Scan to download" }

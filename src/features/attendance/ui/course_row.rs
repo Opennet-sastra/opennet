@@ -77,7 +77,7 @@ pub fn CourseRow(course: CourseView, target: Target, on_open: Option<EventHandle
             },
             Stack { gap: Space::Xs,
                 Stack { axis: Axis::Horizontal, align: Align::Between,
-                    span { class: "ui-row__title", "{name}" }
+                    span { class: "ui-row__title", style: "min-width:0", "{name}" }
                     span { class: "ui-row__title", style: "flex:none;color:{tone.text_var()};font-variant-numeric:tabular-nums", "{pct_label}" }
                 }
                 ProgressBar { value: pct, tone, label: name.clone() }

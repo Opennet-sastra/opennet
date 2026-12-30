@@ -8,7 +8,7 @@ use crate::features::fees::logic::{self, DueState};
 use crate::features::fees::model::{DemandStatus, FeeId};
 use crate::features::fees::service::today_ist;
 use crate::features::fees::state::use_fees;
-use crate::ui::primitives::{Badge, BadgeFill, ListRow, Text, TextVariant};
+use crate::ui::primitives::{Badge, BadgeFill, ListRow};
 use crate::ui::theme::Tone;
 
 /// ListRow: title, subtitle = formatted due date + `logic::due_label`,
@@ -56,7 +56,7 @@ pub fn DemandRow(id: FeeId) -> Element {
     let anchor = dom_id("d", &id.0);
     let trailing = rsx! {
         span { id: "{anchor}" }
-        Text { variant: TextVariant::Body, "{amount}" }
+        span { class: "ui-text", style: "font:var(--type-body);font-weight:600", "{amount}" }
     };
     let badges = status_badge.is_some() || unseen || focused;
     let below = badges.then(|| {

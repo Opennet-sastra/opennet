@@ -42,7 +42,7 @@ pub fn LabDayPicker(
                     },
                 }
             },
-            Stack { gap: Space::Md,
+            Stack { gap: Space::Lg,
                 Text { variant: TextVariant::Caption,
                     "{course_code} is on more than one day. Pick the one your batch attends; the Timetable tab follows it."
                 }

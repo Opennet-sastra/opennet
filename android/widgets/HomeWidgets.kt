@@ -201,9 +201,10 @@ abstract class HomeWidget : AppWidgetProvider() {
      *
      * From Android 12 every row travels with the card, so the launcher can
      * scroll without us. Before that it asks [service] for each row, which
-     * leaves the list blank whenever the phone has stopped our process. */
+     * leaves the list blank whenever the phone has stopped our process. [font]
+     * is the pair [rows] was made with. */
     protected fun RemoteViews.rows(
-        context: Context, id: Int, list: Int, data: JSONObject?, rows: Rows<*>, service: Class<*>, tap: String, vararg flags: Pair<String, Boolean>,
+        context: Context, id: Int, list: Int, data: JSONObject?, font: String, rows: Rows<*>, service: Class<*>, tap: String, vararg flags: Pair<String, Boolean>,
     ) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val items = RemoteViews.RemoteCollectionItems.Builder().setHasStableIds(false).setViewTypeCount(Rows.VIEW_TYPES)
@@ -212,7 +213,9 @@ abstract class HomeWidget : AppWidgetProvider() {
         } else {
             val intent = Intent(context, service).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
             for ((name, value) in flags) intent.putExtra(name, value)
-            // The data URI, which carries the flags too, keeps the launcher
+            // A new font is a new adapter: the launcher caches row view types.
+            intent.putExtra(Rows.FONT, font)
+            // The data URI, which carries the flags and font too, keeps the launcher
             // from sharing one adapter between two cards or between two sizes
             // that show different rows.
             intent.data = Uri.parse(intent.toUri(Intent.URI_INTENT_SCHEME))
@@ -234,6 +237,160 @@ abstract class HomeWidget : AppWidgetProvider() {
         return PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
     }
 }
+
+/** The layouts and fonts of one font pair, named statically so R8 keeps them.
+ * tools/android-stage.sh writes the suffixed layouts. */
+class WidgetLayouts(
+    val displayFont: Int, val textFont: Int,
+    val attendance: Int,
+    val attendanceSmall: Int,
+    val attendanceWide: Int,
+    val classCard: Int,
+    val list: Int,
+    val listRow: Int,
+    val listLine: Int,
+    val mess: Int,
+    val messWide: Int,
+    val messFull: Int,
+    val messRow: Int,
+) {
+    companion object {
+        private val urbanist = WidgetLayouts(
+            R.font.widget_urbanist_display,
+            R.font.widget_urbanist_text,
+            R.layout.widget_attendance,
+            R.layout.widget_attendance_small,
+            R.layout.widget_attendance_wide,
+            R.layout.widget_class,
+            R.layout.widget_list,
+            R.layout.widget_list_row,
+            R.layout.widget_list_line,
+            R.layout.widget_mess,
+            R.layout.widget_mess_wide,
+            R.layout.widget_mess_full,
+            R.layout.widget_mess_row,
+        )
+
+        /** The set for the snapshot's font id. An unknown or missing id, and
+         * any phone before API 26, gets the original layouts. */
+        fun of(font: String?) = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) urbanist else when (font) {
+            "inter" -> WidgetLayouts(
+                R.font.widget_inter_display,
+                R.font.widget_inter_text,
+                R.layout.widget_attendance_inter,
+                R.layout.widget_attendance_small_inter,
+                R.layout.widget_attendance_wide_inter,
+                R.layout.widget_class_inter,
+                R.layout.widget_list_inter,
+                R.layout.widget_list_row_inter,
+                R.layout.widget_list_line_inter,
+                R.layout.widget_mess_inter,
+                R.layout.widget_mess_wide_inter,
+                R.layout.widget_mess_full_inter,
+                R.layout.widget_mess_row_inter,
+            )
+            "barlow" -> WidgetLayouts(
+                R.font.widget_barlow_display,
+                R.font.widget_dm_sans_text,
+                R.layout.widget_attendance_barlow,
+                R.layout.widget_attendance_small_barlow,
+                R.layout.widget_attendance_wide_barlow,
+                R.layout.widget_class_barlow,
+                R.layout.widget_list_barlow,
+                R.layout.widget_list_row_barlow,
+                R.layout.widget_list_line_barlow,
+                R.layout.widget_mess_barlow,
+                R.layout.widget_mess_wide_barlow,
+                R.layout.widget_mess_full_barlow,
+                R.layout.widget_mess_row_barlow,
+            )
+            "dm_sans" -> WidgetLayouts(
+                R.font.widget_dm_sans_display,
+                R.font.widget_dm_sans_text,
+                R.layout.widget_attendance_dm_sans,
+                R.layout.widget_attendance_small_dm_sans,
+                R.layout.widget_attendance_wide_dm_sans,
+                R.layout.widget_class_dm_sans,
+                R.layout.widget_list_dm_sans,
+                R.layout.widget_list_row_dm_sans,
+                R.layout.widget_list_line_dm_sans,
+                R.layout.widget_mess_dm_sans,
+                R.layout.widget_mess_wide_dm_sans,
+                R.layout.widget_mess_full_dm_sans,
+                R.layout.widget_mess_row_dm_sans,
+            )
+            "manrope" -> WidgetLayouts(
+                R.font.widget_manrope_display,
+                R.font.widget_manrope_text,
+                R.layout.widget_attendance_manrope,
+                R.layout.widget_attendance_small_manrope,
+                R.layout.widget_attendance_wide_manrope,
+                R.layout.widget_class_manrope,
+                R.layout.widget_list_manrope,
+                R.layout.widget_list_row_manrope,
+                R.layout.widget_list_line_manrope,
+                R.layout.widget_mess_manrope,
+                R.layout.widget_mess_wide_manrope,
+                R.layout.widget_mess_full_manrope,
+                R.layout.widget_mess_row_manrope,
+            )
+            "geist" -> WidgetLayouts(
+                R.font.widget_geist_display,
+                R.font.widget_geist_text,
+                R.layout.widget_attendance_geist,
+                R.layout.widget_attendance_small_geist,
+                R.layout.widget_attendance_wide_geist,
+                R.layout.widget_class_geist,
+                R.layout.widget_list_geist,
+                R.layout.widget_list_row_geist,
+                R.layout.widget_list_line_geist,
+                R.layout.widget_mess_geist,
+                R.layout.widget_mess_wide_geist,
+                R.layout.widget_mess_full_geist,
+                R.layout.widget_mess_row_geist,
+            )
+            "space_grotesk" -> WidgetLayouts(
+                R.font.widget_space_grotesk_display,
+                R.font.widget_space_grotesk_text,
+                R.layout.widget_attendance_space_grotesk,
+                R.layout.widget_attendance_small_space_grotesk,
+                R.layout.widget_attendance_wide_space_grotesk,
+                R.layout.widget_class_space_grotesk,
+                R.layout.widget_list_space_grotesk,
+                R.layout.widget_list_row_space_grotesk,
+                R.layout.widget_list_line_space_grotesk,
+                R.layout.widget_mess_space_grotesk,
+                R.layout.widget_mess_wide_space_grotesk,
+                R.layout.widget_mess_full_space_grotesk,
+                R.layout.widget_mess_row_space_grotesk,
+            )
+            "serif" -> WidgetLayouts(
+                R.font.widget_serif_display,
+                R.font.widget_dm_sans_text,
+                R.layout.widget_attendance_serif,
+                R.layout.widget_attendance_small_serif,
+                R.layout.widget_attendance_wide_serif,
+                R.layout.widget_class_serif,
+                R.layout.widget_list_serif,
+                R.layout.widget_list_row_serif,
+                R.layout.widget_list_line_serif,
+                R.layout.widget_mess_serif,
+                R.layout.widget_mess_wide_serif,
+                R.layout.widget_mess_full_serif,
+                R.layout.widget_mess_row_serif,
+            )
+            else -> urbanist
+        }
+    }
+}
+
+/** The face itself, for measuring text. Before API 26 the cards use the system
+ * font, and so does the measure. */
+private fun face(context: Context, font: Int): Typeface =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.resources.getFont(font) else Typeface.DEFAULT_BOLD
+
+private fun measure(text: String, size: Float, typeface: Typeface) =
+    Paint().also { it.typeface = typeface; it.textSize = size }.measureText(text)
 
 /** Theme roles come directly from OpenNet's active Palette. */
 class WidgetColors(private val context: Context, private val colors: JSONObject?) {
@@ -259,6 +416,9 @@ class WidgetColors(private val context: Context, private val colors: JSONObject?
      * done. Only the class that is on gets `primary` in full. */
     val soft = over(primary, 0.45f)
     val quiet = over(text, 0.2f)
+
+    /** The active font pair's layouts. */
+    val layouts = WidgetLayouts.of(colors?.optString("font"))
 
     /** [color] at [alpha] over the surface, as one opaque colour, because a
      * colour filter on an opaque shape would blend with the shape instead. */
@@ -323,7 +483,7 @@ private class Gauge(private val context: Context, private val colors: WidgetColo
 
     /** The largest size, in pixels, at which [text] is at most [width] dp wide. */
     fun fit(text: String, width: Float, max: Float): Float {
-        val one = Paint().apply { typeface = Typeface.DEFAULT_BOLD; textSize = 100f }.measureText(text) / 100
+        val one = measure(text, 100f, face(context, colors.layouts.displayFont)) / 100
         return min(max * dp, width * dp / one)
     }
 
@@ -353,9 +513,9 @@ class AttendanceWidget : HomeWidget() {
         val radius = if (wide) beside else tall
         val small = radius < 44
         val layout = when {
-            small -> R.layout.widget_attendance_small
-            wide -> R.layout.widget_attendance_wide
-            else -> R.layout.widget_attendance
+            small -> colors.layouts.attendanceSmall
+            wide -> colors.layouts.attendanceWide
+            else -> colors.layouts.attendance
         }
         val absent = when (val hours = card?.getInt("absent")) {
             null -> if (signedIn) "Open the app to sync" else "Open the app to sign in"
@@ -418,11 +578,12 @@ class ClassWidget : HomeWidget() {
         val header = left >= 0
         if (!header) left += 26
         fun take(dp: Int, wanted: Boolean = true) = (wanted && left >= dp).also { if (it) left -= dp }
-        // About 7 dp a letter, plus the two icons and their gaps.
         // A name too long for one line goes before a room too long for its own.
         val size = if (big) 24 else if (room.tw < 200) 17 else 20
-        val long = title.length * size * 0.52f > room.tw - 28
-        val beside = venue.isNotEmpty() && time.isNotEmpty() && (time.length + venue.length) * 7 + 52 <= room.tw - 28
+        val long = measure(title, size.toFloat(), face(context, colors.layouts.displayFont)) > room.tw - 28
+        val body = face(context, colors.layouts.textFont)
+        // 52 dp is the two icons and their gaps.
+        val beside = venue.isNotEmpty() && time.isNotEmpty() && measure(time, 13f, body) + measure(venue, 13f, body) + 52 <= room.tw - 28
         val below = take(20, venue.isNotEmpty() && !beside && !(long && time.isNotEmpty() && room.tw in 200 until 300))
         // With no line of its own, a long room is cut short rather than lost.
         val side = beside || (venue.isNotEmpty() && !below && room.tw >= 200)
@@ -432,7 +593,7 @@ class ClassWidget : HomeWidget() {
         val line = !strip && take(20, next.isNotEmpty())
         val lines = if (take(if (big) 30 else 24)) 2 else 1
 
-        return RemoteViews(context.packageName, R.layout.widget_class).apply {
+        return RemoteViews(context.packageName, colors.layouts.classCard).apply {
             setOnClickPendingIntent(R.id.widget_root, open(context, "timetable"))
             base(colors)
             if (tight) tighten(context)
@@ -498,15 +659,16 @@ class ListWidget : HomeWidget() {
             !signedIn -> listOf("\uD83D\uDD12", "Not signed in", "Open the app to sign in")
             else -> listOf("\uD83D\uDCC5", "No timetable yet", "Open the app to sync")
         }
-        return RemoteViews(context.packageName, R.layout.widget_list).apply {
+        return RemoteViews(context.packageName, colors.layouts.list).apply {
             setOnClickPendingIntent(R.id.widget_root, open(context, "timetable"))
             base(colors)
             heading(colors, card?.getString("day") ?: "Timetable", if (room.tw < 200) "" else card?.getString("header").orEmpty())
             if (room.th < 150) tighten(context, 8)
             val short = room.th < 280
             val narrow = room.tw < 200
+            val font = data?.optJSONObject("colors")?.optString("font").orEmpty()
             rows(
-                context, id, R.id.widget_list, data, ListRows(context, short, narrow), ListService::class.java, "timetable",
+                context, id, R.id.widget_list, data, font, ListRows(context, font, short, narrow), ListService::class.java, "timetable",
                 Rows.SHORT to short, Rows.NARROW to narrow,
             )
             empty(R.id.widget_list, colors, room, emoji, title, subtitle)
@@ -527,9 +689,9 @@ class MessWidget : HomeWidget() {
         val signedIn = data?.optBoolean("signed_in") == true
         val tap = card?.getString("tap") ?: "home"
         val layout = when {
-            room.tw >= 400 -> R.layout.widget_mess_full
-            room.tw >= 280 -> R.layout.widget_mess_wide
-            else -> R.layout.widget_mess
+            room.tw >= 400 -> colors.layouts.messFull
+            room.tw >= 280 -> colors.layouts.messWide
+            else -> colors.layouts.mess
         }
         val special = card?.getString("special").orEmpty()
         val served = (card?.getJSONArray("items")?.length() ?: 0) > 0
@@ -541,8 +703,9 @@ class MessWidget : HomeWidget() {
             heading(colors, card?.getString("title") ?: "Mess menu", if (room.tw < 220) "" else card?.optString("place").orEmpty())
             setInt(R.id.widget_icon, "setColorFilter", colors.primary)
             if (room.th < 130) tighten(context)
+            val font = data?.optJSONObject("colors")?.optString("font").orEmpty()
             rows(
-                context, id, R.id.widget_items, data, MessRows(context, !strip), MessService::class.java, tap,
+                context, id, R.id.widget_items, data, font, MessRows(context, font, !strip), MessService::class.java, tap,
                 Rows.SPECIAL to !strip,
             )
             show(R.id.widget_strip, strip)
@@ -564,18 +727,21 @@ class MessWidget : HomeWidget() {
 
 class ListService : RemoteViewsService() {
     override fun onGetViewFactory(intent: Intent): RemoteViewsFactory = ListRows(
-        applicationContext, intent.getBooleanExtra(Rows.SHORT, false), intent.getBooleanExtra(Rows.NARROW, false),
+        applicationContext, intent.getStringExtra(Rows.FONT),
+        intent.getBooleanExtra(Rows.SHORT, false), intent.getBooleanExtra(Rows.NARROW, false),
     )
 }
 
 class MessService : RemoteViewsService() {
     override fun onGetViewFactory(intent: Intent): RemoteViewsFactory =
-        MessRows(applicationContext, intent.getBooleanExtra(Rows.SPECIAL, false))
+        MessRows(applicationContext, intent.getStringExtra(Rows.FONT), intent.getBooleanExtra(Rows.SPECIAL, false))
 }
 
 /** Rows and colors of a scrolling card, always from one snapshot. [all] makes
  * them at once (Android 12 on); the rest serves them one by one before that. */
-abstract class Rows<T>(protected val context: Context) : RemoteViewsService.RemoteViewsFactory {
+abstract class Rows<T>(protected val context: Context, font: String?) : RemoteViewsService.RemoteViewsFactory {
+    // Fixed for the adapter's life, so its row view types never change.
+    protected val layouts = WidgetLayouts.of(font)
     private var rows = emptyList<T>()
     private var colors = WidgetColors(context, null)
     private var seen: JSONObject? = null
@@ -587,6 +753,8 @@ abstract class Rows<T>(protected val context: Context) : RemoteViewsService.Remo
         const val NARROW = "narrow"
         /** The day's special is a row, not a strip on the card. */
         const val SPECIAL = "special"
+        /** The adapter's font pair. */
+        const val FONT = "font"
         /** Different row layouts one list may mix. */
         const val VIEW_TYPES = 2
     }
@@ -625,7 +793,8 @@ abstract class Rows<T>(protected val context: Context) : RemoteViewsService.Remo
     override fun onDestroy() {}
 }
 
-private class ListRows(context: Context, private val short: Boolean, private val narrow: Boolean) : Rows<JSONObject>(context) {
+private class ListRows(context: Context, font: String?, private val short: Boolean, private val narrow: Boolean) :
+    Rows<JSONObject>(context, font) {
     override fun read(data: JSONObject?): List<JSONObject> {
         val rows = data?.optJSONObject("list")?.optJSONArray("rows") ?: return emptyList()
         val all = List(rows.length()) { rows.getJSONObject(it) }
@@ -639,7 +808,7 @@ private class ListRows(context: Context, private val short: Boolean, private val
         // Finished classes and breaks fold to one quiet line.
         val line = state == "past" || row.optBoolean("pause")
         val (start, detail) = row.getString("start") to row.getString("detail")
-        return RemoteViews(context.packageName, if (line) R.layout.widget_list_line else R.layout.widget_list_row).apply {
+        return RemoteViews(context.packageName, if (line) layouts.listLine else layouts.listRow).apply {
             setInt(R.id.row_accent, "setColorFilter", if (now) colors.primary else if (line) colors.quiet else colors.soft)
             setTextViewText(R.id.row_start, start)
             setTextViewText(R.id.row_title, row.getString("title"))
@@ -665,7 +834,7 @@ private class ListRows(context: Context, private val short: Boolean, private val
 }
 
 /** One dish per row. */
-private class MessRows(context: Context, private val withSpecial: Boolean) : Rows<String>(context) {
+private class MessRows(context: Context, font: String?, private val withSpecial: Boolean) : Rows<String>(context, font) {
     override fun read(data: JSONObject?): List<String> {
         val card = data?.optJSONObject("mess") ?: return emptyList()
         val items = card.getJSONArray("items")
@@ -675,7 +844,7 @@ private class MessRows(context: Context, private val withSpecial: Boolean) : Row
     }
 
     override fun view(row: String, colors: WidgetColors) =
-        RemoteViews(context.packageName, R.layout.widget_mess_row).apply {
+        RemoteViews(context.packageName, layouts.messRow).apply {
             setInt(R.id.row_accent, "setColorFilter", colors.soft)
             setTextViewText(R.id.row_title, row)
             setTextColor(R.id.row_title, colors.text)

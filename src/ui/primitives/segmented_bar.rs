@@ -94,7 +94,7 @@ fn seg_colour(tone: Tone) -> &'static str {
     }
 }
 
-pub(crate) const CSS: &str = ".ui-segbar{display:flex;flex-direction:column;gap:var(--space-sm);min-width:0}.ui-segbar__track{position:relative;display:flex;overflow:hidden;border-radius:var(--radius-full);background:var(--c-surface-alt)}.ui-segbar__seg{height:100%}.ui-segbar__marker{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--c-text)}.ui-segbar__legend{display:flex;flex-wrap:wrap;gap:var(--space-xs) var(--space-md);font-size:var(--fs-sm);color:var(--c-text-secondary)}.ui-segbar__key{display:inline-flex;align-items:center;gap:var(--space-xs)}.ui-segbar__dot{width:8px;height:8px;border-radius:50%}";
+pub(crate) const CSS: &str = ".ui-segbar{display:flex;flex-direction:column;gap:var(--space-sm);min-width:0}.ui-segbar__track{position:relative;display:flex;overflow:hidden;border-radius:var(--radius-full);background:var(--c-surface-alt)}.ui-segbar__seg{height:100%}.ui-segbar__marker{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--c-text)}.ui-segbar__legend{display:flex;flex-wrap:wrap;gap:var(--space-xs) var(--space-md);font:var(--type-caption);color:var(--c-text-secondary)}.ui-segbar__key{display:inline-flex;align-items:center;gap:var(--space-xs)}.ui-segbar__dot{width:8px;height:8px;border-radius:50%}";
 
 #[cfg(test)]
 mod tests {

@@ -16,6 +16,14 @@ use crate::ui::theme::Space;
 pub fn FundraiserScreen() -> Element {
     let mut sheet = use_signal(|| false);
     let support = SUPPORT.read().clone();
+    if crate::core::channel::STORE {
+        return rsx! {
+            Screen {
+                header: rsx! { TopBar { title: "Support opennet", back: true } },
+                StoreSupport { support }
+            }
+        };
+    }
     rsx! {
         Screen {
             header: rsx! { TopBar { title: "Support opennet", back: true } },
@@ -44,20 +52,10 @@ pub(crate) fn thanks_body(supporter: &Supporter) -> String {
 #[component]
 pub(crate) fn SupportPitch(support: Support, on_support: EventHandler<()>) -> Element {
     rsx! {
-        if let Some(s) = support.supporter {
-            Card { variant: CardVariant::Tinted,
-                Stack { gap: Space::Sm,
-                    span { style: "color:var(--c-accent)",
-                        Icon { name: IconName::Heart, size: 28 }
-                    }
-                    Text { variant: TextVariant::Heading, "{thanks_title(support.friends)}" }
-                    Text { variant: TextVariant::Body, "{thanks_body(&s)}" }
-                }
-            }
-        }
+        Thanks { support }
         Card { variant: CardVariant::Main,
             Stack { gap: Space::Md,
-                Text { variant: TextVariant::Title, "Keep opennet free" }
+                Text { variant: TextVariant::Headline, "Keep opennet free" }
                 Text { variant: TextVariant::Body, "No ads, no tracking, nothing to sell. If opennet helps you, even ₹10 helps." }
                 Button {
                     label: "Choose an amount",
@@ -87,6 +85,66 @@ pub(crate) fn SupportPitch(support: Support, on_support: EventHandler<()>) -> El
             }
             Text { variant: TextVariant::Caption, "{BY_HAND}" }
         }
+        WhyItNeedsHelp {}
+    }
+}
+
+/// The screen in a store build: the same reasons, and where to go, in words.
+#[component]
+pub(crate) fn StoreSupport(support: Support) -> Element {
+    rsx! {
+        Thanks { support }
+        Card { variant: CardVariant::Main,
+            Stack { gap: Space::Md,
+                Text { variant: TextVariant::Title, "Keep opennet free" }
+                Text { variant: TextVariant::Body, "No ads, no tracking, nothing to sell." }
+                Text { variant: TextVariant::Body, "{STORE_WHERE}" }
+            }
+        }
+        Section { title: "What supporters get",
+            Card { padded: false,
+                ListRow {
+                    title: "10 friends",
+                    subtitle: "Instead of 5, on the live map",
+                    leading: IconName::Users,
+                }
+                ListRow {
+                    title: "150 requests a day",
+                    subtitle: "Instead of 100, for friends and the map",
+                    leading: IconName::Check,
+                }
+            }
+        }
+        WhyItNeedsHelp {}
+    }
+}
+
+/// Plain words only: a link or a button here breaks Google Play's rules.
+pub(crate) const STORE_WHERE: &str =
+    "Nothing is sold in this app. To support opennet, visit our website or our GitHub page.";
+
+/// A supporter's thank-you; nothing for everyone else.
+#[component]
+fn Thanks(support: Support) -> Element {
+    rsx! {
+        if let Some(s) = support.supporter {
+            Card { variant: CardVariant::Tinted,
+                Stack { gap: Space::Sm,
+                    span { style: "color:var(--c-accent)",
+                        Icon { name: IconName::Heart, size: 28 }
+                    }
+                    Text { variant: TextVariant::Heading, "{thanks_title(support.friends)}" }
+                    Text { variant: TextVariant::Body, "{thanks_body(&s)}" }
+                }
+            }
+        }
+    }
+}
+
+/// What the money pays for.
+#[component]
+fn WhyItNeedsHelp() -> Element {
+    rsx! {
         Section { title: "Why it needs help",
             Card { padded: false,
                 ListRow {
@@ -105,6 +163,18 @@ pub(crate) fn SupportPitch(support: Support, on_support: EventHandler<()>) -> El
                     leading: IconName::Share,
                 }
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::STORE_WHERE;
+
+    #[test]
+    fn the_store_text_has_no_price_and_no_address() {
+        for word in ["₹", "http", "www", ".tech", "upi", "UPI", "pay"] {
+            assert!(!STORE_WHERE.contains(word), "{word}");
         }
     }
 }

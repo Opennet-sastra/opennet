@@ -1,6 +1,6 @@
 [package]
 name = "opennet"
-version = "1.6.5"
+version = "1.6.6"
 edition = "2021"
 license = "MIT OR Apache-2.0"
 description = "Open-source SASTRA student app built on sastrakit."
@@ -45,7 +45,7 @@ dioxus-ssr = "=0.7.10"
 # Reads the theme pictures to check text contrast on them; already in the tree.
 image-webp = "0.2"
 # Async tests (the app's own tokio build has no runtime; dioxus drives futures).
-tokio = { version = "1", default-features = false, features = ["macros", "rt"] }
+tokio = { version = "1", default-features = false, features = ["macros", "rt", "net", "io-util"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
 android_logger = "0.14"

@@ -82,7 +82,7 @@ pub(crate) fn SyncSummary(rows: Vec<StatusRow>, #[props(default)] sync_error: bo
         Card { variant: CardVariant::Main,
             Stack { gap: Space::Xs,
                 Text { variant: TextVariant::Caption, "Last sync" }
-                Text { variant: TextVariant::Title, tone, "{title}" }
+                Text { variant: TextVariant::Headline, tone, "{title}" }
                 Text { variant: TextVariant::Body, "{detail}" }
             }
         }

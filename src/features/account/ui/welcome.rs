@@ -127,7 +127,7 @@ const G_MARK: &str = r##"<svg viewBox="0 0 48 48" width="20" height="20" xmlns="
 
 /// Fixed colours on purpose: Google's button looks the same in every theme.
 const GOOGLE_CSS: &str = "\
-.ob-google{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;height:56px;padding:0 var(--space-xl);border-radius:var(--radius-full);background:#FFFFFF;color:#1F1F1F;border:1px solid #747775;font-weight:600;font-size:var(--fs-md);white-space:nowrap;transition:transform 120ms ease,box-shadow 160ms ease,opacity 160ms ease}\
+.ob-google{display:flex;align-items:center;justify-content:center;gap:var(--space-md);width:100%;height:56px;padding:0 var(--space-xl);border-radius:var(--radius-full);background:#FFFFFF;color:#1F1F1F;border:1px solid #747775;font:var(--type-body);font-weight:600;white-space:nowrap;transition:transform 120ms ease,box-shadow 160ms ease,opacity 160ms ease}\
 .ob-google:active:not(:disabled){box-shadow:0 1px 6px rgba(0,0,0,.2)}\
 .ob-google:disabled{opacity:.8;cursor:default}\
 .ob-google__mark{display:flex}\

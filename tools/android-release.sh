@@ -11,7 +11,9 @@
 # versionCode at 1. This script fixes all three in the generated project and
 # re-runs Gradle:
 #   1. copies our launcher icons from android/res/ over dx's,
-#   2. sets versionCode from Cargo.toml (major*10000 + minor*100 + patch),
+#   2. sets versionCode from Cargo.toml (major*10000 + minor*100 + patch,
+#      then four digits: 9999, or OPENNET_BUILD_NUMBER for a test build. So a
+#      test build is newer than the last version and older than its own),
 #   3. declares the background receivers and job service (android/MainActivity.kt,
 #      src/background/), which dx has no setting for,
 #   4. runs `assembleRelease`: R8 with wry's and our keep rules, not debuggable,
@@ -57,7 +59,9 @@ version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 IFS=. read -r major minor patch <<<"$version"
 [[ "$major" =~ ^[0-9]+$ && "$minor" =~ ^[0-9]+$ && "$patch" =~ ^[0-9]+$ ]] || die "version $version is not X.Y.Z"
 ((minor < 100 && patch < 100)) || die "minor and patch must stay below 100 for versionCode"
-code=$((major * 10000 + minor * 100 + patch))
+build="${OPENNET_BUILD_NUMBER:-9999}"
+[[ "$build" =~ ^[1-9][0-9]{0,3}$ ]] || die "OPENNET_BUILD_NUMBER must be 1 to 9999"
+code=$(((major * 10000 + minor * 100 + patch) * 10000 + build))
 sed -i -E "s/^([[:space:]]*versionCode = )[0-9]+$/\1$code/" "$gradle_file"
 grep -qE "^[[:space:]]*versionCode = $code$" "$gradle_file" || die "could not set versionCode in $gradle_file"
 

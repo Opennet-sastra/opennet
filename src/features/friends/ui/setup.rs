@@ -147,7 +147,7 @@ pub(super) fn SetupSheet(
                                 }
                             },
                             _ => rsx! {
-                                Text { variant: TextVariant::Body,
+                                Text { variant: TextVariant::Caption,
                                     "Checking your date of birth for {reg_no} with the parent portal…"
                                 }
                             },
@@ -163,7 +163,7 @@ pub(super) fn SetupSheet(
             open: true,
             on_close,
             title: title.to_owned(),
-            Stack { gap: Space::Md, {body} }
+            Stack { gap: Space::Lg, {body} }
         }
     }
 }
@@ -181,7 +181,7 @@ fn ChooseAccount(on_chosen: EventHandler<()>) -> Element {
         .collect();
     let current = IDENTITY.read().account(&accounts).map(|a| a.id.clone());
     rsx! {
-        Text { variant: TextVariant::Body,
+        Text { variant: TextVariant::Caption,
             "Pick the portal account friends should get: its register number and timetable go with your QR. You can change it later."
         }
         if let Some(e) = error() {
@@ -277,8 +277,8 @@ pub(super) fn DobForm(reg_no: String, intro: String, error: Option<String>) -> E
         });
     };
     rsx! {
-        Stack { gap: Space::Md,
-            Text { variant: TextVariant::Body, "{intro}" }
+        Stack { gap: Space::Lg,
+            Text { variant: TextVariant::Caption, "{intro}" }
             TextField {
                 label: format!("Date of birth for {reg_no}"),
                 kind: FieldKind::Date,

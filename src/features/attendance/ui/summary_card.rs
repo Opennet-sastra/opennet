@@ -88,7 +88,7 @@ pub fn SummaryCard(
                             span { style: "font-size:0.72em", "{logic::percent_text(summary.percent)}" }
                         }
                         Stack { gap: Space::Xs, align: Align::Start,
-                            Text { variant: TextVariant::Heading,
+                            Text { variant: TextVariant::Headline,
                                 "{headline(summary.present, summary.total, target)}"
                             }
                             for line in details(summary.present, summary.total, target) {
@@ -97,24 +97,27 @@ pub fn SummaryCard(
                         }
                     }
                     if editing() {
-                        Stack { gap: Space::Xs, align: Align::Center,
-                            Stepper {
-                                label: "Attendance target",
-                                value: i32::from(target.0),
-                                min: 1,
-                                max: 100,
-                                format: format!("{}%", target.0),
-                                vertical: true,
-                                onchange: move |v: i32| {
-                                    on_target.call(Target(u8::try_from(v.clamp(1, 100)).unwrap_or(75)));
-                                },
-                            }
-                            Button {
-                                icon: IconName::Check,
-                                aria_label: "Done editing target",
-                                variant: ButtonVariant::Ghost,
-                                size: ButtonSize::Sm,
-                                onclick: move |_| editing.set(false),
+                        // Never squeezed, so the Done button keeps its width.
+                        div { style: "flex:none",
+                            Stack { gap: Space::Xs, align: Align::Center,
+                                Stepper {
+                                    label: "Attendance target",
+                                    value: i32::from(target.0),
+                                    min: 1,
+                                    max: 100,
+                                    format: format!("{}%", target.0),
+                                    vertical: true,
+                                    onchange: move |v: i32| {
+                                        on_target.call(Target(u8::try_from(v.clamp(1, 100)).unwrap_or(75)));
+                                    },
+                                }
+                                Button {
+                                    icon: IconName::Check,
+                                    aria_label: "Done editing target",
+                                    variant: ButtonVariant::Ghost,
+                                    size: ButtonSize::Sm,
+                                    onclick: move |_| editing.set(false),
+                                }
                             }
                         }
                     } else {

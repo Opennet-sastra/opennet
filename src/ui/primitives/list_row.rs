@@ -45,7 +45,8 @@ pub fn ListRow(
     let pressable = onclick.is_some() && !disabled;
     let show_chevron = chevron.unwrap_or(onclick.is_some() && selected.is_none());
     let mut class = String::from("ui-row");
-    if subtitle.is_some() {
+    // A time column and a line below make a row as tall as a subtitle does.
+    if subtitle.is_some() || lead.is_some() || below.is_some() {
         class.push_str(" ui-row--two-line");
     }
     if leading.is_some() || initial.is_some() {
@@ -121,19 +122,19 @@ pub fn ListRow(
 }
 
 pub(crate) const CSS: &str = ".ui-row{position:relative;display:flex;align-items:center;gap:var(--space-md);min-height:var(--m-row-h-compact);padding:var(--space-sm) var(--space-lg)}\
-.ui-row--two-line{min-height:var(--m-row-h)}\
+.ui-row--two-line{min-height:var(--m-row-h);padding-block:var(--space-md)}\
 .ui-row+.ui-row::before{content:'';position:absolute;top:0;right:0;left:var(--space-lg);border-top:1px solid var(--c-border)}\
 .ui-row--leading+.ui-row--leading::before{left:calc(var(--space-lg) + 40px + var(--space-md))}\
 .ui-row--plain+.ui-row--plain::before{left:calc(var(--space-lg) + 24px + var(--space-md))}.ui-row--pressable{cursor:pointer}.ui-row--pressable:active{background:var(--c-surface-alt)}.ui-row--disabled{opacity:0.45}\
 .ui-row__leading{flex:none;display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:var(--radius-full);background:var(--c-surface-alt);color:var(--c-accent)}\
-.ui-row--plain .ui-row__leading{width:24px;height:24px;border-radius:0;background:none}.ui-row__leading--text{font-size:var(--fs-lg);font-weight:600;color:var(--c-text);white-space:nowrap}\
+.ui-row--plain .ui-row__leading{width:24px;height:24px;border-radius:0;background:none}.ui-row__leading--text{font:var(--type-heading);color:var(--c-text);white-space:nowrap}\
 .ui-row__lead{flex:none}.ui-row__main{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-xs) var(--space-md)}\
-.ui-row__text{flex:1 1 7em;min-width:0;display:flex;flex-direction:column;gap:2px}\
-.ui-row__title{font-size:var(--fs-row);font-weight:600;line-height:1.35;color:var(--c-text);overflow-wrap:break-word}\
-.ui-row__subtitle{font-size:var(--fs-sm);line-height:1.35;color:var(--c-text-secondary);overflow-wrap:break-word}\
+.ui-row__text{flex:1 1 7em;min-width:0;display:flex;flex-direction:column;gap:var(--space-xxs)}\
+.ui-row__title{font:var(--type-row);color:var(--c-text);overflow-wrap:break-word}\
+.ui-row__subtitle{font:var(--type-caption);line-height:1.35;color:var(--c-text-secondary);overflow-wrap:break-word}\
+.ui-row__value{flex:0 1 auto;min-width:0;margin-left:auto;font:var(--type-body);color:var(--c-text-secondary);text-align:end;overflow-wrap:anywhere}\
 .ui-row__value--status{font-weight:600}\
-.ui-row__value{flex:0 1 auto;min-width:0;margin-left:auto;font-size:var(--fs-md);color:var(--c-text-secondary);text-align:end;overflow-wrap:anywhere}\
 .ui-row__trailing{flex:0 1 auto;min-width:0;max-width:100%;margin-left:auto;display:flex;align-items:center;justify-content:flex-end}\
 .ui-row__trailing .ui-stack--h{flex-wrap:wrap;justify-content:flex-end}\
-.ui-row__below{flex:1 0 100%;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-xs) var(--space-md);padding-top:2px}.ui-row__below:has(>.ui-badge:not(.ui-badge--quiet)){gap:var(--space-xs)}.ui-row__below .ui-badge:not(.ui-badge--quiet){padding:0 var(--space-sm)}\
+.ui-row__below{flex:1 0 100%;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-xs) var(--space-md);padding-top:var(--space-xxs)}.ui-row__below:has(>.ui-badge:not(.ui-badge--quiet)){gap:var(--space-xs)}.ui-row__below .ui-badge:not(.ui-badge--quiet){padding:0 var(--space-sm)}\
 .ui-row__chevron{flex:none;color:var(--c-text-muted);margin-inline-end:calc(-1 * var(--space-xs))}";

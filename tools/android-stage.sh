@@ -51,13 +51,32 @@ done
 # dx reuses the project. Remove only our generated widget files.
 kt="$main/kotlin/dev/dioxus/main"
 sed -i '/<!-- OpenNet widgets -->/,/<!-- End OpenNet widgets -->/d' "$manifest"
-rm -f "$kt/HomeWidgets.kt" "$main"/res/*/widget_*.xml
+rm -f "$kt/HomeWidgets.kt" "$main"/res/*/widget_*.xml "$main"/res/font/widget_*.ttf
 namespace=$(sed -nE 's/^[[:space:]]*namespace[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' "$root/app/build.gradle.kts")
 [[ -n "$namespace" ]] || die "missing Android namespace"
 # Start with the same activity as dx.
 sed "s/^typealias BuildConfig = .*\.BuildConfig$/typealias BuildConfig = $namespace.BuildConfig/" \
     android/MainActivity.kt > "$kt/MainActivity.kt"
 cp -R android/widgets/res/. "$main/res/"
+# Theme fonts. The layouts in the repo name the Urbanist set. Fonts named in XML
+# need API 26, so layout-v26 holds those and one copy per other font pair (same
+# view ids); HomeWidgets.kt picks a copy. `layout` keeps system fonts instead.
+mkdir -p "$main/res/layout-v26"
+for source in android/widgets/res/layout/widget_*.xml; do
+    name=$(basename "$source" .xml)
+    cp "$source" "$main/res/layout-v26/$name.xml"
+    sed -e 's|android:fontFamily="@font/widget_urbanist_display"|android:textStyle="bold"|g' \
+        -e 's|android:fontFamily="@font/widget_urbanist_text_semibold"|android:fontFamily="sans-serif-medium"|g' \
+        -e 's|android:fontFamily="@font/widget_urbanist_text"||g' \
+        "$source" > "$main/res/layout/$name.xml"
+    for pair in inter barlow dm_sans manrope geist space_grotesk serif; do
+        # Barlow Condensed and Instrument Serif are display faces only.
+        case $pair in barlow | serif) body=dm_sans ;; *) body=$pair ;; esac
+        sed -e "s|@font/widget_urbanist_display|@font/widget_${pair}_display|g" \
+            -e "s|@font/widget_urbanist_text|@font/widget_${body}_text|g" \
+            "$source" > "$main/res/layout-v26/${name}_$pair.xml"
+    done
+done
 # The launcher preview appears before JNI can supply the user's palette.
 # Generate the default (Carbon Coral light) colours from the same source as the app.
 awk '

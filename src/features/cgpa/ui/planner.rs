@@ -277,11 +277,11 @@ fn PlanResult(figure: PlanFigure, tone: Tone, text: String) -> Element {
                 Text { variant: TextVariant::Label, "{figure.label}" }
                 div { style: "display:flex;align-items:baseline;gap:{Space::Sm.var()};flex-wrap:wrap",
                     if let Some(from) = figure.from.clone() {
-                        span { style: "font-size:var(--fs-lg);color:var(--c-text-muted);font-variant-numeric:tabular-nums", "{from}" }
-                        span { style: "font-size:var(--fs-lg);color:var(--c-text-muted)", "\u{2192}" }
+                        span { style: "font:var(--type-heading);font-weight:400;color:var(--c-text-muted);font-variant-numeric:tabular-nums", "{from}" }
+                        span { style: "font:var(--type-heading);font-weight:400;color:var(--c-text-muted)", "\u{2192}" }
                     }
                     span {
-                        style: "font-size:var(--fs-figure);font-weight:700;line-height:1.1;color:{accent_text};font-variant-numeric:tabular-nums",
+                        style: "font:var(--type-figure);line-height:1.1;color:{accent_text};font-variant-numeric:tabular-nums",
                         "{figure.value}"
                     }
                 }
@@ -291,7 +291,7 @@ fn PlanResult(figure: PlanFigure, tone: Tone, text: String) -> Element {
             }
             if let Some(delta) = figure.delta.clone() {
                 span {
-                    style: "flex:none;padding:{Space::Xs.var()} {Space::Md.var()};border-radius:var(--radius-full);background:{fill};color:{on_fill};font-size:var(--fs-md);font-weight:700;font-variant-numeric:tabular-nums",
+                    style: "flex:none;padding:{Space::Xs.var()} {Space::Md.var()};border-radius:var(--radius-full);background:{fill};color:{on_fill};font:var(--type-body);font-weight:700;font-variant-numeric:tabular-nums",
                     "{delta}"
                 }
             }

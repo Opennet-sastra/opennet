@@ -140,9 +140,9 @@ pub fn PersonSheet(store: FriendsStore, person: Person, on_close: EventHandler<(
             open: true,
             on_close,
             title: name.clone(),
-            Stack { gap: Space::Md,
+            Stack { gap: Space::Lg,
                 if let Some(r) = &reg {
-                    Text { variant: TextVariant::Caption, muted: true, "Reg no {r}" }
+                    Text { variant: TextVariant::Caption, "Reg no {r}" }
                 }
                 Card { padded: false,
                     ListRow {

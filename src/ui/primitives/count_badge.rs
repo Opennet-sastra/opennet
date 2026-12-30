@@ -27,7 +27,7 @@ pub fn count_label(count: u32, max: u32) -> String {
     }
 }
 
-pub(crate) const CSS: &str = ".ui-countbadge{position:relative;display:inline-flex}.ui-countbadge__dot{position:absolute;top:-2px;right:-2px;min-width:16px;height:16px;padding:0 4px;border-radius:var(--radius-full);background:var(--c-danger);color:var(--c-bg);font-size:var(--fs-xs);font-weight:700;line-height:16px;text-align:center;pointer-events:none}";
+pub(crate) const CSS: &str = ".ui-countbadge{position:relative;display:inline-flex}.ui-countbadge__dot{position:absolute;top:-2px;right:-2px;min-width:16px;height:16px;padding:0 var(--space-xs);border-radius:var(--radius-full);background:var(--c-danger);color:var(--c-bg);font:var(--type-micro);font-weight:700;line-height:16px;text-align:center;pointer-events:none}";
 
 #[cfg(test)]
 mod tests {

@@ -144,10 +144,10 @@ pub fn MyQrSheet(
                     onclick: move |_| on_close.call(()),
                 }
             },
-            Stack { gap: Space::Md,
+            Stack { gap: Space::Lg,
                 div { style: "display:flex;align-items:center;gap:var(--space-sm)",
                     div { style: "flex:1;min-width:0",
-                        Text { variant: TextVariant::Caption, muted: true, "As {who}" }
+                        Text { variant: TextVariant::Caption, "As {who}" }
                     }
                     if let Some(change) = on_change {
                         Button {
@@ -181,7 +181,7 @@ fn QrCard(
                 dangerous_inner_html: "{svg}",
             }
         }
-        Text { variant: TextVariant::Body,
+        Text { variant: TextVariant::Caption,
             if signed_in {
                 "Your friend opens Friends → Scan QR in opennet. You'll see each other on the map and in timetables."
             } else {

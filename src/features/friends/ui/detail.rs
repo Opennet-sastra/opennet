@@ -114,7 +114,7 @@ pub fn FriendDetail(store: FriendsStore, friend: Friend, on_back: EventHandler<(
                 Card { variant: CardVariant::Main,
                     Stack { gap: Space::Xs,
                         Text { variant: TextVariant::Caption, "Free together today" }
-                        Text { variant: TextVariant::Heading, "{line}" }
+                        Text { variant: TextVariant::Headline, "{line}" }
                     }
                 }
             }

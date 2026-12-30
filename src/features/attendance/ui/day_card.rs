@@ -4,8 +4,9 @@ use dioxus::prelude::*;
 
 use super::hour_chip::{hour_description, HourChip};
 use crate::features::attendance::logic;
-use crate::features::attendance::model::HourCell;
-use crate::features::attendance::model::{DayRecord, DayTotals, LocalDate};
+use crate::features::attendance::model::{
+    DayRecord, DayTotals, HourCell, HourOverride, HourStatus, LocalDate,
+};
 use crate::ui::primitives::{Align, Axis, Stack, Text, TextVariant};
 use crate::ui::theme::{Space, Tone};
 
@@ -23,6 +24,15 @@ pub fn totals_label(t: DayTotals) -> String {
         return "No classes marked".to_string();
     }
     format!("{} present · {} absent", t.present, t.absent)
+}
+
+/// Absent and on-duty hours are set in semibold in the opened day.
+fn stands_out(cell: &HourCell) -> bool {
+    match cell.effective {
+        HourStatus::Absent => true,
+        HourStatus::Present => cell.override_kind == HourOverride::Od || cell.portal_od,
+        HourStatus::NotScheduled => false,
+    }
 }
 
 /// Date + weekday (+ "follows Mon" for working Saturdays), day totals, row of HourChips;
@@ -80,7 +90,12 @@ pub fn DayCard(
                 if expanded() {
                     Stack { gap: Space::Xs,
                         for cell in day.hours.iter() {
-                            Text { key: "{cell.period.0}", variant: TextVariant::Caption, "{hour_description(cell)}" }
+                            span {
+                                key: "{cell.period.0}",
+                                class: "ui-text ui-text--caption",
+                                style: if stands_out(cell) { "font-weight:600" },
+                                "{hour_description(cell)}"
+                            }
                         }
                     }
                 }

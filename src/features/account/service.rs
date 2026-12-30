@@ -22,6 +22,7 @@ use tokio::sync::oneshot;
 
 use super::logic::{self, Callback, CALLBACK_PATH};
 use super::model::{Profile, Session};
+use crate::core::reach::Reach;
 use crate::core::supabase::{http, SupabaseConfig};
 use crate::features::demo;
 use crate::ui::theme::prefs::data_dir;
@@ -96,9 +97,9 @@ async fn session_from_id_token(
             "id_token": id_token,
             "nonce": raw_nonce,
         }))
-        .send()
+        .reach()
         .await
-        .map_err(|e| format!("Could not reach Supabase: {e}"))?;
+        .map_err(|e| unreachable(&e))?;
     session_from(response).await.map_err(|e| e.message())
 }
 
@@ -161,9 +162,9 @@ async fn sign_in_with_browser(cfg: &SupabaseConfig) -> Result<Session, String> {
         .post(format!("{}/auth/v1/token?grant_type=pkce", cfg.url))
         .header("apikey", &cfg.anon_key)
         .json(&serde_json::json!({ "auth_code": code, "code_verifier": verifier }))
-        .send()
+        .reach()
         .await
-        .map_err(|e| format!("Could not reach Supabase: {e}"))?;
+        .map_err(|e| unreachable(&e))?;
     let session = session_from(response).await.map_err(|e| e.message())?;
     save_session(&session);
     Ok(session)
@@ -324,6 +325,13 @@ async fn session_from(response: reqwest::Response) -> Result<Session, TokenError
     })
 }
 
+/// What the person reads when no way to the server works; the cause is logged.
+fn unreachable(e: &reqwest::Error) -> String {
+    log::warn!("account: no connection: {e:?}");
+    "Couldn't reach the sign-in server. Check your internet, or try another Wi-Fi or mobile data."
+        .to_owned()
+}
+
 /// New tokens from the refresh token. Saves the result.
 pub async fn refresh(session: &Session) -> Result<Session, TokenError> {
     let cfg = config().map_err(TokenError::Unreachable)?;
@@ -334,9 +342,9 @@ pub async fn refresh(session: &Session) -> Result<Session, TokenError> {
         ))
         .header("apikey", &cfg.anon_key)
         .json(&serde_json::json!({ "refresh_token": session.refresh_token }))
-        .send()
+        .reach()
         .await
-        .map_err(|e| TokenError::Unreachable(format!("Could not reach Supabase: {e}")))?;
+        .map_err(|e| TokenError::Unreachable(unreachable(&e)))?;
     let fresh = session_from(response).await?;
     save_session(&fresh);
     Ok(fresh)
@@ -469,9 +477,9 @@ pub async fn fetch_profile(session: &Session) -> Result<Option<Profile>, String>
         ])
         .header("apikey", &cfg.anon_key)
         .bearer_auth(&session.access_token)
-        .send()
+        .reach()
         .await
-        .map_err(|e| format!("Could not reach Supabase: {e}"))?;
+        .map_err(|e| unreachable(&e))?;
     if !response.status().is_success() {
         return Err(format!("Supabase answered {}", response.status()));
     }
@@ -493,7 +501,7 @@ pub async fn sign_out(session: &Session) {
             .post(format!("{}/auth/v1/logout", cfg.url))
             .header("apikey", &cfg.anon_key)
             .bearer_auth(&session.access_token)
-            .send()
+            .reach()
             .await;
         if let Err(e) = result {
             log::warn!("account: server sign-out failed: {e}");
@@ -516,7 +524,7 @@ pub async fn delete_account(session: &Session) -> Result<(), String> {
         .bearer_auth(&session.access_token)
         .json(&serde_json::json!({}))
         .timeout(Duration::from_secs(20))
-        .send()
+        .reach()
         .await
         .map_err(|e| {
             log::warn!("account: delete failed: {e}");

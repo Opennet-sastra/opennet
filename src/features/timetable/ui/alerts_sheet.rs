@@ -127,18 +127,21 @@ pub fn ClassAlertsSheet(
             }
         };
         let footer = rsx! {
-            if editing {
+            Stack { gap: Space::Sm,
                 Button {
-                    label: "Delete",
-                    variant: ButtonVariant::Ghost,
-                    onclick: move |_| deleting.set(true),
+                    label: "Save",
+                    full_width: true,
+                    disabled: !can_save,
+                    onclick: save,
                 }
-            }
-            Button {
-                label: "Save",
-                icon: IconName::Check,
-                disabled: !can_save,
-                onclick: save,
+                if editing {
+                    Button {
+                        label: "Delete",
+                        variant: ButtonVariant::Ghost,
+                        full_width: true,
+                        onclick: move |_| deleting.set(true),
+                    }
+                }
             }
         };
         return rsx! {
@@ -187,7 +190,7 @@ pub fn ClassAlertsSheet(
                     },
                 }
             } else {
-                Stack { gap: Space::Md,
+                Stack { gap: Space::Lg,
                     Card { padded: false,
                         for a in alerts.iter() {
                             {

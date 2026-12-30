@@ -940,6 +940,61 @@
     }, delay);
   }
 
+  // A whirlpool seen from above, its hole a little to one side. What does not change is worked out once: which ring of
+  // the funnel each pixel lies on. A frame then only turns the rings, the inner ones faster, and lets them slide down.
+  // `t` is the time in seconds, `turn` where it starts. Without them it only does a little of the work ahead, and
+  // says whether some is left.
+  var funnel = null;
+  function whirlpool(t, turn) {
+    var n = 152, i, j, k;
+    if (!funnel) {
+      // Threads of light: noise that is rough across the flow and drawn out along it.
+      var grain = new Float32Array(32768), tint = new Float32Array(771), wave = new Float32Array(1024);
+      [[4, 2, 0.24], [9, 3, 0.3], [16, 4, 0.28], [32, 5, 0.18]].forEach(function (l) {
+        // Chance values on a coarse grid, joined up smoothly along the flow first and then across it.
+        var rows = l[0], cols = l[1], lines = [], seed, u, v, a, b;
+        for (j = 0; j < rows; j++) { lines.push(new Float32Array(256)); for (seed = [], k = 0; k < cols; k++) seed.push(Math.random()); for (i = 0; i < 256; i++) { u = i * cols / 256; k = u | 0; u -= k; u *= u * (3 - 2 * u); lines[j][i] = seed[k] + (seed[(k + 1) % cols] - seed[k]) * u; } }
+        for (j = 0; j < 128; j++) { v = j * rows / 128; k = v | 0; v -= k; v *= v * (3 - 2 * v); a = lines[k]; b = lines[(k + 1) % rows]; for (i = 0; i < 256; i++) grain[j * 256 + i] += l[2] * (a[i] + (b[i] - a[i]) * v); }
+      });
+      // From black through blue-violet to almost white.
+      var part = function (hex) { var v = parseInt(hex.slice(1), 16); return [v >> 16, (v >> 8) & 255, v & 255]; }, dark = part(INK.void), blue = part(INK.hollowBlue), violet = part(INK.hollowPurple);
+      for (i = 0; i < 257; i++) for (k = 0; k < 3; k++) { var h = i / 256, mid = (blue[k] * 0.62 + violet[k] * 0.38) * (k === 1 ? 0.84 : 1), low = dark[k] + (mid - dark[k]) * 0.17 * clamp(h / 0.05); tint[i * 3 + k] = h < 0.62 ? low + (mid - low) * h / 0.62 : mid + (255 - mid) * (h - 0.62) / 0.38 * 0.85; }
+      for (i = 0; i < 1024; i++) wave[i] = Math.cos(TAU * i / 1024);
+      var cv = document.createElement('canvas'), z = cv.getContext('2d'); cv.width = cv.height = n;
+      funnel = { cv: cv, z: z, img: z.createImageData(n, n), grain: grain, tint: tint, wave: wave, next: 0, of: [[], [], [], [], [], [], [], []] }; if (t === undefined) return true;
+    }
+    var f = funnel, P = f.of, stop = t === undefined ? Math.min(n, f.next + 8) : n;
+    for (j = f.next; j < stop; j++) for (i = 0; i < n; i++) {
+      var X = (i + 0.5) / n * 2 - 1, Y = (j + 0.5) / n * 2 - 1, R = Math.sqrt(X * X + Y * Y), cx = 0, cy = 0; if (R >= 1) continue;
+      // The rings do not share a centre: the further down, the closer to the hole.
+      for (k = 0; k < 5; k++) { cx = 0.2 * (1 - R); cy = 0.17 * (1 - R); R = Math.sqrt((X - cx) * (X - cx) + (Y - cy) * (Y - cy)); }
+      var lip = clamp((R - 0.145) / 0.05); lip *= lip * (3 - 2 * lip);
+      // Its place in the picture, angle, ring, how far the lanes lag behind there, speed, and how much mist, thread and dark it gets.
+      [(j * n + i) * 4, (Math.atan2(Y - cy, X - cx) / TAU + 1) * 1024, 118 * Math.pow(R, 0.8) + 512, 4096 - 420 * Math.log(Math.max(R, 0.05)), 520 + 460 * (1 - R) * (1 - R),
+        lip * Math.pow(clamp((1 - R) / 0.62), 1.35), lip * Math.pow(clamp((1 - R) / 0.8), 0.9), 0.93 * Math.pow(clamp((1 - R) / 0.42), 1.5)].forEach(function (v, q) { P[q].push(v); });
+    }
+    f.next = j; if (t === undefined) return j < n;
+    if (P[0].push) P = f.of = P.map(function (list) { return new Float32Array(list); });
+    var d = f.img.data, G = f.grain, T = f.tint, V = f.wave, N = P[0].length;
+    for (i = 0; i < N; i++) {
+      var U = P[1][i] + t * P[4][i] + turn, deep = (P[2][i] + t * 9 - U / 32) * 4, w = deep | 0, x = (U >> 2) & 255, g = G[((w & 127) << 8) | x]; g += (G[((w + 1 & 127) << 8) | x] - g) * (deep - w);
+      // A broad lane of mist and one of bright threads wind down side by side.
+      var lane = 0.5 + 0.5 * V[(U + P[3][i]) & 1023], other = 0.5 + 0.5 * V[(U + P[3][i] + 430) & 1023], s = g * 2.6 - 0.9, m = P[5][i] * lane * lane * (0.42 + 0.36 * g); s = s < 0 ? 0 : s > 1.2 ? 1.2 : s;
+      var light = m + P[6][i] * (s * s * (0.2 + 0.8 * other) + 0.08), e = P[0][i], c3 = (light > 1 ? 256 : light * 256 | 0) * 3, all = P[7][i] + light * 0.6; m *= 60;
+      d[e] = T[c3] + m; d[e + 1] = T[c3 + 1] + m; d[e + 2] = T[c3 + 2]; d[e + 3] = all > 1 ? 255 : all * 255;
+    }
+    f.z.putImageData(f.img, 0, 0); return f.cv;
+  }
+  // The whirlpool opens at (x, y), turns, and drains into its own hole.
+  function drain(x, y, wide, ms) {
+    var from = rnd(0, 1024), r = wide / 2;
+    add(ms, function (p) {
+      var shut = Math.pow(clamp((p - 0.74) / 0.26), 2), s = r * (0.3 + 0.7 * out(p / 0.24)) * (1 - 0.95 * shut), off = r * (1 - shut);
+      c.translate(x - 0.2 * off, y - 0.143 * off); c.rotate(-0.3); c.scale(1, 0.84); c.globalAlpha = clamp(p * 14) * clamp((1 - p) / 0.05); c.imageSmoothingQuality = 'high';
+      c.drawImage(whirlpool(p * ms / 1000 + 0.7 * shut, from), -s, -s, s * 2, s * 2);
+    });
+  }
+
   // ---- shadow -------------------------------------------------------------
   function pool(x, y, wide, a, t) {
     c.save(); c.translate(x, y); c.scale(1, 0.26); glow(0, 0, wide * 1.25, col.primary, a * 0.7); c.fillStyle = rgba(INK.shade, a * 0.96); c.beginPath(); for (var i = 0; i <= 40; i++) { var u = TAU * i / 40, d = wide * (1 + 0.05 * Math.sin(u * 5 + t * 3) + 0.03 * Math.sin(u * 9 - t * 4)); c[i ? 'lineTo' : 'moveTo'](Math.cos(u) * d, Math.sin(u) * d); } c.closePath(); c.fill(); c.lineWidth = 3; c.strokeStyle = rgba(col.primary, a); c.stroke(); c.restore();
@@ -1191,6 +1246,45 @@
     });
   }
 
+  // A soft red puff, drawn once and stamped many times.
+  var puff = null;
+  function smoke() {
+    if (puff) return puff;
+    puff = document.createElement('canvas'); puff.width = puff.height = 64;
+    var z = puff.getContext('2d'), g = z.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, rgba(INK.chaos, 0.62)); g.addColorStop(0.45, rgba(INK.chaos, 0.24)); g.addColorStop(1, rgba(INK.chaos, 0));
+    z.fillStyle = g; z.fillRect(0, 0, 64, 64); return puff;
+  }
+  // Strands of smoke that shoot out of (x, y) in a tenth of a second, curl back in, come loose from the middle and
+  // thin away. `far` is how long most of them are.
+  function tendrils(x, y, far, n, ms) {
+    var list = [], N = 26, i, turn = rnd(0, TAU), stamp = smoke();
+    for (i = 0; i < n; i++) list.push({ angle: turn + TAU * (i + rnd(-0.42, 0.42)) / n, curl: (Math.random() < 0.5 ? 1 : -1) * rnd(3.4, 7), long: far * (i % 3 ? rnd(0.7, 1.2) : rnd(1.2, 1.7)), seed: rnd(0, 99), wide: rnd(4, 12), drift: rnd(0, 12) });
+    add(ms, function (p) {
+      var T = p * ms, late = clamp((T - 100) / (ms - 100)), grow = T < 100 ? 0.78 * out(T / 100) : 0.78 + 0.22 * out(late), from = Math.floor(N * 0.55 * Math.pow(late, 1.2)), hot = clamp(1 - T / 260), g, j, k, m, u, w; if (grow < 0.02) return;
+      // The strands die out in two groups, and each group is drawn as one path: one by one is slower.
+      var alive = [1, 0.84].map(function (life) { return Math.pow(clamp(1 - late / life), 1.1); });
+      c.globalCompositeOperation = 'lighter'; c.lineCap = 'round'; c.lineJoin = 'bevel'; g = c.createRadialGradient(x, y, 0, x, y, far * 0.9);
+      g.addColorStop(0, rgba(hot > 0.05 ? INK.chaosHot : INK.chaos, 0.95)); g.addColorStop(0.12 + 0.2 * hot, rgba(INK.chaosHot, 0.35 + 0.6 * hot)); g.addColorStop(0.5, rgba(INK.chaos, 0.85)); g.addColorStop(1, rgba(INK.chaos, 0.25));
+      list.forEach(function (l, i) {
+        var a = Math.pow(alive[i % 2], 0.7), s = l.seed, side = l.angle + 0.3 * Math.sin(s), X = x + Math.cos(side) * l.drift * late, Y = y + Math.sin(side) * l.drift * late, step = l.long * grow / N; l.mid = [];
+        // Walks along the strand; the heading turns faster towards the tip, which is what curls it.
+        for (j = 0; j <= N; j++) {
+          u = j / N; w = l.angle + l.curl * Math.pow(u, 2.1) * (0.35 + 0.95 * late) + 0.75 * u * Math.sin(u * 6 + s + T * 0.006) + 0.28 * u * Math.sin(u * 15 - s * 2 + T * 0.013);
+          l.mid.push([X + 7 * late * Math.sin(u * 4 + s * 3 + T * 0.004), Y - 22 * late * late * u, -Math.sin(w), Math.cos(w)]); X += Math.cos(w) * step; Y += Math.sin(w) * step;
+        }
+        if (a) for (j = 1; j <= N; j += 2) { if (j < from) continue; u = j / N; w = (8 + 15 * u) * (0.9 + 1.9 * late) * (0.8 + 0.35 * Math.sin(j * 2.3 + s)); c.globalAlpha = a * (0.62 + 0.34 * Math.sin(j * 1.7 + s)) * (1 - 0.35 * u); c.drawImage(stamp, l.mid[j][0] - w, l.mid[j][1] - w, w * 2, w * 2); }
+      });
+      // Fine threads that wind round each other, each fainter than the last. The first also glows.
+      c.strokeStyle = g;
+      for (k = 0; k < 2; k++) for (m = 0; m < 3 && alive[k]; m++) {
+        c.beginPath();
+        for (i = k; i < n; i += 2) for (j = from; j <= N; j++) { var l = list[i], q = l.mid[j]; u = j / N; w = l.wide * (0.25 + 1.25 * late) * (0.15 + u) * Math.cos(m * 1.05 + u * (3 + m * 0.5) + l.seed + T * 0.004); c[j === from ? 'moveTo' : 'lineTo'](q[0] + q[2] * w, q[1] + q[3] * w); }
+        c.globalAlpha = alive[k] * [1, 0.6, 0.45][m]; c.lineWidth = (m ? 1 : 2.2 - 1.3 * late) * (1 - 0.55 * late); c.stroke();
+        if (!m) { c.globalAlpha = alive[k] * 0.22; c.lineWidth = 7 * (1 - 0.3 * late); c.stroke(); }
+      }
+    });
+  }
+
   // ---- what each theme does ----------------------------------------------
   // tap(x, y): where a finger lands. enter(): when the theme takes over.
   // swap(d): a tab to the right (1) or left (-1) was chosen; `tap` if missing.
@@ -1376,13 +1470,15 @@
       swap: function (d) { [[0.36, 0, 24], [0.44, 80, 30], [0.52, 160, 22]].forEach(function (s) { add(480, function (p) { var x = d > 0 ? -40 + (W + 80) * p : W + 40 - (W + 80) * p, y = H * s[0] - 30 * Math.sin(Math.PI * p); line([[x - d * 150, y + 6], [x, y]], 2, rgba(INK.steelBright, 0.35)); line([[x - d * 80, y - 7], [x, y - 7]], 1.2, rgba(col.primary, 0.6)); shuriken(x, y, s[2], p * 26 * d, 1); }, s[1]); }); gust(d > 0 ? W * 0.75 : W * 0.25, H * 0.44, 12, 150, 1000, 240); }
     },
     curse: {
-      tap: function (x, y) { rift(x, y, 118, 9, 620, 40); add(300, function (p) { glow(x, y, 80 * (1 - p), INK.hollowRed, 1 - p); ring(x, y, 70 * (1 - out(p)) + 6, 3, rgba(INK.white, p)); }); add(480, function (p) { ring(x, y, 14 + 110 * out(p), 6 * (1 - p), rgba(INK.hollowRed, 1 - p)); ring(x, y, 8 + 80 * out(p), 3 * (1 - p), rgba(INK.black, 1 - p)); }, 60); sparks(burst(x, y, 22, 420, 200, 2.6), 520, INK.hollowRed, INK.white, 50); },
+      tap: function (x, y) { drain(x, y, 108, 740); },
       enter: function () {
         var x = W / 2, y = H * 0.56, k = Math.min(W, 460) / 205, far = Math.hypot(W, H); starfall(x, H * 0.45, 90, 2900);
         add(1500, function (p) { gaze(x, H * 0.27, k, out((p - 0.14) / 0.14) * (p > 0.5 && p < 0.58 ? Math.abs(p - 0.54) / 0.04 : 1), clamp(p / 0.12) * clamp((1 - p) / 0.16)); }, 250);
         add(1250, function (p) { var q = clamp((p - 0.36) / 0.64), d = W * 0.32 * (1 - q * q), t = q * q * 7, r = W * 0.075 * back(p / 0.25); sphere(x - Math.cos(t) * d, y - Math.sin(t) * d * 0.7, r, INK.hollowBlue, 1, p * 4); sphere(x + Math.cos(t) * d, y + Math.sin(t) * d * 0.7, r, INK.hollowRed, 1, p * 4 + 2); }, 600);
         gather(x, y, W * 0.8, 60, 520, 1420); add(1050, function (p) { var b = p < 0.3 ? 0.6 + 0.5 * out(p / 0.3) - 0.35 * clamp((p - 0.2) / 0.1) : 0.75 + 9 * Math.pow((p - 0.3) / 0.7, 1.7); sphere(x, y, W * 0.1 * b, INK.hollowPurple, p < 0.6 ? 1 : (1 - p) / 0.4, p * 7); }, 1840);
         add(700, function (p) { ring(x, y, far * 0.7 * out(p), 16 * (1 - p), rgba(INK.hollowPurple, 1 - p)); ring(x, y, far * 0.5 * out(p), 4 * (1 - p), rgba(INK.white, 1 - p)); }, 2170); flash(INK.hollowPurple, 0.4, 600, 2170); rift(x, y, W * 0.6, 8, 520, 2170);
+        // Gets the whirlpool of the tap ready, a little at a time.
+        later(3000, function work() { if (whirlpool()) later(30, work); });
       },
       calm: function (t) { c.save(); c.translate(W - 14, 12); c.rotate(-0.5); c.scale(1, 0.46); c.globalAlpha = 0.6; glow(0, 0, 130, INK.hollowPurple, 0.5); for (var i = 0; i < 7; i++) ring(0, 0, 46 + i * 9, 2.2 - i * 0.2, rgba([col.primary, col.emphasis, INK.hollowRed][i % 3], 0.8 - i * 0.09), t * (1.5 - i * 0.15) + i, t * (1.5 - i * 0.15) + i + 4.4); c.restore(); c.fillStyle = INK.void; c.beginPath(); c.arc(W - 14, 12, 24, 0, TAU); c.fill(); ring(W - 14, 12, 25, 1.4, rgba(INK.white, 0.55 + 0.2 * Math.sin(t * 1.4))); },
       swap: function (d) { for (var i = 0; i < 6; i++) (function (n) { var y = H * (0.2 + n * 0.11), a = (n % 2 ? 0.2 : -0.24) * d; add(430, function (p) { var q = out(p / 0.25), f = p < 0.4 ? 1 : (1 - p) / 0.6, l = W * 1.3; c.translate(W / 2, y); c.rotate(a); if (d < 0) c.scale(-1, 1); line([[-l / 2, 0], [-l / 2 + l * q, 0]], 9 * f, rgba(INK.hollowRed, 0.3 * f)); line([[-l / 2, 0], [-l / 2 + l * q, 0]], 4 * f, rgba(INK.black, f)); line([[-l / 2, -1], [-l / 2 + l * q, -1]], 1.3, rgba(INK.white, f)); }, n * 45); })(i); }
@@ -1509,7 +1605,12 @@
       swap: function (d) { rake(W / 2, H * 0.42, W * 1.4, d > 0 ? -0.22 : Math.PI + 0.22, 3, 600, 0); sparks(burst(d > 0 ? W * 0.85 : W * 0.15, H * 0.38, 24, 380, 520, 2.6), 560, INK.sparkGold, INK.white, 80); }
     },
     chaos: {
-      tap: function (x, y) { wisps(x, y, function (p) { return 22 + 74 * out(p); }, 9, 900, INK.chaos, INK.chaosHot); hexes(x, y, 92, 13, 780, 0.85, 40, INK.chaos); add(520, function (p) { glow(x, y, 110 * (1 - p), INK.chaos, 0.95 * (1 - p)); ring(x, y, 14 + 80 * out(p), 3.4 * (1 - p), rgba(INK.chaosHot, 1 - p)); }); sparks(burst(x, y, 16, 220, -120, 2.2), 700, INK.chaos, INK.white); },
+      tap: function (x, y) {
+        tendrils(x, y, 100, 10, 720);
+        // The white-hot point under the finger.
+        add(240, function (p) { var a = Math.pow(1 - p, 1.6); c.globalCompositeOperation = 'lighter'; glow(x, y, 60 * (0.7 + 0.5 * out(p)), INK.chaos, 0.9 * a); glow(x, y, 25 * (1 - 0.4 * p), INK.white, a); });
+        sparks(burst(x, y, 10, 150, -90, 1.8), 620, INK.chaos, INK.chaosHot, 60);
+      },
       enter: function () {
         var x = W / 2, y = H * 0.41, k = Math.min(W, 460, H * 0.62) / 225, far = Math.hypot(W, H) * 0.62; veil(INK.chaosVeil, 3000); wisps(x, y, function (p) { return W * (0.62 - 0.2 * out(p)); }, 12, 2700, INK.chaos, INK.chaosHot);
         add(2500, function (p) { witch(x, y - 12 * out(p), k * (1 + 0.06 * p), out((p - 0.34) / 0.08), p * 2.5, clamp(p / 0.2) * clamp((1 - p) / 0.06)); }, 200);
@@ -1596,6 +1697,18 @@
     for (i = 0; i < e; i++) d[n - 1 - i] *= i / e;
     b.getChannelData(0).set(d); s.buffer = b; g.gain.value = vol / (top || 1); s.connect(g); g.connect(mix); s.start(at);
   }
+  // Air that goes round: a soft hiss through a narrow opening that passes by again and again, `from` times a second at
+  // the start and `to` at the end. `rise` is how much of the time it grows louder.
+  function eddy(at, dur, f0, f1, from, to, vol, rise) {
+    var rate = 16000, n = Math.ceil(rate * dur), d = new Float32Array(n), turn = -0.25, low = 0, band = 0, k = 0, near = 0, i;
+    for (i = 0; i < n; i++) {
+      var u = i / n; turn += (from + (to - from) * u * u) / rate;
+      if (!(i & 15)) { near = 0.5 + 0.5 * Math.sin(TAU * turn); k = 2 * Math.sin(Math.PI * Math.min(3000, f0 * Math.pow(f1 / f0, u) * (0.72 + 0.56 * near)) / rate); }
+      var a = Math.min(1, u / rise) * Math.min(1, (1 - u) / (1 - rise) * 1.4) * (0.22 + 0.78 * near * near);
+      low += k * band; band += k * ((Math.random() * 2 - 1) * a - low - 0.42 * band); d[i] = band;
+    }
+    clip(at, d, rate, vol);
+  }
   // A hard point dragged over metal. It does not slide, it skips: tiny knocks, closer together the faster it moves,
   // each one ringing the metal for a moment. `f` is the metal's lowest note, `grit` the knocks a second at full speed.
   function scrape(at, dur, f, grit, vol) {
@@ -1670,6 +1783,17 @@
     s.connect(low); low.connect(air); air.connect(hot); o.connect(g); g.connect(hot); hot.connect(shape(at, dur, vol)); [s, o].forEach(function (x) { x.start(at); x.stop(at + dur); });
   }
   function hiss(at) { noise(at, 0.05, 'highpass', 4200, 2600, 0.25); noise(at + 0.02, 0.42, 'highpass', 5200, 2200, 0.13); }
+  // Air that curls: hiss through two narrow openings that wander up and down, each on its own, in uneven gusts.
+  function curl(at, dur, low, high, vol) {
+    var rate = 16000, n = Math.ceil(rate * dur), b = audio.createBuffer(1, n, rate), d = b.getChannelData(0), s = audio.createBufferSource(), g = audio.createGain(), gust = 1, next = 1, a = 0, top = 0, i, u, x;
+    var ways = [{ f: low, by: 6.5, at: rnd(0, 6), v: 1 }, { f: high, by: 9, at: rnd(0, 6), v: 0.75 }]; ways.forEach(function (o) { o.lo = o.band = 0; });
+    for (i = 0; i < n; i++) {
+      if (!(i & 31)) { u = i / n; a = Math.min(1, u / 0.06) * Math.pow(1 - u, 1.5); if (Math.random() < 0.05) next = rnd(0.35, 1.25); gust += (next - gust) * 0.12; ways.forEach(function (o) { o.k = 2 * Math.sin(Math.PI * Math.min(o.f * (1 + 0.5 * Math.sin(u * o.by + o.at) * (1 - 0.4 * u)), 2600) / rate); }); }
+      x = (Math.random() * 2 - 1) * a * gust; for (var w = 0; w < 2; w++) { var o = ways[w]; o.lo += o.k * o.band; o.band += o.k * (x - o.lo - 0.16 * o.band); d[i] += o.band * o.v; }
+      top = Math.max(top, Math.abs(d[i]));
+    }
+    s.buffer = b; g.gain.value = vol / (top || 1); s.connect(g); g.connect(mix); s.start(at);
+  }
   // One sound per theme in three lengths: `enter` follows the opening scene
   // beat by beat, `swap` is a tab change and anything else is a tap.
   var SOUNDS = {
@@ -1739,7 +1863,11 @@
     curse: function (t, how) {
       if (how === 'enter') { tone(t, 2.1, 'sine', 48, 54, 0.22); [220, 233].forEach(function (f) { tone(t + 0.2, 1.5, 'sine', f, f * 1.01, 0.04); }); tone(t + 0.6, 1.2, 'sine', 330, 660, 0.06); tone(t + 0.6, 1.2, 'triangle', 165, 82, 0.1); whirr(t + 0.9, 1.15, 300, 3000, 0.3, 13); boom(t + 2.17, 0.5); noise(t + 2.17, 1.5, 'lowpass', 1800, 60, 0.45); }
       else if (how === 'swap') [0, 0.05, 0.1, 0.15].forEach(function (d, i) { noise(t + d, 0.09, 'bandpass', 5200, 2600, 0.45, 2); tone(t + d, 0.18, 'sine', 2900 + i * 310, 2500, 0.03); });
-      else { noise(t, 0.05, 'highpass', 3000, 1500, 0.3); tone(t + 0.04, 0.5, 'square', 72, 30, 0.12); boom(t + 0.05, 0.3); noise(t + 0.06, 0.35, 'bandpass', 1800, 200, 0.3, 1.5); }
+      else {
+        // A light touch, air drawn round and down the hole, and a small soft gulp.
+        noise(t, 0.06, 'lowpass', 800, 260, 0.09); eddy(t, 0.5, 330, 1700, 6, 14, 0.07, 0.86);
+        tone(t + 0.46, 0.17, 'sine', 230, 58, 0.22); noise(t + 0.46, 0.09, 'lowpass', 1200, 220, 0.14);
+      }
     },
     shadow: function (t, how) {
       if (how === 'enter') { noise(t, 1.3, 'bandpass', 300, 900, 0.24, 2); [110, 131, 165, 220].forEach(function (f, i) { tone(t + 0.3 + i * 0.12, 1.5, 'sawtooth', f, f, 0.018); tone(t + 0.3 + i * 0.12, 1.7, 'sine', f, f, 0.05); }); tone(t + 1.15, 0.8, 'sine', 95, 32, 0.34); strike(t + 1.15, 420, 0.9, 0.04); [988, 1319, 1976].forEach(function (f, i) { tone(t + 1.5 + i * 0.09, 0.7, 'sine', f, f, 0.07); }); }
@@ -1788,7 +1916,11 @@
     chaos: function (t, how) {
       if (how === 'enter') { tone(t, 2.3, 'sine', 55, 58, 0.22); [220, 262, 330, 415].forEach(function (f, i) { tone(t + 0.15 + i * 0.15, 2, 'sine', f, f * 1.012, 0.045); tone(t + 0.15 + i * 0.15, 2, 'sine', f * 1.007, f, 0.035); }); whirr(t + 0.5, 1.75, 260, 2200, 0.26, 7); boom(t + 2.3, 0.36); noise(t + 2.3, 1.1, 'bandpass', 3000, 260, 0.26, 1); }
       else if (how === 'swap') { whirr(t, 0.55, 400, 2600, 0.42, 11); tone(t, 0.5, 'sine', 165, 330, 0.12); }
-      else { whirr(t, 0.6, 500, 1900, 0.34, 12); [330, 415, 494].forEach(function (f) { tone(t, 0.7, 'sine', f, f * 1.03, 0.05); }); tone(t, 0.4, 'sine', 130, 50, 0.24); }
+      else {
+        // A soft push of air that curls away, and a few embers.
+        noise(t, 0.16, 'lowpass', 1300, 220, 0.2); tone(t, 0.16, 'sine', 170, 72, 0.1); curl(t + 0.01, 0.62, 620, 1500, 0.12);
+        for (var i = 0; i < 5; i++) noise(t + 0.12 + 0.45 * Math.pow((i + rnd(0, 0.8)) / 5, 1.5), rnd(0.006, 0.016), 'bandpass', rnd(2600, 5600), 2200, 0.05 * rnd(0.4, 1), 1.2);
+      }
     }
   };
   // Everything passes through one limiter, with a little of a large room behind it.

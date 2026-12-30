@@ -238,7 +238,7 @@ fn AndroidPages(path: String, info: String) -> Element {
     let loading = error().is_none() && total().is_none_or(|n| pages.read().len() < n as usize);
     rsx! {
         Stack { gap: Space::Md,
-            div { style: "display:flex;align-items:center;justify-content:space-between;gap:12px",
+            div { style: "display:flex;align-items:center;justify-content:space-between;gap:var(--space-md)",
                 Text { variant: TextVariant::Caption, muted: true, "{info}" }
                 Button {
                     variant: ButtonVariant::Secondary,
@@ -250,13 +250,13 @@ fn AndroidPages(path: String, info: String) -> Element {
                 Banner { tone: Tone::Danger, message: e }
             }
             div { style: "overflow-x:auto;-webkit-overflow-scrolling:touch",
-                div { style: "width:{width};display:flex;flex-direction:column;gap:8px",
+                div { style: "width:{width};display:flex;flex-direction:column;gap:var(--space-sm)",
                     for (i, url) in pages.read().iter().enumerate() {
                         img {
                             key: "{i}",
                             src: "{url}",
                             alt: "Page {i + 1}",
-                            style: "width:100%;display:block;background:#fff;border-radius:4px;box-shadow:0 1px 3px rgba(0,0,0,.15)",
+                            style: "width:100%;display:block;background:#fff;border-radius:var(--radius-sm);box-shadow:0 1px 3px rgba(0,0,0,.15)",
                         }
                     }
                 }

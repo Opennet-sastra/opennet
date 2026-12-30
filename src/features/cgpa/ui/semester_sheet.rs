@@ -100,7 +100,7 @@ pub fn SemesterSheet(semester: Option<SemesterResult>, on_close: EventHandler<()
             if rows.is_empty() {
                 Text { variant: TextVariant::Caption, "No course results published for this semester." }
             } else {
-                Stack { gap: Space::Md,
+                Stack { gap: Space::Lg,
                     Grid { columns: 3, min_col_em: 5.0,
                         StatTile { value: sgpa, label: "SGPA", tone: Tone::Primary }
                         StatTile { value: s.credits_registered.to_string(), label: "Credits" }

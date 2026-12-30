@@ -12,9 +12,7 @@ use crate::features::internal_marks::logic::totals::{format_mark, rounded, INTER
 use crate::features::internal_marks::logic::what_if;
 use crate::features::internal_marks::model::{ComponentKind, CourseKind, CourseMarks, MarkValue};
 use crate::features::internal_marks::state::MarksState;
-use crate::ui::{
-    Align, Axis, Badge, Card, Icon, IconName, ListRow, Space, Stack, Text, TextVariant, Tone,
-};
+use crate::ui::{Align, Axis, Badge, Card, Icon, IconName, ListRow, Space, Stack, Tone};
 
 /// Planner target when the user has not picked one.
 const DEFAULT_TARGET: u8 = 40;
@@ -37,7 +35,7 @@ pub fn CourseCard(
     let turn = if expanded { "180deg" } else { "0deg" };
     let trailing = rsx! {
         Stack { axis: Axis::Horizontal, gap: Space::Sm, align: Align::Center,
-            Text { variant: TextVariant::Body, "{total}" }
+            span { class: "ui-text", style: "font:var(--type-body);font-weight:600", "{total}" }
             span { style: "display:flex;transform:rotate({turn})",
                 Icon { name: IconName::ChevronDown, size: 18 }
             }
@@ -108,9 +106,13 @@ pub fn CourseCard(
                 onclick: move |_| on_toggle.call(toggle_code.clone()),
             }
             div { style: "padding:var(--space-xs) var(--space-lg) var(--space-lg)",
-                Stack { gap: Space::Md,
-                    for c in course.components.iter() {
-                        BreakdownRow { key: "{c.id}", component: c.clone() }
+                Stack { gap: Space::Xl,
+                    if !course.components.is_empty() {
+                        Stack { gap: Space::Md,
+                            for c in course.components.iter() {
+                                BreakdownRow { key: "{c.id}", component: c.clone() }
+                            }
+                        }
                     }
                     if show_targets {
                         GradeTargets { internal: course.total.scored }
