@@ -11,8 +11,6 @@ const ALLOWED: &[(&str, &str)] = &[
     ("ui/stylesheet.rs", "font-size:var(--fs-md)"),
     // Under 16px the webview zooms into a focused field.
     ("ui/stylesheet.rs", "font-size:max(16px,1em)"),
-    // The percent sign, relative to its number.
-    ("features/attendance/ui/summary_card.rs", "font-size:0.72em"),
     // The ring's own size scales its number, which then inherits it.
     (
         "ui/primitives/progress_ring.rs",

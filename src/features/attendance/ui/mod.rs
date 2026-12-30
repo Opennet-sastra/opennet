@@ -16,7 +16,7 @@ pub mod hour_chip; // one hour cell
 pub mod lab_day_picker; // choose the lab day for a multi-day lab
 pub mod recalibrate_sheet; // +/- working-day corrections per weekday
 pub mod screen; // AttendanceScreen
-pub mod semester_progress_bar; // timeline with CIA / event markers
+pub mod semester_progress_bar; // semester dates and markers in words
 pub mod summary_card; // headline percentage card
 pub mod view_mode_toggle; // Course-wise | Hour-wise
 

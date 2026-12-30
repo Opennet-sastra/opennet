@@ -14,7 +14,7 @@ use super::day_card::day_label;
 use super::day_list::DayList;
 use super::lab_day_picker::LabDayPicker;
 use super::recalibrate_sheet::RecalibrateSheet;
-use super::summary_card::SummaryCard;
+use super::summary_card::{SummaryCard, TargetButton, TargetSheet};
 use super::view_mode_toggle::ViewModeToggle;
 use crate::features::attendance::bunk_planner::logic as bunk_logic;
 use crate::features::attendance::bunk_planner::model::{
@@ -125,6 +125,7 @@ pub fn AttendanceScreen() -> Element {
     let mut sheet = use_signal(|| None::<PlannerSheet>);
     let mut show_bunk = use_signal(|| false);
     let mut target_sig = use_signal(service::load_target);
+    let mut editing_target = use_signal(|| false);
     // OD / manual-absent marks (saved per account in sastrakit).
     let toast = use_toast();
     let mut overrides = use_signal(OverrideStore::default);
@@ -458,10 +459,6 @@ pub fn AttendanceScreen() -> Element {
                     summary,
                     target,
                     semester: semester(),
-                    on_target: move |t: Target| {
-                        service::save_target(t);
-                        target_sig.set(t);
-                    },
                 }
                 PlannerRow { open: show_bunk(), plan, on_toggle: move |()| show_bunk.toggle() }
                 if show_bunk() {
@@ -501,7 +498,14 @@ pub fn AttendanceScreen() -> Element {
 
     rsx! {
         Screen {
-            header: rsx! { TopBar { title: "Attendance" } },
+            header: rsx! {
+                TopBar {
+                    title: "Attendance",
+                    actions: has_rows.then(|| rsx! {
+                        TargetButton { target, on_open: move |()| editing_target.set(true) }
+                    }),
+                }
+            },
             refreshing: syncing() && has_rows,
             on_refresh: move |()| {
                 if !*syncing.peek() {
@@ -509,6 +513,16 @@ pub fn AttendanceScreen() -> Element {
                 }
             },
             {body}
+            if editing_target() {
+                TargetSheet {
+                    target,
+                    on_target: move |t: Target| {
+                        service::save_target(t);
+                        target_sig.set(t);
+                    },
+                    on_close: move |()| editing_target.set(false),
+                }
+            }
             if let Some(course) = detail_for()
                 .and_then(|code| views.iter().find(|v| v.record.course_code == code).cloned())
             {

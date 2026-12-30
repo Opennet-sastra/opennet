@@ -402,10 +402,15 @@ fn Gallery() -> Element {
             }
         }
         Specimen { name: "attendance",
+            crate::ui::layout::TopBar {
+                title: "Attendance",
+                actions: rsx! {
+                    crate::features::attendance::ui::summary_card::TargetButton { target: crate::features::attendance::model::Target(100), on_open: |()| {} }
+                },
+            }
             crate::features::attendance::ui::summary_card::SummaryCard {
                 summary: crate::features::attendance::model::Summary { present: 1234, absent: 456, total: 1690, percent: Some(73.02) },
                 target: crate::features::attendance::model::Target(75),
-                on_target: |_| {},
             }
             crate::features::attendance::ui::screen::PlannerRow { open: true, plan: None, on_toggle: |()| {} }
             crate::features::attendance::ui::bunk_card::BunkCard {
@@ -429,7 +434,6 @@ fn Gallery() -> Element {
                     start: crate::features::attendance::model::LocalDate { year: 2026, month: 7, day: 6 },
                     end: crate::features::attendance::model::LocalDate { year: 2026, month: 11, day: 20 },
                 },
-                on_target: |_| {},
             }
             crate::features::attendance::ui::screen::PlannerRow { open: false, plan: None, on_toggle: |()| {} }
             crate::features::attendance::ui::view_mode_toggle::ViewModeToggle {
@@ -456,7 +460,6 @@ fn Gallery() -> Element {
             crate::features::attendance::ui::summary_card::SummaryCard {
                 summary: crate::features::attendance::model::Summary::default(),
                 target: crate::features::attendance::model::Target(75),
-                on_target: |_| {},
             }
             crate::features::attendance::ui::course_list::CourseList {
                 courses: vec![

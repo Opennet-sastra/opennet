@@ -3,20 +3,17 @@
 use dioxus::prelude::*;
 
 use crate::features::attendance::logic;
-use crate::features::attendance::model::{CourseView, Standing, Target};
+use crate::features::attendance::model::{CourseView, Target};
 use crate::ui::primitives::{Align, Axis, ProgressBar, Stack, Text, TextVariant};
 use crate::ui::theme::{Space, Tone};
 
-/// Traffic-light tone of a present/total pair (see `logic::standing`).
-/// Neutral before any class is marked: nothing to warn about yet.
-pub fn standing_tone(present: u32, total: u32, target: Target) -> Tone {
-    if total == 0 {
-        return Tone::Neutral;
-    }
-    match logic::standing(present, total, target) {
-        Standing::Safe => Tone::Success,
-        Standing::Caution => Tone::Warning,
-        Standing::Below => Tone::Danger,
+/// Text tone of a course's percentage: red below target, otherwise plain
+/// (also before any class is marked: nothing to warn about yet).
+pub fn percent_tone(present: u32, total: u32, target: Target) -> Tone {
+    if total > 0 && !logic::meets_target(present, total, target) {
+        Tone::Danger
+    } else {
+        Tone::Neutral
     }
 }
 
@@ -45,11 +42,11 @@ pub fn advice(present: u32, total: u32, target: Target) -> String {
     }
 }
 
-/// Collapsed row: name + percent, tone-coloured bar, advice ("Can skip N").
+/// Collapsed row: name + percent (red below target), bar in the theme colour, advice ("Can skip N").
 /// Tapping the row calls `on_open` (the course sheet).
 #[component]
 pub fn CourseRow(course: CourseView, target: Target, on_open: Option<EventHandler<()>>) -> Element {
-    let tone = standing_tone(course.present, course.total, target);
+    let tone = percent_tone(course.present, course.total, target);
     let name = course
         .record
         .course_title
@@ -80,7 +77,7 @@ pub fn CourseRow(course: CourseView, target: Target, on_open: Option<EventHandle
                     span { class: "ui-row__title", style: "min-width:0", "{name}" }
                     span { class: "ui-row__title", style: "flex:none;color:{tone.text_var()};font-variant-numeric:tabular-nums", "{pct_label}" }
                 }
-                ProgressBar { value: pct, tone, label: name.clone() }
+                ProgressBar { value: pct, label: name.clone() }
                 Text { variant: TextVariant::Caption, "{detail}" }
             }
         }
@@ -95,7 +92,9 @@ mod tests {
     fn advice_line_has_no_present_over_total() {
         let t = Target(75);
         assert_eq!(advice(0, 0, t), "No classes yet");
-        assert_eq!(standing_tone(0, 0, t), Tone::Neutral);
+        assert_eq!(percent_tone(0, 0, t), Tone::Neutral);
+        assert_eq!(percent_tone(30, 40, t), Tone::Neutral);
+        assert_eq!(percent_tone(29, 40, t), Tone::Danger);
         assert_eq!(advice(40, 40, t), "Can skip 13");
         assert_eq!(advice(5, 10, t), "Attend next 10");
     }

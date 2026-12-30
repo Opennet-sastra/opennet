@@ -1,17 +1,10 @@
-//! Semester timeline bar.
-
-use dioxus::prelude::*;
+//! The semester's dates and markers in words.
 
 use crate::features::attendance::bunk_planner::model::ExamKind;
 use crate::features::attendance::model::LocalDate;
 use crate::features::attendance::semester_progress::model::{
     MarkerKind, ProgressMarker, SemesterProgress,
 };
-use crate::ui::primitives::{
-    Align, Axis, Badge, BarMarker, Button, ButtonSize, ButtonVariant, IconName, ProgressBar, Stack,
-    Text, TextVariant,
-};
-use crate::ui::theme::{Space, Tone};
 
 /// "4 Jan".
 pub fn short_date(date: LocalDate) -> String {
@@ -42,7 +35,7 @@ pub fn marker_label(marker: &ProgressMarker) -> String {
     format!("{} · {}", marker_name(marker), short_date(marker.date))
 }
 
-/// The line under the bar, only before the semester starts (once it runs,
+/// The summary card's semester line, only before the semester starts (once it runs,
 /// no constant countdown).
 pub fn caption(p: &SemesterProgress) -> Option<String> {
     (!p.started).then(|| {
@@ -52,26 +45,6 @@ pub fn caption(p: &SemesterProgress) -> Option<String> {
             p.hours_total
         )
     })
-}
-
-/// Plain progress bar for the semester; before it starts, only the line that
-/// says when it does. No exam or event dates on the
-/// attendance screen: those live in the exam schedule and academic calendar.
-#[component]
-pub fn SemesterProgressBar(progress: SemesterProgress) -> Element {
-    let percent = (progress.fraction * 100.0).round();
-    let heading = format!("Semester {percent}% done");
-    rsx! {
-        Stack { gap: Space::Sm,
-            if progress.started {
-                Text { variant: TextVariant::Caption, "{heading}" }
-                ProgressBar { value: progress.fraction * 100.0, tone: Tone::Neutral, label: heading.clone() }
-            }
-            if let Some(line) = caption(&progress) {
-                Text { variant: TextVariant::Caption, "{line}" }
-            }
-        }
-    }
 }
 
 #[cfg(test)]
