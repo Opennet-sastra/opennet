@@ -44,23 +44,25 @@ slower phones draw the effects at a lower resolution.
 
 ## Download
 
-| Platform | Get it |
-|---|---|
-| **Android** (arm64 phones) | [opennet-arm64.apk](https://github.com/Opennet-sastra/opennet/releases/latest/download/opennet-arm64.apk) |
-| **Windows** 10/11 | [opennet-windows-x86_64-setup.exe](https://github.com/Opennet-sastra/opennet/releases/latest/download/opennet-windows-x86_64-setup.exe) |
-| **Linux** (Debian, Ubuntu) | [opennet-linux-amd64.deb](https://github.com/Opennet-sastra/opennet/releases/latest/download/opennet-linux-amd64.deb) |
+| Platform | Official store | Direct download (latest, from GitHub) |
+|---|---|---|
+| **Android** (arm64 phones) | Google Play: *coming soon* | [opennet-arm64.apk](https://github.com/Opennet-sastra/opennet/releases/latest/download/opennet-arm64.apk) |
+| **Windows** 10/11 | [Microsoft Store](https://apps.microsoft.com/detail/9MV67H69PP6L) | [opennet-windows-x86_64-setup.exe](https://github.com/Opennet-sastra/opennet/releases/latest/download/opennet-windows-x86_64-setup.exe) |
+| **Linux** (Debian, Ubuntu) | – | [opennet-linux-amd64.deb](https://github.com/Opennet-sastra/opennet/releases/latest/download/opennet-linux-amd64.deb) |
 
-The app tells you when an update is out. On Android, allow installing from
-your browser or file manager the first time.
+<!-- When Google Play is live, replace "Google Play: *coming soon*" with:
+[Google Play](https://play.google.com/store/apps/details?id=io.github.opennet_sastra.opennet) -->
+
+What changed in each version: [latest release](https://github.com/Opennet-sastra/opennet/releases/latest). A new version can reach
+the stores a little later than GitHub.
+
+With a direct download, the app tells you when an update is out. On Android,
+allow installing from your browser or file manager the first time.
 
 **Release schedule:** new versions come out four times a year, in
 **December, April, July and September**, with the fixes and ideas collected
 since the last one. Found a problem? Use **More → Report a problem** in the app
 (no GitHub account needed), or open an issue here.
-
-**Had opennet 1.0 on Android?** From 1.1 it is a new Android package, so it
-can't update in place. Your old app updates once more to a notice that links
-here: install the new opennet, sign in again, then uninstall the old one.
 
 ## Features
 
